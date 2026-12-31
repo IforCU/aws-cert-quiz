@@ -1,0 +1,1129 @@
+{
+  "concepts": [
+    {
+      "id": "iam-role",
+      "clue": "장기 키를 갖지 않고, 필요한 주체가 잠시 맡아 쓰는 신원이다. 누가 맡는지와 무엇을 할 수 있는지를 따로 정하며, 서버나 함수에 연결해 코드에서 키를 없앤다.",
+      "definition": "장기 액세스 키 없이, 맡는 주체에게 임시 자격 증명으로 권한을 주는 IAM 자격 증명이다.",
+      "detail": "신뢰 정책은 누가 맡을 수 있는지를, 권한 정책은 맡은 뒤 무엇을 할 수 있는지를 정한다. EC2는 인스턴스 프로파일, Lambda는 실행 역할, ECS는 태스크 역할로 연결해 코드에 키를 넣지 않는다.",
+      "answers": [
+        [
+          "IAM 역할",
+          "IAM role",
+          "IAM 롤",
+          "실행 역할",
+          "execution role"
+        ]
+      ],
+      "cloze": [
+        "임시 자격 증명"
+      ],
+      "keywords": [
+        [
+          "임시"
+        ],
+        [
+          "맡",
+          "위임",
+          "수임"
+        ],
+        [
+          "신뢰 정책",
+          "누가"
+        ],
+        [
+          "키 없",
+          "키를 넣지",
+          "액세스 키"
+        ]
+      ],
+      "ox": {
+        "true": "EC2에서 실행되는 애플리케이션은 인스턴스 프로파일로 연결한 역할의 자격 증명을 자동으로 받을 수 있다.",
+        "false": "IAM 역할을 만들면 그 역할 전용의 장기 액세스 키가 함께 발급된다."
+      },
+      "example": "EC2에서 도는 배치 프로그램이 설정 파일에 적어 둔 액세스 키로 S3에 접근하고 있다. 키를 파일에서 없애고, 서버 자체에 필요한 권한을 붙이려 한다.",
+      "transfer": "병원의 영상 분석용 Lambda 함수가 DynamoDB 테이블에 결과를 써야 한다. 함수가 호출될 때 가지고 실행할 권한의 주체를 지정하고 신뢰 대상에 Lambda 서비스를 넣었다.",
+      "distractors": [
+        "resource-based-policy",
+        "permissions-boundary",
+        "iam-identity-center",
+        "cognito-user-pool"
+      ],
+      "exclude": [
+        "sts-assume-role"
+      ],
+      "related": [
+        "sts-assume-role",
+        "iam-policy-evaluation",
+        "resource-based-policy"
+      ],
+      "ref": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html"
+    },
+    {
+      "id": "sts-assume-role",
+      "clue": "API를 호출해 만료 시간이 있는 키 묶음과 세션 토큰을 받는 기능이다. 다른 계정에 접근하거나 외부에서 로그인한 사용자에게 단기 키를 줄 때 쓴다.",
+      "definition": "AssumeRole 같은 API를 호출하면 만료 시간이 있는 액세스 키, 비밀 키, 세션 토큰을 발급해 주는 AWS 보안 토큰 서비스 기능이다.",
+      "detail": "다른 계정의 리소스에 접근하거나, 외부 IdP로 로그인한 사용자에게 AssumeRoleWithWebIdentity·AssumeRoleWithSAML로 자격 증명을 줄 때 쓴다. 고객을 대신하는 외부 업체에는 외부 ID를 요구해 혼동된 대리자 문제를 막고, 세션 정책으로 권한을 더 좁힐 수 있다.",
+      "answers": [
+        [
+          "AWS STS 임시 자격 증명",
+          "AWS STS AssumeRole",
+          "AssumeRole",
+          "STS AssumeRole",
+          "AWS STS",
+          "STS",
+          "AWS Security Token Service"
+        ]
+      ],
+      "cloze": [
+        "세션 토큰"
+      ],
+      "keywords": [
+        [
+          "만료",
+          "임시",
+          "단기"
+        ],
+        [
+          "다른 계정",
+          "교차 계정"
+        ],
+        [
+          "외부 ID",
+          "세션 정책",
+          "IdP",
+          "웹 자격"
+        ]
+      ],
+      "ox": {
+        "true": "세션 정책을 함께 넘겨도 원래 역할에 없는 권한은 새로 생기지 않는다.",
+        "false": "AssumeRole로 받은 자격 증명은 직접 폐기하기 전까지 만료되지 않는다."
+      },
+      "example": "개발 계정의 배포 스크립트가 운영 계정의 리소스를 잠깐 수정해야 한다. 운영 계정에 사용자를 새로 만들지 않고, 한 시간 뒤면 못 쓰게 되는 키를 받아 작업하려 한다.",
+      "transfer": "여러 고객사의 비용을 분석해 주는 업체가 각 고객 계정을 읽어야 한다. 고객사는 업체에 키를 건네는 대신, 정해 준 식별 값을 함께 보낼 때만 단기 키가 나오게 했다.",
+      "distractors": [
+        "cognito-user-pool",
+        "mfa",
+        "resource-based-policy",
+        "credential-chain"
+      ],
+      "exclude": [
+        "iam-role",
+        "cognito-identity-pool"
+      ],
+      "related": [
+        "iam-role",
+        "cognito-identity-pool",
+        "credential-chain"
+      ],
+      "ref": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html"
+    },
+    {
+      "id": "credential-chain",
+      "definition": "AWS SDK와 CLI가 정해진 순서대로 여러 위치를 뒤져 처음 발견한 자격 증명을 쓰는 방식이다.",
+      "detail": "대체로 코드에 직접 지정한 값, 환경 변수, 공유 설정 파일의 프로필, 컨테이너 자격 증명, EC2 인스턴스 메타데이터(IMDS) 순이며 SDK마다 세부 순서는 다르다. 역할을 붙였는데도 다른 권한으로 호출되면 앞 순서에 남은 키가 있는지 확인한다.",
+      "answers": [
+        [
+          "자격 증명 공급자 체인",
+          "Credential provider chain",
+          "자격 증명 체인",
+          "credential chain",
+          "default credential provider chain"
+        ]
+      ],
+      "cloze": [
+        "순서"
+      ],
+      "keywords": [
+        [
+          "순서",
+          "차례",
+          "우선"
+        ],
+        [
+          "환경 변수",
+          "프로필",
+          "설정 파일"
+        ],
+        [
+          "처음",
+          "먼저",
+          "앞"
+        ]
+      ],
+      "ox": {
+        "true": "환경 변수에 액세스 키가 설정되어 있으면 EC2 인스턴스 프로파일의 역할보다 그 키가 먼저 쓰일 수 있다.",
+        "false": "SDK는 EC2에서 실행되면 환경 변수와 상관없이 인스턴스 메타데이터의 자격 증명을 가장 먼저 쓴다."
+      },
+      "example": "EC2에 새 권한의 역할을 붙였는데 애플리케이션은 계속 접근 거부를 받는다. 알고 보니 예전에 셸에 내보낸 액세스 키를 SDK가 먼저 집어 쓰고 있었다.",
+      "transfer": "한 개발자가 같은 코드를 노트북에서는 개인 프로필로, 서버에서는 서버의 역할로 동작하게 하고 싶다. 코드에 키를 적지 않고도 SDK가 환경에 맞는 값을 알아서 찾게 했다.",
+      "distractors": [
+        "sts-assume-role",
+        "iam-role",
+        "iam-policy-evaluation",
+        "cognito-identity-pool"
+      ],
+      "exclude": [],
+      "related": [
+        "iam-role",
+        "sts-assume-role"
+      ],
+      "ref": "https://docs.aws.amazon.com/sdkref/latest/guide/standardized-credentials.html"
+    },
+    {
+      "id": "iam-policy-evaluation",
+      "definition": "한 요청에 적용되는 모든 정책을 모아 허용할지 거부할지 판정하는 규칙이다.",
+      "detail": "기본값은 거부이고, 어느 한 곳에라도 명시적 Deny가 있으면 다른 Allow와 상관없이 거부한다. SCP와 권한 경계 같은 상한도 함께 통과해야 하며, 조건 키로 상황을 제한해 필요한 만큼만 허용하는 최소 권한을 지킨다.",
+      "answers": [
+        [
+          "IAM 정책 평가 논리",
+          "IAM policy evaluation",
+          "정책 평가 논리",
+          "IAM 정책 평가",
+          "policy evaluation logic"
+        ]
+      ],
+      "cloze": [
+        "명시적 Deny"
+      ],
+      "keywords": [
+        [
+          "모든 정책",
+          "여러 정책",
+          "정책을 모아"
+        ],
+        [
+          "허용",
+          "거부",
+          "판정"
+        ],
+        [
+          "명시적",
+          "deny"
+        ],
+        [
+          "기본",
+          "암묵"
+        ],
+        [
+          "최소 권한",
+          "상한",
+          "조건"
+        ]
+      ],
+      "ox": {
+        "true": "자격 증명 정책이 S3 전체를 허용해도 버킷 정책에 명시적 Deny가 있으면 요청은 거부된다.",
+        "false": "더 구체적인 Allow 문장이 있으면 넓은 범위의 명시적 Deny보다 우선한다."
+      },
+      "example": "관리자 권한을 가진 사용자가 특정 버킷의 객체를 지우지 못한다. 어딘가의 문장 하나가 그 작업을 막으면 다른 허용이 아무리 많아도 소용없는 이유를 따져야 한다.",
+      "transfer": "보안 감사에서 한 직원의 요청에 그룹 정책, 버킷 쪽 정책, 조직의 제한이 동시에 걸려 있었다. 감사자는 이것들을 어떤 차례로 합쳐 최종 결과를 내는지 설명해야 한다.",
+      "distractors": [
+        "resource-based-policy",
+        "permissions-boundary",
+        "service-control-policy",
+        "credential-chain"
+      ],
+      "exclude": [],
+      "related": [
+        "permissions-boundary",
+        "service-control-policy",
+        "resource-based-policy"
+      ],
+      "ref": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html"
+    },
+    {
+      "id": "resource-based-policy",
+      "clue": "접근받는 쪽인 버킷이나 대기열에 직접 붙여 누가 쓸 수 있는지 Principal로 적는 문서이다. 상대가 다른 신원으로 바꾸지 않고도 다른 계정에서 들어올 수 있다.",
+      "definition": "버킷, 대기열, 함수 같은 대상에 직접 붙여 누가 접근할 수 있는지 Principal로 지정하는 정책이다.",
+      "detail": "상대가 역할을 바꾸지 않고도 다른 계정에서 접근하게 할 수 있으며, 교차 계정 요청은 호출하는 쪽의 자격 증명 정책도 허용해야 한다. aws:PrincipalOrgID 조건으로 내 조직의 계정만 받거나, S3 액세스 포인트 정책으로 용도별 접근을 나눈다.",
+      "answers": [
+        [
+          "리소스 기반 정책",
+          "Resource-based policy",
+          "resource policy",
+          "리소스 정책"
+        ]
+      ],
+      "cloze": [
+        "Principal"
+      ],
+      "keywords": [
+        [
+          "대상",
+          "버킷",
+          "리소스"
+        ],
+        [
+          "누가",
+          "principal"
+        ],
+        [
+          "교차 계정",
+          "다른 계정"
+        ]
+      ],
+      "ox": {
+        "true": "S3 버킷 정책에 aws:PrincipalOrgID 조건을 쓰면 계정 ID를 일일이 나열하지 않고 조직 소속만 허용할 수 있다.",
+        "false": "자격 증명에 붙이는 정책에도 Principal 요소를 반드시 적어 누구에게 적용할지 지정해야 한다."
+      },
+      "example": "다른 계정의 서비스가 우리 SQS 대기열에 메시지를 넣어야 한다. 상대에게 역할을 만들어 주지 않고, 대기열 쪽에 허용할 호출자를 적으려 한다.",
+      "transfer": "연구 기관이 데이터 보관 버킷 하나를 수십 개 회원 계정에 열어 주되 외부에는 닫아야 한다. 버킷에 조직 식별자를 조건으로 건 허용 문장을 붙였다.",
+      "distractors": [
+        "iam-role",
+        "permissions-boundary",
+        "service-control-policy",
+        "origin-access-control"
+      ],
+      "exclude": [],
+      "related": [
+        "iam-policy-evaluation",
+        "iam-role",
+        "origin-access-control"
+      ],
+      "ref": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_identity-vs-resource.html"
+    },
+    {
+      "id": "permissions-boundary",
+      "clue": "IAM 사용자나 역할 하나가 넘을 수 없는 상한선을 관리형 문서로 긋는 기능이다. 그 자체는 아무것도 허용하지 않으며, 신원 생성을 남에게 맡길 때 쓴다.",
+      "definition": "IAM 사용자나 역할 하나가 가질 수 있는 최대 권한을 관리형 정책으로 정하는 기능이다.",
+      "detail": "그 자체로는 아무것도 허용하지 않고, 실제 권한은 자격 증명 정책과의 교집합이 된다. 개발자에게 역할 생성을 맡기면서 자기보다 센 권한을 만들지 못하게 할 때 쓰며, 계정 전체에 거는 SCP와 구분한다.",
+      "answers": [
+        [
+          "권한 경계",
+          "Permissions boundary",
+          "권한 바운더리",
+          "IAM permissions boundary"
+        ]
+      ],
+      "cloze": [
+        "교집합"
+      ],
+      "keywords": [
+        [
+          "최대",
+          "상한"
+        ],
+        [
+          "허용하지 않",
+          "부여하지 않",
+          "교집합"
+        ],
+        [
+          "위임",
+          "역할 생성",
+          "만들",
+          "사용자나 역할"
+        ]
+      ],
+      "ox": {
+        "true": "경계 정책이 허용해도 자격 증명 정책에 허용이 없으면 그 작업은 할 수 없다.",
+        "false": "경계로 지정한 정책에 S3 읽기가 있으면 다른 정책 없이도 S3를 읽을 수 있다."
+      },
+      "example": "보안팀이 개발팀장에게 Lambda용 역할을 직접 만들도록 맡기려 한다. 새로 만드는 역할이 정해 둔 범위를 넘지 못하게 강제하고 싶다.",
+      "transfer": "대학이 조교에게 학생 실습용 IAM 사용자 생성을 위임했다. 조교가 실수로 관리자 정책을 붙여도 학생이 실습 서비스 밖은 쓰지 못하도록 각 사용자에게 상한을 걸게 했다.",
+      "distractors": [
+        "service-control-policy",
+        "resource-based-policy",
+        "iam-role",
+        "iam-policy-evaluation"
+      ],
+      "exclude": [],
+      "related": [
+        "service-control-policy",
+        "iam-policy-evaluation"
+      ],
+      "ref": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
+    },
+    {
+      "id": "service-control-policy",
+      "clue": "AWS Organizations에서 루트, OU, 계정에 붙여 소속 계정이 할 수 있는 일의 상한을 긋는다. 아무것도 허용해 주지 않으며 관리 계정에는 적용되지 않는다.",
+      "definition": "AWS Organizations에서 조직 루트, OU, 계정에 붙여 소속 계정이 쓸 수 있는 최대 권한을 제한하는 정책이다.",
+      "detail": "권한을 주지는 않으며, 멤버 계정의 루트 사용자에게도 적용되지만 관리 계정에는 적용되지 않는다. 특정 리전 사용 금지나 CloudTrail 끄기 금지처럼 계정 관리자도 풀 수 없어야 하는 제한에 쓴다.",
+      "answers": [
+        [
+          "서비스 제어 정책",
+          "Service control policy",
+          "SCP",
+          "service control policies"
+        ]
+      ],
+      "cloze": [
+        "관리 계정"
+      ],
+      "keywords": [
+        [
+          "organizations",
+          "조직",
+          "OU"
+        ],
+        [
+          "최대",
+          "상한",
+          "제한"
+        ],
+        [
+          "주지 않",
+          "주지는 않",
+          "부여하지 않",
+          "관리 계정"
+        ]
+      ],
+      "ox": {
+        "true": "조직에서 금지한 작업은 멤버 계정의 관리자 권한을 가진 사용자도 수행할 수 없다.",
+        "false": "SCP에서 어떤 작업을 허용하면 멤버 계정의 사용자는 IAM 정책 없이도 그 작업을 할 수 있다."
+      },
+      "example": "한 회사가 수십 개 계정 어디에서도 지정한 두 리전 밖에는 리소스를 만들지 못하게 하려 한다. 각 계정 관리자가 이 제한을 스스로 풀 수 없어야 한다.",
+      "transfer": "금융사의 감사팀은 실험용 OU에 속한 계정에서 누가 로그인하든 감사 추적 설정을 끄지 못하도록 조직 차원의 차단을 걸었다.",
+      "distractors": [
+        "permissions-boundary",
+        "control-tower",
+        "resource-based-policy",
+        "iam-identity-center"
+      ],
+      "exclude": [
+        "control-tower"
+      ],
+      "related": [
+        "permissions-boundary",
+        "control-tower",
+        "iam-policy-evaluation"
+      ],
+      "ref": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
+    },
+    {
+      "id": "control-tower",
+      "definition": "모범 사례에 맞춘 다중 계정 환경인 랜딩 존을 자동으로 구성하고 통제 규칙을 적용해 관리하는 서비스이다.",
+      "detail": "Account Factory로 표준 설정을 갖춘 새 계정을 찍어 내고, 가드레일(컨트롤)로 금지하거나 위반을 탐지한다. Organizations와 SCP를 직접 엮는 대신 정해진 틀로 시작하고 싶을 때 고른다.",
+      "answers": [
+        [
+          "AWS Control Tower",
+          "Control Tower",
+          "컨트롤 타워"
+        ]
+      ],
+      "cloze": [
+        "랜딩 존"
+      ],
+      "keywords": [
+        [
+          "랜딩 존",
+          "landing zone",
+          "다중 계정",
+          "여러 계정"
+        ],
+        [
+          "account factory",
+          "새 계정",
+          "계정 생성"
+        ],
+        [
+          "가드레일",
+          "컨트롤",
+          "통제",
+          "거버넌스"
+        ]
+      ],
+      "ox": {
+        "true": "Control Tower의 통제 규칙에는 행위를 막는 예방형과 위반을 찾아내는 탐지형이 있다.",
+        "false": "Control Tower는 AWS Organizations를 쓰지 않고 계정마다 따로 규칙을 설치해 관리한다."
+      },
+      "example": "스타트업이 인수합병으로 계정이 늘 예정이다. 로그 보관과 감사용 계정을 갖춘 표준 구조를 빠르게 세우고, 앞으로 만드는 계정에도 같은 기본 규칙이 자동으로 붙기를 원한다.",
+      "transfer": "공공기관이 부서마다 계정을 신청받아 발급하려 한다. 신청하면 표준 네트워크와 감사 설정이 갖춰진 계정이 나오고, 규정을 어긴 계정은 한 화면에서 확인되어야 한다.",
+      "distractors": [
+        "service-control-policy",
+        "iam-identity-center",
+        "aws-config",
+        "cloudformation"
+      ],
+      "exclude": [],
+      "related": [
+        "service-control-policy",
+        "iam-identity-center"
+      ],
+      "ref": "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html"
+    },
+    {
+      "id": "iam-identity-center",
+      "definition": "직원이 한 번 로그인해 조직의 여러 AWS 계정과 업무 애플리케이션을 쓰게 하는 중앙 로그인 서비스이다.",
+      "detail": "권한 세트를 만들어 사용자·그룹에 계정별로 배정하며, 외부 IdP나 Active Directory를 자격 증명 원본으로 연결할 수 있다. 직원용이므로 앱 고객의 가입·로그인에 쓰는 Cognito와 구분한다.",
+      "answers": [
+        [
+          "IAM Identity Center",
+          "AWS IAM Identity Center",
+          "Identity Center",
+          "AWS SSO",
+          "AWS Single Sign-On",
+          "아이덴티티 센터"
+        ]
+      ],
+      "cloze": [
+        "권한 세트"
+      ],
+      "keywords": [
+        [
+          "한 번",
+          "sso",
+          "통합 로그인",
+          "중앙"
+        ],
+        [
+          "여러 계정",
+          "여러 aws 계정",
+          "조직"
+        ],
+        [
+          "권한 세트",
+          "idp",
+          "직원"
+        ]
+      ],
+      "ox": {
+        "true": "IAM Identity Center는 외부 IdP를 연결해 직원이 회사 계정으로 여러 AWS 계정에 로그인하게 할 수 있다.",
+        "false": "IAM Identity Center를 쓰려면 AWS 계정마다 직원별 IAM 사용자를 먼저 만들어야 한다."
+      },
+      "example": "직원 300명이 AWS 계정 12개를 오가며 계정마다 다른 비밀번호를 쓰고 있다. 회사 로그인 한 번으로 계정을 골라 들어가고, 직무별 권한은 한곳에서 배정하려 한다.",
+      "transfer": "게임 회사가 기존 외부 IdP의 그룹을 그대로 써서 QA 담당자에게는 시험 계정 읽기, 운영자에게는 운영 계정 관리 권한을 일괄로 주려 한다.",
+      "distractors": [
+        "cognito-user-pool",
+        "directory-service",
+        "iam-role",
+        "control-tower"
+      ],
+      "exclude": [],
+      "related": [
+        "directory-service",
+        "control-tower",
+        "mfa"
+      ],
+      "ref": "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html"
+    },
+    {
+      "id": "directory-service",
+      "clue": "AWS에서 Microsoft AD를 직접 운영하거나 사내 AD에 연결하게 해 주는 관리형 상품이다. 요청을 사내로 넘기는 프록시 방식과 AWS에 실제 도메인을 두는 방식이 있다.",
+      "definition": "AWS에서 Microsoft Active Directory를 운영하거나 기존 AD에 연결할 수 있게 해 주는 관리형 디렉터리 서비스이다.",
+      "detail": "AD Connector는 디렉터리를 복사하지 않고 인증 요청을 온프레미스 AD로 넘기는 프록시이다. AWS Managed Microsoft AD는 AWS에 실제 AD를 두며 온프레미스와 신뢰 관계를 맺을 수 있다.",
+      "answers": [
+        [
+          "AWS Directory Service",
+          "Directory Service",
+          "디렉터리 서비스",
+          "디렉토리 서비스"
+        ]
+      ],
+      "cloze": [
+        "Active Directory"
+      ],
+      "keywords": [
+        [
+          "active directory",
+          "AD"
+        ],
+        [
+          "온프레미스",
+          "기존",
+          "도메인"
+        ],
+        [
+          "connector",
+          "프록시",
+          "managed",
+          "관리형",
+          "신뢰"
+        ]
+      ],
+      "ox": {
+        "true": "AD Connector를 쓰면 사용자 정보를 AWS에 복제하지 않고 온프레미스 AD로 인증할 수 있다.",
+        "false": "AD Connector는 온프레미스와 연결이 끊겨도 AWS에 저장한 사용자 사본으로 계속 인증한다."
+      },
+      "example": "제조사가 윈도우 서버를 AWS로 옮기면서 사내 도메인 계정으로 그대로 로그인하게 하려 한다. 보안 규정상 사용자 정보는 사내에만 두어야 한다.",
+      "transfer": "법무법인이 AD 인식 애플리케이션을 AWS에서 돌리려 한다. 본사와의 회선이 끊겨도 인증이 되도록 AWS 안에 관리형 도메인 컨트롤러를 두고 사내 도메인과 신뢰를 맺는다.",
+      "distractors": [
+        "iam-identity-center",
+        "cognito-user-pool",
+        "cognito-identity-pool",
+        "iam-role"
+      ],
+      "exclude": [],
+      "related": [
+        "iam-identity-center",
+        "fsx-windows"
+      ],
+      "ref": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/what_is.html"
+    },
+    {
+      "id": "mfa",
+      "clue": "비밀번호에 더해 휴대 기기의 일회용 코드나 보안 키를 한 번 더 요구하는 로그인 보호 방식이다. 최상위 루트 사용자에는 반드시 켜도록 권장한다.",
+      "definition": "비밀번호에 더해 인증 앱 코드나 보안 키처럼 본인이 가진 두 번째 수단을 요구해 로그인을 보호하는 방식이다.",
+      "detail": "루트 사용자에는 반드시 켜는 것이 기본 권장 사항이다. 정책 조건 aws:MultiFactorAuthPresent로 MFA를 거친 요청만 민감한 작업을 하게 할 수 있다.",
+      "answers": [
+        [
+          "다중 인증",
+          "Multi-factor authentication",
+          "MFA",
+          "다중 요소 인증",
+          "다요소 인증",
+          "2단계 인증"
+        ]
+      ],
+      "cloze": [
+        "두 번째 수단"
+      ],
+      "keywords": [
+        [
+          "두 번째",
+          "추가",
+          "2단계",
+          "이중"
+        ],
+        [
+          "비밀번호"
+        ],
+        [
+          "루트",
+          "조건",
+          "보안 키",
+          "인증 앱"
+        ]
+      ],
+      "ox": {
+        "true": "정책에 조건을 걸어 추가 인증을 거친 세션에서만 EC2 인스턴스를 종료하게 할 수 있다.",
+        "false": "루트 사용자에 긴 비밀번호를 설정했다면 추가 인증 수단은 켜지 않는 것이 권장된다."
+      },
+      "example": "직원의 비밀번호가 피싱으로 새어 나가도 콘솔에 들어오지 못하게 하려 한다. 로그인할 때 휴대 기기의 일회용 코드를 함께 요구한다.",
+      "transfer": "계정을 새로 연 비영리 단체가 결제 정보까지 바꿀 수 있는 최상위 사용자를 보호하려고, 하드웨어 키를 터치해야만 로그인되게 설정했다.",
+      "distractors": [
+        "sts-assume-role",
+        "iam-identity-center",
+        "permissions-boundary",
+        "cognito-user-pool"
+      ],
+      "exclude": [],
+      "related": [
+        "iam-policy-evaluation",
+        "s3-versioning"
+      ],
+      "ref": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa.html"
+    },
+    {
+      "id": "cognito-user-pool",
+      "clue": "앱 고객의 가입과 로그인을 처리하고 성공하면 JWT를 발급하는 관리형 회원 저장소이다. 소셜 로그인과 SAML 연동, 그룹을 지원한다.",
+      "definition": "앱 사용자의 가입과 로그인을 처리하고 인증에 성공하면 JWT를 발급하는 관리형 사용자 디렉터리이다.",
+      "detail": "소셜 로그인과 SAML·OIDC 연동, 그룹, MFA를 지원하며 API Gateway 권한 부여에 토큰을 쓸 수 있다. S3 같은 AWS 리소스를 직접 호출할 임시 키가 필요하면 자격 증명 풀을 함께 써야 한다.",
+      "answers": [
+        [
+          "Cognito 사용자 풀",
+          "Amazon Cognito user pool",
+          "Cognito user pool",
+          "사용자 풀",
+          "user pool",
+          "유저 풀"
+        ]
+      ],
+      "cloze": [
+        "JWT"
+      ],
+      "keywords": [
+        [
+          "가입",
+          "로그인",
+          "인증"
+        ],
+        [
+          "JWT",
+          "토큰"
+        ],
+        [
+          "소셜",
+          "SAML",
+          "디렉터리",
+          "그룹"
+        ]
+      ],
+      "ox": {
+        "true": "사용자 풀은 로그인한 사용자에게 ID 토큰과 액세스 토큰을 발급한다.",
+        "false": "사용자 풀이 발급한 토큰만으로 SDK에서 S3 API를 서명해 직접 호출할 수 있다."
+      },
+      "example": "쇼핑 앱이 이메일 가입, 비밀번호 재설정, 소셜 계정 로그인을 직접 만들지 않고 붙이려 한다. 로그인 결과로 받은 토큰을 백엔드 API가 검증한다.",
+      "transfer": "헬스 기록 서비스가 회원 정보를 저장하고 의사 그룹과 환자 그룹을 나눠야 한다. API는 요청에 실린 토큰의 그룹 값으로 화면별 접근을 구분한다.",
+      "distractors": [
+        "cognito-identity-pool",
+        "iam-identity-center",
+        "directory-service",
+        "api-authorizer"
+      ],
+      "exclude": [],
+      "related": [
+        "cognito-identity-pool",
+        "api-authorizer"
+      ],
+      "ref": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools.html"
+    },
+    {
+      "id": "cognito-identity-pool",
+      "clue": "로그인한 회원이나 게스트를 IAM 역할에 연결해 단기 AWS 키를 내주는 기능이다. 모바일 앱이 S3나 DynamoDB를 직접 호출할 때 쓴다.",
+      "definition": "로그인한 사용자나 게스트의 신원을 IAM 역할에 연결해 AWS 임시 자격 증명을 내주는 Cognito 기능이다.",
+      "detail": "사용자 풀, 소셜 IdP, SAML 등으로 인증한 뒤 모바일·웹 앱이 S3나 DynamoDB를 직접 호출할 때 쓴다. 가입·로그인 화면과 사용자 저장은 제공하지 않는다.",
+      "answers": [
+        [
+          "Cognito 자격 증명 풀",
+          "Amazon Cognito identity pool",
+          "Cognito identity pool",
+          "자격 증명 풀",
+          "identity pool",
+          "아이덴티티 풀",
+          "federated identities"
+        ]
+      ],
+      "cloze": [
+        "게스트"
+      ],
+      "keywords": [
+        [
+          "임시 자격",
+          "임시 키"
+        ],
+        [
+          "역할",
+          "IAM"
+        ],
+        [
+          "게스트",
+          "직접 호출",
+          "직접",
+          "앱"
+        ]
+      ],
+      "ox": {
+        "true": "자격 증명 풀은 로그인하지 않은 게스트에게도 제한된 권한의 임시 자격 증명을 줄 수 있다.",
+        "false": "자격 증명 풀은 회원의 비밀번호를 저장하고 가입 확인 메일을 보내는 사용자 저장소이다."
+      },
+      "example": "사진 앱에서 로그인한 회원이 서버를 거치지 않고 자기 폴더의 S3 객체만 올리고 내려받아야 한다. 앱에 장기 키는 넣을 수 없다.",
+      "transfer": "지도 게임이 가입 전 체험 이용자도 DynamoDB의 공개 순위표를 읽게 하려 한다. 방문자마다 읽기만 가능한 단기 AWS 키를 나눠 준다.",
+      "distractors": [
+        "cognito-user-pool",
+        "api-authorizer",
+        "presigned-url",
+        "iam-identity-center"
+      ],
+      "exclude": [
+        "sts-assume-role"
+      ],
+      "related": [
+        "cognito-user-pool",
+        "sts-assume-role",
+        "iam-role"
+      ],
+      "ref": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-identity.html"
+    },
+    {
+      "id": "api-authorizer",
+      "clue": "요청이 백엔드에 닿기 전에 호출자를 검증해 통과 여부를 정하는 입구 검사 장치이다. 함수로 직접 검사하거나, 회원 저장소의 토큰이나 JWT, SigV4 서명을 확인한다.",
+      "definition": "API 요청이 백엔드에 닿기 전에 호출자를 검증해 통과시킬지 정하는 API Gateway 기능이다.",
+      "detail": "자체 토큰이나 외부 규칙은 Lambda 함수로, Cognito 토큰은 사용자 풀 방식으로 검증하며, HTTP API는 JWT 방식을 기본 제공한다. AWS 자격 증명으로 서명하는 호출자는 IAM 권한 부여(SigV4)를 쓴다.",
+      "answers": [
+        [
+          "API Gateway 권한 부여자",
+          "API Gateway authorizer",
+          "Lambda 권한 부여자",
+          "Lambda authorizer",
+          "권한 부여자",
+          "authorizer",
+          "API Gateway 인증자"
+        ]
+      ],
+      "cloze": [
+        "호출자"
+      ],
+      "keywords": [
+        [
+          "백엔드",
+          "닿기 전",
+          "앞"
+        ],
+        [
+          "검증",
+          "인증",
+          "권한"
+        ],
+        [
+          "lambda",
+          "cognito",
+          "jwt",
+          "sigv4"
+        ]
+      ],
+      "ox": {
+        "true": "Lambda 방식의 검증은 결과를 일정 시간 캐시해 같은 토큰에 대한 함수 호출을 줄일 수 있다.",
+        "false": "Lambda 방식으로 토큰을 검증하려면 백엔드 통합 함수 안에서만 검사해야 한다."
+      },
+      "example": "회사가 자체 발급한 토큰 형식을 쓰고 있다. REST API의 각 요청에서 그 토큰을 함수로 확인하고, 실패하면 백엔드를 부르지 않으려 한다.",
+      "transfer": "택배 조회 서비스의 HTTP API가 외부 IdP가 발급한 토큰의 발급자와 대상 값을 확인해, 맞지 않는 요청은 코드 작성 없이 입구에서 거절한다.",
+      "distractors": [
+        "cognito-user-pool",
+        "api-integration",
+        "api-gateway-caching",
+        "resource-based-policy"
+      ],
+      "exclude": [],
+      "related": [
+        "cognito-user-pool",
+        "api-gateway"
+      ],
+      "ref": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-control-access-to-api.html"
+    },
+    {
+      "id": "presigned-url",
+      "clue": "AWS 계정이 없는 사람도 정한 시간 동안 S3 객체 하나를 올리거나 받을 수 있게 만든 임시 링크이다. 만든 주체의 권한을 빌려 쓴다.",
+      "definition": "AWS 자격 증명이 없는 사람도 정해진 시간 동안 S3 객체 하나를 올리거나 내려받을 수 있게 서명해 만든 주소이다.",
+      "detail": "주소는 만든 주체의 권한을 그대로 빌려 쓰며, 만들 때 쓴 임시 자격 증명이 만료되면 함께 끝난다. 큰 파일 업로드를 서버를 거치지 않고 S3로 직접 보내게 할 때 쓴다.",
+      "answers": [
+        [
+          "미리 서명된 URL",
+          "S3 presigned URL",
+          "presigned URL",
+          "pre-signed URL",
+          "사전 서명된 URL",
+          "프리사인 URL",
+          "미리 서명된 주소"
+        ]
+      ],
+      "cloze": [
+        "S3 객체"
+      ],
+      "keywords": [
+        [
+          "시간",
+          "만료",
+          "기한"
+        ],
+        [
+          "자격 증명 없",
+          "계정이 없",
+          "자격 증명이 없"
+        ],
+        [
+          "업로드",
+          "내려받",
+          "올리",
+          "다운로드"
+        ]
+      ],
+      "ox": {
+        "true": "주소를 만든 주체에게 해당 객체 권한이 없으면 그 주소로도 작업할 수 없다.",
+        "false": "이 방식의 주소는 내려받기에만 쓸 수 있고 업로드에는 쓸 수 없다."
+      },
+      "example": "채용 사이트 지원자가 500MB 포트폴리오를 올려야 하는데 서버가 대신 받으면 부담이 크다. 서버는 10분만 유효한 업로드 주소를 만들어 브라우저에 넘긴다.",
+      "transfer": "세무 사무소가 고객에게 비공개 버킷의 신고서 파일 하나를 메일로 전달하려 한다. 버킷은 닫아 둔 채 하루 뒤 만료되는 내려받기 링크를 보낸다.",
+      "distractors": [
+        "cloudfront-signed-url",
+        "origin-access-control",
+        "cognito-identity-pool",
+        "s3-transfer-acceleration"
+      ],
+      "exclude": [],
+      "related": [
+        "cloudfront-signed-url",
+        "s3-multipart-upload"
+      ],
+      "ref": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html"
+    },
+    {
+      "id": "cloudfront-signed-url",
+      "clue": "CDN으로 보내는 비공개 콘텐츠를 개인 키로 만든 증표를 가진 사람만 받게 하는 방식이다. 파일 하나에는 링크를, 여러 파일에는 브라우저에 심는 값을 쓴다.",
+      "definition": "배포 경로로 전달하는 비공개 콘텐츠를 서명 정보가 있는 사용자만 받게 하는 CloudFront 기능이다.",
+      "detail": "파일 하나면 서명된 URL, 여러 파일을 주소 변경 없이 열어 주면 서명된 쿠키를 쓴다. 서명 검증에는 신뢰할 수 있는 키 그룹을 지정하며, 만료 시각과 IP 범위를 제한할 수 있다.",
+      "answers": [
+        [
+          "CloudFront 서명된 URL과 쿠키",
+          "CloudFront signed URLs and cookies",
+          "CloudFront 서명된 URL",
+          "CloudFront 서명된 쿠키",
+          "CloudFront signed URL",
+          "CloudFront signed cookies"
+        ]
+      ],
+      "cloze": [
+        "키 그룹"
+      ],
+      "keywords": [
+        [
+          "비공개",
+          "유료",
+          "제한"
+        ],
+        [
+          "cloudfront",
+          "배포",
+          "엣지"
+        ],
+        [
+          "쿠키",
+          "서명"
+        ]
+      ],
+      "ox": {
+        "true": "동영상의 수많은 조각 파일을 구독자에게 열어 줄 때는 서명된 쿠키가 알맞다.",
+        "false": "CloudFront에서 서명을 요구하면 S3 원본 주소로 직접 들어오는 요청도 자동으로 막힌다."
+      },
+      "example": "온라인 강의 업체가 전 세계 수강생에게 엣지에서 강의 영상 조각 수백 개를 보낸다. 결제한 회원만, 주소를 하나하나 바꾸지 않고 볼 수 있어야 한다.",
+      "transfer": "소프트웨어 회사가 구매 고객에게 설치 파일을 CDN으로 배포한다. 링크가 퍼져도 48시간이 지나면 엣지 로케이션에서 거절되어야 한다.",
+      "distractors": [
+        "presigned-url",
+        "origin-access-control",
+        "cloudfront-caching",
+        "api-authorizer"
+      ],
+      "exclude": [],
+      "related": [
+        "origin-access-control",
+        "presigned-url"
+      ],
+      "ref": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/PrivateContent.html"
+    },
+    {
+      "id": "origin-access-control",
+      "clue": "CDN이 원본에 보내는 요청에 서명해 S3 버킷을 지정한 배포를 통해서만 읽게 하는 설정이다. 주소를 알아낸 사람이 버킷에서 바로 받는 우회를 막는다.",
+      "definition": "CloudFront가 오리진에 보내는 요청에 서명해, S3 버킷을 지정한 배포를 통해서만 읽게 하는 설정이다.",
+      "detail": "버킷은 비공개로 두고 버킷 정책에서 CloudFront 서비스 주체와 해당 배포만 허용한다. 예전 방식인 OAI를 대체하며 SSE-KMS 객체도 지원한다. 시청자를 가려 내는 서명된 URL과는 역할이 다르다.",
+      "answers": [
+        [
+          "오리진 액세스 제어",
+          "Origin access control",
+          "OAC",
+          "원본 액세스 제어"
+        ]
+      ],
+      "cloze": [
+        "서명",
+        "sign"
+      ],
+      "keywords": [
+        [
+          "cloudfront",
+          "배포"
+        ],
+        [
+          "버킷",
+          "S3",
+          "오리진"
+        ],
+        [
+          "만",
+          "차단",
+          "비공개",
+          "직접"
+        ]
+      ],
+      "ox": {
+        "true": "이 설정을 쓰면 S3 퍼블릭 액세스를 차단한 채로도 CloudFront를 통해 객체를 제공할 수 있다.",
+        "false": "이 설정은 돈을 낸 시청자를 골라내기 위해 시청자마다 다른 만료 시각을 부여한다."
+      },
+      "example": "정적 웹 사이트 파일을 CDN으로 보내고 있는데, 누군가 S3 주소를 알아내 CDN을 건너뛰고 직접 내려받는다. 이 우회를 막아야 한다.",
+      "transfer": "언론사가 사진 보관 버킷을 완전히 비공개로 바꾸면서도 배포 도메인에서는 사진이 그대로 보이게 하려 한다. 방문자 로그인은 필요 없다.",
+      "distractors": [
+        "cloudfront-signed-url",
+        "presigned-url",
+        "s3-block-public-access",
+        "resource-based-policy"
+      ],
+      "exclude": [],
+      "related": [
+        "cloudfront-signed-url",
+        "s3-block-public-access",
+        "resource-based-policy"
+      ],
+      "ref": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "cmp-identity-pools",
+      "terms": [
+        "cognito-user-pool",
+        "cognito-identity-pool"
+      ],
+      "a": "Cognito 사용자 풀",
+      "b": "Cognito 자격 증명 풀",
+      "rows": [
+        [
+          "하는 일",
+          "누구인지 인증한다(가입·로그인)",
+          "인증 결과를 AWS 권한으로 바꿔 준다"
+        ],
+        [
+          "내주는 것",
+          "JWT",
+          "AWS 임시 액세스 키와 세션 토큰"
+        ],
+        [
+          "알맞은 상황",
+          "내 API를 로그인한 회원만 부르게 할 때",
+          "앱이 S3 같은 AWS API를 바로 부를 때"
+        ]
+      ],
+      "answer": "사용자 풀은 가입과 로그인을 처리해 JWT를 주고, 자격 증명 풀은 IAM 역할에 연결된 AWS 임시 자격 증명을 준다.",
+      "keywords": [
+        [
+          "로그인",
+          "가입",
+          "JWT"
+        ],
+        [
+          "임시 자격",
+          "AWS",
+          "역할"
+        ]
+      ]
+    },
+    {
+      "id": "cmp-identity-limits",
+      "terms": [
+        "service-control-policy",
+        "permissions-boundary"
+      ],
+      "a": "SCP",
+      "b": "권한 경계",
+      "rows": [
+        [
+          "붙이는 곳",
+          "조직 루트, OU, 계정",
+          "IAM 사용자나 역할 하나"
+        ],
+        [
+          "필요한 것",
+          "AWS Organizations",
+          "단일 계정의 IAM만으로 가능"
+        ],
+        [
+          "알맞은 상황",
+          "여러 계정에 공통 금지선을 둘 때",
+          "역할 생성을 위임하면서 상한을 둘 때"
+        ]
+      ],
+      "answer": "SCP는 조직 차원에서 계정 전체의 상한을 정하고, 권한 경계는 IAM 사용자나 역할 하나의 상한을 정하며 둘 다 권한을 주지는 않는다.",
+      "keywords": [
+        [
+          "조직",
+          "계정"
+        ],
+        [
+          "사용자",
+          "역할"
+        ],
+        [
+          "상한",
+          "주지"
+        ]
+      ]
+    },
+    {
+      "id": "cmp-identity-private-links",
+      "terms": [
+        "presigned-url",
+        "cloudfront-signed-url"
+      ],
+      "a": "S3 미리 서명된 URL",
+      "b": "CloudFront 서명된 URL",
+      "rows": [
+        [
+          "접속 지점",
+          "버킷 엔드포인트로 바로 접속",
+          "엣지 로케이션을 거쳐 접속"
+        ],
+        [
+          "서명하는 키",
+          "만드는 주체의 IAM 자격 증명",
+          "키 그룹에 등록한 개인 키"
+        ],
+        [
+          "알맞은 상황",
+          "한 객체를 직접 업로드·다운로드할 때",
+          "유료 콘텐츠를 전 세계에 캐시해 보낼 때"
+        ]
+      ],
+      "answer": "S3 방식은 IAM 자격 증명으로 서명해 버킷에 직접 접근하고, CloudFront 방식은 키 그룹의 키로 서명해 엣지에서 비공개 콘텐츠를 전달한다.",
+      "keywords": [
+        [
+          "직접",
+          "버킷"
+        ],
+        [
+          "엣지",
+          "캐시",
+          "전달"
+        ],
+        [
+          "서명",
+          "키"
+        ]
+      ]
+    },
+    {
+      "id": "cmp-identity-cross-account",
+      "terms": [
+        "iam-role",
+        "resource-based-policy"
+      ],
+      "a": "IAM 역할",
+      "b": "리소스 기반 정책",
+      "rows": [
+        [
+          "호출자의 원래 권한",
+          "맡는 동안에는 내려놓는다",
+          "그대로 유지한 채 접근한다"
+        ],
+        [
+          "설정 위치",
+          "신뢰 관계와 권한을 가진 별도 주체",
+          "접근받는 대상 자체"
+        ],
+        [
+          "적용 범위",
+          "대상 종류와 상관없이 쓸 수 있다",
+          "이 방식을 지원하는 서비스에서만 쓴다"
+        ]
+      ],
+      "answer": "역할을 맡으면 원래 권한을 내려놓고 역할의 권한을 쓰지만, 대상에 붙인 정책으로 접근하면 원래 권한을 유지한다.",
+      "keywords": [
+        [
+          "원래 권한",
+          "내려놓",
+          "유지"
+        ],
+        [
+          "대상",
+          "붙"
+        ]
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "id": "rel-identity-login",
+      "title": "로그인 상황과 알맞은 서비스를 연결하세요",
+      "left": "서비스",
+      "right": "상황",
+      "pairs": [
+        {
+          "left": "IAM Identity Center",
+          "right": "직원이 한 번 로그인해 여러 계정을 오간다",
+          "term": "iam-identity-center"
+        },
+        {
+          "left": "Cognito 사용자 풀",
+          "right": "앱 고객이 회원 가입을 하고 토큰을 받는다",
+          "term": "cognito-user-pool"
+        },
+        {
+          "left": "Cognito 자격 증명 풀",
+          "right": "모바일 게스트에게 단기 AWS 키를 나눠 준다",
+          "term": "cognito-identity-pool"
+        },
+        {
+          "left": "AWS Directory Service",
+          "right": "윈도우 서버를 사내 AD 도메인에 가입시킨다",
+          "term": "directory-service"
+        }
+      ]
+    }
+  ]
+}

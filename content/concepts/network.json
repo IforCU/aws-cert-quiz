@@ -1,0 +1,315 @@
+{
+  "concepts": [
+    {
+      "id": "nat-gateway",
+      "definition": "프라이빗 서브넷의 인스턴스가 인터넷으로 먼저 연결을 시작할 수 있게 주소를 변환해 주는 관리형 서비스다.",
+      "detail": "바깥에서 안으로 먼저 들어오는 연결은 받지 않으며, 시간 요금과 처리한 데이터 요금이 붙는다. 영역 방식은 퍼블릭 서브넷에 만들고 가용 영역마다 하나씩 두어야 한 영역 장애와 영역 간 전송 요금을 피할 수 있다.",
+      "answers": [["NAT 게이트웨이", "NAT gateway", "NAT GW", "AWS NAT Gateway", "낫 게이트웨이"]],
+      "cloze": ["주소를 변환"],
+      "keywords": [["프라이빗", "비공개"], ["인터넷", "바깥"], ["먼저", "시작", "아웃바운드"], ["가용 영역", "AZ"]],
+      "ox": {
+        "true": "영역 방식의 NAT 게이트웨이를 가용 영역 하나에만 두면 그 영역에 장애가 났을 때 다른 영역의 인스턴스도 외부에 접속하지 못할 수 있다.",
+        "false": "NAT 게이트웨이를 두면 인터넷 사용자가 프라이빗 서브넷의 인스턴스로 먼저 접속할 수 있다."
+      },
+      "example": "공개 주소가 없는 배치 서버가 외부 결제사의 API를 호출해야 한다. 인터넷에서 이 서버로 먼저 들어오는 접속은 계속 막아야 한다.",
+      "transfer": "병원의 내부 분석 서버들이 운영체제 패치를 외부 저장소에서 내려받게 하되 서버를 직접 관리하는 중계 장비는 두고 싶지 않다. 각 가용 영역에 관리형 송신 통로를 만들었다.",
+      "distractors": ["interface-endpoint", "gateway-endpoint", "transit-gateway", "vpc-peering"],
+      "exclude": [],
+      "related": ["vpc-subnet-design", "gateway-endpoint", "data-transfer-cost"],
+      "ref": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html"
+    },
+    {
+      "id": "gateway-endpoint",
+      "definition": "라우팅 테이블에 경로를 추가해 VPC에서 Amazon S3와 DynamoDB에 인터넷 없이 접속하게 하는 구성 요소다.",
+      "detail": "S3와 DynamoDB만 지원하고 추가 요금이 없으므로, NAT를 거치던 트래픽의 처리 요금을 줄일 때 먼저 고려한다. 온프레미스나 다른 VPC에서는 이 경로를 쓸 수 없다.",
+      "answers": [["게이트웨이 VPC 엔드포인트", "게이트웨이 엔드포인트", "Gateway VPC endpoint", "gateway endpoint", "VPC 게이트웨이 엔드포인트"]],
+      "cloze": ["라우팅 테이블", "라우트 테이블"],
+      "keywords": [["S3"], ["DynamoDB", "다이나모"], ["라우팅", "경로"], ["무료", "요금이 없", "추가 요금"]],
+      "ox": {
+        "true": "게이트웨이 VPC 엔드포인트는 서브넷의 라우팅 테이블에 경로를 추가하는 방식으로 동작한다.",
+        "false": "게이트웨이 VPC 엔드포인트는 서브넷에 네트워크 인터페이스를 만들고 온프레미스에서도 Direct Connect로 접속할 수 있다."
+      },
+      "example": "프라이빗 서브넷의 인스턴스가 S3로 대량의 로그를 올리면서 NAT 처리 요금이 크게 나왔다. 추가 비용 없이 AWS 네트워크 안으로만 보내려고 한다.",
+      "transfer": "게임 서버가 DynamoDB를 자주 읽는데 보안 정책상 트래픽이 인터넷을 지나면 안 된다. 서브넷의 경로 목록에 항목 하나를 더해 요금 없이 해결했다.",
+      "distractors": ["interface-endpoint", "nat-gateway", "transit-gateway", "vpc-peering"],
+      "exclude": [],
+      "related": ["interface-endpoint", "nat-gateway", "data-transfer-cost"],
+      "ref": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html"
+    },
+    {
+      "id": "interface-endpoint",
+      "definition": "서브넷에 사설 IP를 가진 네트워크 인터페이스를 만들어 AWS 서비스나 다른 계정의 서비스에 비공개로 접속하게 하는 구성 요소다.",
+      "detail": "PrivateLink를 사용하며 시간 요금과 데이터 처리 요금이 붙는다. 보안 그룹을 붙일 수 있고 온프레미스에서도 접속할 수 있으며, 자기 서비스를 NLB 뒤에 두고 다른 VPC에 제공할 때도 쓴다.",
+      "clue": "서브넷 안에 사설 주소를 가진 접속 지점(ENI)을 두어 AWS나 다른 계정의 서비스를 공용망 없이 호출하게 한다. 시간당 과금이 있고 보안 그룹으로 접근을 제한하며 사내망에서도 쓸 수 있다.",
+      "answers": [["인터페이스 VPC 엔드포인트", "인터페이스 엔드포인트", "Interface VPC endpoint", "interface endpoint", "VPC 인터페이스 엔드포인트", "PrivateLink", "AWS PrivateLink"]],
+      "cloze": ["네트워크 인터페이스", "ENI"],
+      "keywords": [["ENI", "네트워크 인터페이스", "사설 IP"], ["비공개", "프라이빗", "인터넷 없이"], ["PrivateLink", "프라이빗링크"]],
+      "ox": {
+        "true": "PrivateLink를 쓰면 두 VPC를 통째로 연결하지 않고 특정 서비스만 다른 VPC에 비공개로 제공할 수 있다.",
+        "false": "PrivateLink로 접속을 만들면 두 VPC의 모든 리소스가 서로 양방향으로 통신할 수 있다."
+      },
+      "example": "프라이빗 서브넷의 애플리케이션이 Secrets Manager를 호출해야 하는데 공용망 경로를 둘 수 없다. 서브넷 안에 사설 주소를 만들고 보안 그룹으로 접근을 제한하려고 한다.",
+      "transfer": "소프트웨어 회사가 자사 API를 수백 개 고객 VPC에 제공하려고 한다. 고객과 주소 대역이 겹쳐도 되고 고객에게는 그 API만 보여야 한다.",
+      "distractors": ["gateway-endpoint", "vpc-peering", "nat-gateway", "transit-gateway"],
+      "exclude": [],
+      "related": ["gateway-endpoint", "bedrock-private-access", "vpc-peering"],
+      "ref": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html"
+    },
+    {
+      "id": "data-transfer-cost",
+      "definition": "데이터가 가용 영역, 리전, 인터넷의 경계를 넘어 이동할 때 주로 내는 요금이다.",
+      "detail": "인터넷에서 AWS로 들어오는 전송은 대체로 무료이고, 나가는 전송과 리전 간·영역 간 전송에는 요금이 붙는다. 같은 영역 안에서 사설 IP로 통신하거나, CloudFront로 캐시해 원본에서 나가는 양을 줄이면 절약된다.",
+      "clue": "바이트가 가용 영역이나 리전, 인터넷의 경계를 넘어 오갈 때 매겨지는 과금 항목이다. 밖에서 AWS로 들어오는 방향은 대체로 무료이고, 가까운 곳에서 사설 주소로 주고받거나 엣지에 캐시하면 줄어든다.",
+      "answers": [["데이터 전송 비용", "데이터 전송 요금", "Data transfer cost", "data transfer charges"]],
+      "cloze": ["경계"],
+      "keywords": [["가용 영역", "AZ", "영역 간"], ["리전"], ["인터넷", "나가는", "아웃바운드"], ["CloudFront", "같은 영역", "캐시"]],
+      "ox": {
+        "true": "CloudFront를 앞에 두면 AWS 원본에서 CloudFront로 가는 전송은 요금이 붙지 않는다.",
+        "false": "같은 리전 안이라면 서로 다른 가용 영역의 EC2 인스턴스끼리 주고받는 데이터는 모두 무료다."
+      },
+      "example": "서로 다른 가용 영역에 둔 분석 서버들이 하루 수 TB를 주고받으면서 청구서가 늘었다. 컴퓨팅 사용량은 그대로였다.",
+      "transfer": "사진 공유 앱이 S3의 원본 이미지를 전 세계 사용자에게 직접 내려보내 청구서에서 외부로 나간 용량 항목이 가장 커졌다. 앞단에 CDN을 두어 줄였다.",
+      "distractors": ["nat-gateway", "cost-tools", "ebs-cost", "rds-cost"],
+      "exclude": [],
+      "related": ["nat-gateway", "gateway-endpoint", "cloudfront-caching"],
+      "ref": "https://docs.aws.amazon.com/cur/latest/userguide/cur-data-transfers-charges.html"
+    },
+    {
+      "id": "vpc-subnet-design",
+      "definition": "VPC의 CIDR 대역을 가용 영역별 구간으로 나누고 각 구간의 라우팅 테이블로 공개 여부를 정하는 설계다.",
+      "detail": "인터넷 게이트웨이로 가는 경로가 있으면 퍼블릭, 없으면 프라이빗 서브넷이며, 보통 로드 밸런서는 퍼블릭에, 애플리케이션과 데이터베이스는 프라이빗에 둔다. 나중에 VPC를 연결하려면 CIDR이 겹치지 않게 계획해야 한다.",
+      "clue": "사설 네트워크의 주소 대역을 영역과 계층별 구간으로 나누고, 구간마다 바깥으로 나가는 길이 있는지를 정하는 일이다. 다른 네트워크와 대역이 겹치지 않게 미리 계획한다.",
+      "answers": [["VPC 서브넷 설계", "서브넷 설계", "VPC subnet design", "subnet design"]],
+      "cloze": ["라우팅 테이블", "라우트 테이블"],
+      "keywords": [["CIDR", "주소 대역", "IP 대역"], ["퍼블릭", "공개"], ["프라이빗", "비공개"], ["라우팅", "인터넷 게이트웨이", "경로"]],
+      "ox": {
+        "true": "서브넷 하나는 한 가용 영역에만 속하므로 고가용성을 위해서는 영역마다 서브넷을 만든다.",
+        "false": "서브넷 이름을 public으로 지으면 라우팅 테이블에 인터넷 게이트웨이 경로가 없어도 인터넷과 통신할 수 있다."
+      },
+      "example": "새 3계층 웹 서비스를 두 가용 영역에 올리려고 한다. 로드 밸런서만 인터넷에 열고 데이터베이스는 바깥에서 닿지 않게 네트워크를 나눠야 한다.",
+      "transfer": "인수한 회사의 네트워크와 연결하려 했더니 IP 대역이 겹쳤고, 컨테이너가 늘면서 주소도 모자랐다. 처음부터 대역 크기와 계층별 구간을 다시 계획했다.",
+      "distractors": ["vpc-peering", "security-group", "network-acl", "lambda-vpc"],
+      "exclude": [],
+      "related": ["nat-gateway", "security-group", "network-acl"],
+      "ref": "https://docs.aws.amazon.com/vpc/latest/userguide/configure-subnets.html"
+    },
+    {
+      "id": "vpc-peering",
+      "definition": "두 VPC를 일대일로 연결해 사설 IP로 통신하게 하는 네트워크 연결이다.",
+      "detail": "계정과 리전이 달라도 되지만 CIDR이 겹치면 안 된다. 전이 라우팅이 되지 않아 A-B, B-C를 연결해도 A와 C는 통신할 수 없으므로, VPC가 많으면 허브 방식이 낫다.",
+      "answers": [["VPC 피어링", "VPC peering", "VPC 피어링 연결", "VPC peering connection"]],
+      "cloze": ["일대일", "1:1"],
+      "keywords": [["두 VPC", "일대일", "1:1"], ["사설", "프라이빗", "비공개"], ["전이", "거쳐"], ["CIDR", "겹"]],
+      "ox": {
+        "true": "VPC 피어링은 서로 다른 AWS 계정과 서로 다른 리전의 VPC 사이에도 만들 수 있다.",
+        "false": "VPC A와 B, B와 C를 각각 피어링하면 A는 B를 거쳐 C와 통신할 수 있다."
+      },
+      "example": "마케팅 팀과 데이터 팀의 VPC 두 개만 사설 주소로 서로 통신하면 된다. 중앙 장비를 두는 비용 없이 간단히 연결하려고 한다.",
+      "transfer": "한 연구소가 협력 기관의 다른 리전 네트워크 하나와 직접 연결해 데이터를 옮기기로 했다. 연결 대상이 더 늘 계획은 없고 두 주소 대역은 겹치지 않는다.",
+      "distractors": ["transit-gateway", "interface-endpoint", "site-to-site-vpn", "vpc-subnet-design"],
+      "exclude": [],
+      "related": ["transit-gateway", "interface-endpoint"],
+      "ref": "https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html"
+    },
+    {
+      "id": "transit-gateway",
+      "definition": "여러 VPC와 온프레미스 네트워크를 하나의 중앙 허브에 붙여 서로 통신하게 하는 서비스다.",
+      "detail": "각 네트워크를 허브에 한 번만 연결하면 되고 허브의 라우팅 테이블로 누가 누구와 통신할지 나눈다. VPN과 Direct Connect도 붙일 수 있으며, 연결 수와 처리량에 따라 요금이 붙는다.",
+      "answers": [["AWS Transit Gateway", "Transit Gateway", "TGW", "트랜짓 게이트웨이"]],
+      "cloze": ["허브"],
+      "keywords": [["허브", "중앙"], ["여러", "많은", "수십"], ["온프레미스", "VPN", "Direct Connect"]],
+      "ox": {
+        "true": "Transit Gateway의 라우팅 테이블을 여러 개 쓰면 개발 VPC와 운영 VPC가 서로 통신하지 못하게 나눌 수 있다.",
+        "false": "Transit Gateway에 연결한 VPC끼리는 전이 라우팅이 되지 않아 VPC 쌍마다 따로 연결해야 한다."
+      },
+      "example": "VPC가 60개로 늘어 VPC끼리 일일이 연결하는 일을 관리할 수 없게 됐다. 본사 데이터 센터도 모든 VPC와 통신해야 한다.",
+      "transfer": "보험사가 지점별 VPN과 업무별 VPC를 한곳에 모아 검사 장비를 거치게 하려고 한다. 새 VPC가 생기면 한 번의 연결만 추가하면 되어야 한다.",
+      "distractors": ["vpc-peering", "interface-endpoint", "nat-gateway", "direct-connect"],
+      "exclude": [],
+      "related": ["vpc-peering", "direct-connect", "site-to-site-vpn"],
+      "ref": "https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html"
+    },
+    {
+      "id": "direct-connect",
+      "definition": "인터넷을 거치지 않고 온프레미스와 AWS를 전용 물리 회선으로 잇는 서비스다.",
+      "detail": "대역폭과 지연이 일정해야 하거나 대량의 데이터를 계속 옮길 때 고르며, 개통에 몇 주 이상 걸릴 수 있다. 기본으로 암호화되지 않고, 비용을 아끼는 백업 경로로는 VPN을 함께 둔다.",
+      "answers": [["AWS Direct Connect", "Direct Connect", "DX", "다이렉트 커넥트"]],
+      "cloze": ["전용 물리 회선", "전용 회선", "전용선"],
+      "keywords": [["전용", "물리"], ["인터넷을 거치지", "인터넷 없이", "인터넷이 아닌"], ["일정", "지연", "대역폭"]],
+      "ox": {
+        "true": "Direct Connect 연결은 그 자체로 트래픽을 암호화하지 않을 수 있어 암호화가 필요하면 VPN이나 MACsec을 더한다.",
+        "false": "Direct Connect는 신청한 당일 인터넷 위에 암호화 터널을 만들어 바로 사용할 수 있다."
+      },
+      "example": "거래 시스템이 데이터 센터와 AWS 사이에서 일정한 지연 시간을 요구한다. 인터넷 혼잡의 영향을 받으면 안 되고 개통까지 몇 주는 기다릴 수 있다.",
+      "transfer": "방송국이 촬영 원본 수십 TB를 매일 클라우드로 계속 보낸다. 안정적인 대역폭을 위해 통신사를 통해 물리 회선을 설치하기로 했다.",
+      "distractors": ["site-to-site-vpn", "global-accelerator", "transit-gateway", "vpc-peering"],
+      "exclude": [],
+      "related": ["site-to-site-vpn", "transit-gateway"],
+      "ref": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html"
+    },
+    {
+      "id": "site-to-site-vpn",
+      "definition": "인터넷 위에 IPsec 암호화 터널을 만들어 온프레미스 네트워크와 VPC를 잇는 서비스다.",
+      "detail": "며칠을 기다리지 않고 빠르게 만들 수 있고 비용이 낮지만, 지연과 처리량은 인터넷 상태에 영향을 받는다. 연결마다 터널이 두 개 제공되며 전용선의 백업 경로로도 자주 쓴다.",
+      "answers": [["Site-to-Site VPN", "AWS Site-to-Site VPN", "사이트 간 VPN", "S2S VPN"]],
+      "cloze": ["터널"],
+      "keywords": [["IPsec", "암호화"], ["인터넷"], ["빠르", "신속", "저렴", "비용"]],
+      "ox": {
+        "true": "Site-to-Site VPN 연결 하나에는 가용성을 위한 터널이 두 개 제공된다.",
+        "false": "Site-to-Site VPN은 인터넷을 거치지 않는 전용 물리 회선이라 지연 시간이 항상 일정하게 보장된다."
+      },
+      "example": "지사와 VPC를 이번 주 안에 암호화해서 연결해야 한다. 회선 공사를 기다릴 수 없고 인터넷을 통해 가도 괜찮다.",
+      "transfer": "제조사가 전용 회선이 끊길 때를 대비한 저렴한 예비 경로를 원한다. 공장의 방화벽 장비에서 AWS까지 IPsec 연결을 설정했다.",
+      "distractors": ["direct-connect", "vpc-peering", "global-accelerator", "interface-endpoint"],
+      "exclude": [],
+      "related": ["direct-connect", "transit-gateway", "encryption-in-transit"],
+      "ref": "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPC_VPN.html"
+    },
+    {
+      "id": "global-accelerator",
+      "definition": "고정 애니캐스트 IP로 사용자를 가까운 엣지에서 받아 AWS 전용망을 통해 리전의 엔드포인트로 보내는 서비스다.",
+      "detail": "콘텐츠를 캐시하지 않으며 TCP와 UDP를 모두 다룬다. DNS 캐시를 기다리지 않고 비정상 리전에서 다른 리전으로 빠르게 전환해야 하거나, 고객이 허용 목록에 넣을 고정 IP가 필요할 때 고른다.",
+      "answers": [["AWS Global Accelerator", "Global Accelerator", "글로벌 액셀러레이터"]],
+      "cloze": ["애니캐스트"],
+      "keywords": [["고정", "애니캐스트", "anycast"], ["엣지", "전용망", "AWS 네트워크"], ["UDP", "TCP"], ["전환", "장애 조치", "여러 리전"]],
+      "ox": {
+        "true": "Global Accelerator는 UDP를 쓰는 게임 트래픽에도 사용할 수 있다.",
+        "false": "Global Accelerator는 정적 파일을 엣지에 캐시해 원본 요청을 줄이는 서비스다."
+      },
+      "example": "UDP를 쓰는 온라인 게임이 두 리전에서 운영된다. 방화벽에 등록할 변하지 않는 IP가 필요하고 한 리전이 죽으면 곧바로 다른 리전으로 보내야 한다.",
+      "transfer": "결제 API를 쓰는 가맹점들이 접속 대상 주소를 고정해 달라고 요구한다. 해외 가맹점의 요청이 공용 인터넷을 오래 지나지 않게 하면서 리전 전환도 DNS에 기대지 않으려 한다.",
+      "distractors": ["cloudfront-caching", "route53-routing-policy", "route53-failover", "s3-transfer-acceleration"],
+      "exclude": [],
+      "related": ["route53-failover", "cloudfront-caching", "network-load-balancer"],
+      "ref": "https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html"
+    },
+    {
+      "id": "cloudfront-caching",
+      "definition": "Amazon CloudFront에서 캐시 키에 넣을 값과 객체를 엣지에 보관할 시간(TTL)을 정하는 설정이다.",
+      "detail": "캐시 키에 헤더, 쿠키, 쿼리 문자열을 많이 넣을수록 적중률이 떨어지므로 응답을 바꾸는 값만 넣는다. 바뀐 파일은 무효화하거나 버전이 든 파일 이름으로 배포한다.",
+      "clue": "콘텐츠 전송망의 엣지가 어떤 요청 값을 구분해 객체를 따로 저장할지와 얼마 동안 둘지를 정한다. 구분하는 값이 많을수록 적중률이 떨어지며, 바뀐 파일은 무효화하거나 새 이름으로 올린다.",
+      "answers": [["CloudFront 캐시 정책", "캐시 정책", "Amazon CloudFront cache policy", "CloudFront cache policy", "클라우드프론트 캐시 정책"]],
+      "cloze": ["캐시 키"],
+      "keywords": [["캐시 키", "헤더", "쿼리"], ["TTL", "보관 시간", "유효 시간"], ["적중률", "무효화", "버전"]],
+      "ox": {
+        "true": "파일 이름에 버전을 넣어 배포하면 무효화를 요청하지 않고도 사용자에게 새 파일을 보낼 수 있다.",
+        "false": "CloudFront에서는 캐시 키에 모든 헤더를 넣어야 적중률이 높아진다."
+      },
+      "example": "웹사이트를 새로 배포했는데 사용자에게 하루 전 스타일 파일이 계속 보인다. 엣지에 객체가 머무는 시간과 갱신 방법을 손봐야 한다.",
+      "transfer": "쇼핑몰의 상품 이미지 요청이 대부분 원본까지 간다. 확인해 보니 응답과 무관한 추적용 쿼리 문자열 때문에 같은 파일이 엣지에 따로따로 저장되고 있었다.",
+      "distractors": ["api-gateway-caching", "global-accelerator", "elasticache", "dynamodb-dax"],
+      "exclude": [],
+      "related": ["origin-access-control", "data-transfer-cost", "api-gateway-caching"],
+      "ref": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/controlling-the-cache-key.html"
+    },
+    {
+      "id": "route53-failover",
+      "definition": "Route 53이 상태 확인 결과에 따라 평소에는 주 리소스를, 비정상일 때는 대기 리소스를 DNS 응답으로 돌려주는 라우팅 방식이다.",
+      "detail": "활성-대기 구성에 쓴다. DNS 방식이라 클라이언트가 이전 응답을 TTL 동안 캐시하면 전환이 늦어질 수 있다.",
+      "clue": "상태 확인이 정상인 동안에는 주 리소스의 주소를, 실패하면 예비 리소스의 주소를 도메인 조회 결과로 돌려준다. 활성-대기 구성에 쓰며 클라이언트가 이전 답을 보관하면 전환이 늦어진다.",
+      "answers": [["Route 53 장애 조치 라우팅", "장애 조치 라우팅", "Route 53 failover routing", "failover routing", "Route 53 장애 조치", "페일오버 라우팅"]],
+      "cloze": ["상태 확인", "헬스 체크"],
+      "keywords": [["상태 확인", "헬스 체크"], ["대기", "보조", "secondary"], ["DNS"]],
+      "ox": {
+        "true": "Route 53 장애 조치 라우팅은 주 리소스의 상태 확인이 실패하면 보조 레코드를 응답한다.",
+        "false": "Route 53 장애 조치 라우팅은 평소에 주 리소스와 보조 리소스로 요청을 절반씩 나눠 보낸다."
+      },
+      "example": "평소에는 서울 리전의 사이트만 쓰고, 그 사이트가 응답하지 않으면 S3의 안내 페이지로 도메인이 향해야 한다.",
+      "transfer": "학교의 수강 신청 시스템에 예비 리전을 두었지만 평소에는 트래픽을 보내지 않는다. 주 시스템의 점검 응답이 실패할 때만 도메인 조회 결과가 바뀌게 했다.",
+      "distractors": ["route53-routing-policy", "global-accelerator", "rds-multi-az", "application-load-balancer"],
+      "exclude": [],
+      "related": ["route53-routing-policy", "global-accelerator", "dr-warm-standby"],
+      "ref": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-types.html"
+    },
+    {
+      "id": "route53-routing-policy",
+      "definition": "Route 53이 같은 이름의 DNS 질의에 어떤 레코드를 돌려줄지 정하는 선택 규칙이다.",
+      "detail": "지연 시간 기반은 응답이 빠른 리전을, 지리적 위치는 사용자의 나라에 맞는 대상을, 가중치 기반은 정한 비율을 고른다. 지연 시간과 지리적 위치를 바꿔 고르는 함정이 자주 나온다.",
+      "clue": "같은 도메인 이름을 조회한 사용자에게 어느 주소를 답할지 고르는 규칙 묶음이다. 빠른 리전, 사용자의 나라, 정해 둔 비율 같은 기준을 고를 수 있다.",
+      "answers": [["Route 53 라우팅 정책", "라우팅 정책", "Route 53 routing policies", "Route 53 routing policy", "routing policy"]],
+      "cloze": ["레코드"],
+      "keywords": [["DNS", "레코드"], ["지연", "latency"], ["지리", "위치", "나라"], ["가중치", "비율"]],
+      "ox": {
+        "true": "Route 53의 가중치 기반 방식은 새 버전에 트래픽의 10%만 보내는 데 쓸 수 있다.",
+        "false": "Route 53의 지리적 위치 방식은 측정된 네트워크 지연이 가장 낮은 리전을 고른다."
+      },
+      "example": "유럽 사용자의 요청은 법 규정 때문에 반드시 유럽의 서버로 보내야 한다. 도메인 조회 결과를 사용자의 나라에 따라 다르게 하려고 한다.",
+      "transfer": "음악 서비스가 세 리전에 배포돼 있다. 각 사용자가 가장 빨리 응답받는 곳의 주소를 도메인 조회에서 돌려받게 하려고 한다.",
+      "distractors": ["route53-failover", "global-accelerator", "cloudfront-caching", "application-load-balancer"],
+      "exclude": [],
+      "related": ["route53-failover", "global-accelerator"],
+      "ref": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "cmp-network-endpoints",
+      "terms": ["gateway-endpoint", "interface-endpoint"],
+      "a": "게이트웨이 VPC 엔드포인트",
+      "b": "인터페이스 VPC 엔드포인트",
+      "rows": [
+        ["구현 방식", "라우팅 테이블에 경로를 추가한다", "서브넷에 사설 IP를 가진 ENI를 만든다"],
+        ["지원 대상", "S3와 DynamoDB", "많은 AWS 서비스와 PrivateLink 서비스"],
+        ["요금", "추가 요금이 없다", "시간 요금과 처리 요금이 있다"],
+        ["온프레미스에서 접속", "할 수 없다", "VPN이나 전용선을 거쳐 할 수 있다"]
+      ],
+      "answer": "게이트웨이 방식은 S3와 DynamoDB용 경로를 라우팅 테이블에 넣고 무료이며, 인터페이스 방식은 ENI를 만들어 여러 서비스에 접속하고 요금이 붙는다.",
+      "keywords": [["라우팅", "경로"], ["ENI", "네트워크 인터페이스", "사설"], ["무료", "요금"]]
+    },
+    {
+      "id": "cmp-network-vpc-connect",
+      "terms": ["vpc-peering", "transit-gateway"],
+      "a": "VPC 피어링",
+      "b": "Transit Gateway",
+      "rows": [
+        ["연결 구조", "네트워크 두 개를 직접 잇는다", "중앙 허브에 여럿을 붙인다"],
+        ["전이 라우팅", "되지 않는다", "라우팅 테이블로 허용할 수 있다"],
+        ["알맞은 상황", "연결할 쌍이 적고 비용을 낮출 때", "네트워크가 많고 계속 늘어날 때"]
+      ],
+      "answer": "직접 연결은 두 VPC를 일대일로 잇고 전이가 되지 않으며, 허브 방식은 여러 네트워크를 중앙에서 라우팅한다.",
+      "keywords": [["일대일", "직접", "두 VPC"], ["허브", "중앙"], ["전이"]]
+    },
+    {
+      "id": "cmp-network-hybrid",
+      "terms": ["direct-connect", "site-to-site-vpn"],
+      "a": "AWS Direct Connect",
+      "b": "Site-to-Site VPN",
+      "rows": [
+        ["통신 경로", "전용 물리 회선", "공용 인터넷 위의 터널"],
+        ["구축 기간", "몇 주 이상 걸릴 수 있다", "짧은 시간에 만든다"],
+        ["암호화", "기본으로 제공되지 않는다", "IPsec으로 암호화한다"],
+        ["성능", "지연과 대역폭이 일정하다", "인터넷 상태에 따라 달라진다"]
+      ],
+      "answer": "전용선은 일정한 성능을 주지만 구축이 오래 걸리고, VPN은 인터넷 위에 암호화 터널을 만들어 빠르게 연결한다.",
+      "keywords": [["전용", "일정"], ["인터넷", "터널"], ["암호화"]]
+    },
+    {
+      "id": "cmp-network-edge",
+      "terms": ["global-accelerator", "cloudfront-caching"],
+      "a": "AWS Global Accelerator",
+      "b": "Amazon CloudFront",
+      "rows": [
+        ["엣지에서 하는 일", "요청을 AWS망으로 넘긴다", "콘텐츠를 저장해 두고 돌려준다"],
+        ["주 대상", "TCP·UDP 애플리케이션", "HTTP 기반 웹 콘텐츠"],
+        ["접속 주소", "고정 IP 두 개", "배포마다 주어지는 도메인 이름"]
+      ],
+      "answer": "하나는 고정 IP로 받아 전용망으로 넘길 뿐 캐시하지 않고, 다른 하나는 콘텐츠를 엣지에 캐시해 전달한다.",
+      "keywords": [["캐시", "저장"], ["고정 IP", "애니캐스트"], ["UDP", "전용망", "HTTP"]]
+    }
+  ],
+  "relations": [
+    {
+      "id": "rel-network-connect",
+      "title": "연결 요구와 알맞은 서비스를 연결하세요",
+      "left": "서비스",
+      "right": "요구",
+      "pairs": [
+        { "left": "NAT 게이트웨이", "right": "비공개 서버가 외부 인터넷 API를 호출하되 밖에서 먼저 들어오지 못하게 한다", "term": "nat-gateway" },
+        { "left": "VPC 피어링", "right": "격리된 네트워크 두 개만 일대일로 간단히 잇는다", "term": "vpc-peering" },
+        { "left": "Transit Gateway", "right": "수십 개의 네트워크를 중앙 허브 하나로 모은다", "term": "transit-gateway" },
+        { "left": "Direct Connect", "right": "인터넷을 거치지 않는 물리 회선으로 일정한 지연을 얻는다", "term": "direct-connect" },
+        { "left": "Site-to-Site VPN", "right": "인터넷을 이용해 암호화 터널을 빠르게 만든다", "term": "site-to-site-vpn" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,455 @@
+{
+  "concepts": [
+    {
+      "id": "shared-responsibility",
+      "clue": "클라우드를 이루는 시설과 장비의 보안은 AWS가 맡고, 그 위에 올린 것의 설정과 보호는 고객이 맡는다고 나눈 기준이다. 어떤 서비스를 쓰느냐에 따라 고객의 몫이 달라진다.",
+      "definition": "클라우드의 보안은 AWS가, 클라우드 안의 보안은 고객이 맡는다고 나눈 기준이다.",
+      "detail": "EC2에서는 게스트 OS 패치, 애플리케이션, 보안 그룹 설정이 고객 몫이다. S3·DynamoDB 같은 관리형 서비스에서는 OS와 플랫폼을 AWS가 맡아 고객 몫이 줄지만, 데이터 분류·암호화 선택·접근 권한은 고객에게 남는다.",
+      "answers": [["AWS 공동 책임 모델", "공동 책임 모델", "책임 공유 모델", "AWS shared responsibility model", "shared responsibility model"]],
+      "cloze": ["고객"],
+      "keywords": [["클라우드의 보안", "인프라", "시설"], ["클라우드 안", "고객"], ["관리형", "줄"]],
+      "ox": {
+        "true": "EC2 인스턴스의 게스트 운영체제에 보안 패치를 적용하는 일은 고객이 해야 한다.",
+        "false": "S3처럼 관리형 서비스를 쓰면 객체에 누가 접근할 수 있는지를 정하는 일도 AWS가 맡는다."
+      },
+      "example": "보안 감사에서 가상 서버의 운영체제 패치가 몇 달째 밀린 것이 드러났다. 담당자는 AWS가 알아서 해 주는 일이라고 생각했지만, 이는 서버를 빌린 쪽이 해야 할 일이었다.",
+      "transfer": "한 학원이 직접 설치한 DB 서버를 관리형 DB 서비스로 옮기려 한다. 옮긴 뒤 운영체제 관리가 누구 일이 되고 무엇이 학원에 계속 남는지를 AWS와의 역할 구분에 따라 정리했다.",
+      "distractors": ["service-control-policy", "permissions-boundary", "iam-policy-evaluation", "resource-based-policy"],
+      "exclude": [],
+      "related": ["iam-role", "security-group", "s3-block-public-access"],
+      "ref": "https://aws.amazon.com/compliance/shared-responsibility-model/"
+    },
+    {
+      "id": "iam-access-analyzer",
+      "definition": "정책과 활동 기록을 분석해 외부에 공유된 리소스와 쓰지 않는 권한을 찾아 주는 IAM 기능이다.",
+      "detail": "외부 접근 분석은 S3 버킷, IAM 역할, KMS 키 등이 계정이나 조직 밖에 열려 있는지를 결과로 알려 준다. 정책 문법과 모범 사례를 검증하고, CloudTrail 기록을 바탕으로 최소 권한에 가까운 정책을 만들어 주기도 한다.",
+      "answers": [["IAM Access Analyzer", "Access Analyzer", "IAM 액세스 분석기", "액세스 분석기", "AWS IAM Access Analyzer"]],
+      "cloze": ["외부"],
+      "keywords": [["외부", "밖"], ["미사용", "쓰지 않는"], ["정책 생성", "검증", "만들", "CloudTrail"]],
+      "ox": {
+        "true": "CloudTrail에 남은 활동을 바탕으로 IAM 역할에 붙일 권한 정책 초안을 생성할 수 있다.",
+        "false": "외부에 공유된 버킷을 발견하면 그 접근을 자동으로 차단해 준다."
+      },
+      "example": "회사의 버킷이나 암호화 키 가운데 조직 밖의 계정이 접근할 수 있게 열린 것이 있는지 일일이 정책을 읽지 않고 찾아내려 한다.",
+      "transfer": "게임 회사가 오래 쓴 배포용 역할의 권한을 줄이려 한다. 지난 몇 달 동안 실제로 호출한 작업을 바탕으로 더 좁은 정책 초안을 받아 보았다.",
+      "distractors": ["iam-policy-evaluation", "iam-identity-center", "permissions-boundary", "aws-config"],
+      "exclude": [],
+      "related": ["iam-policy-evaluation", "resource-based-policy", "cloudtrail"],
+      "ref": "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html"
+    },
+    {
+      "id": "ec2-key-pair",
+      "clue": "가상 서버에 접속하는 사람을 확인하는 공개 키와 개인 키 한 벌이다. AWS는 공개 키를 서버에 두고, 사용자는 만들 때 받은 개인 키를 직접 보관한다.",
+      "definition": "EC2 인스턴스에 접속할 때 신원을 증명하는 공개 키와 개인 키의 묶음이다.",
+      "detail": "Linux에서는 SSH 접속에, Windows에서는 관리자 암호를 푸는 데 개인 키를 쓴다. AWS는 개인 키를 보관하지 않으므로 잃어버리면 다시 받을 수 없으며, EC2 Instance Connect는 60초만 유효한 임시 공개 키를 넣어 키 배포 없이 접속하게 한다.",
+      "answers": [["EC2 키 페어", "Amazon EC2 key pair", "키 페어", "key pair", "EC2 key pair", "키페어"]],
+      "cloze": ["개인 키"],
+      "keywords": [["공개 키"], ["개인 키"], ["SSH", "접속"], ["다시 받을 수 없", "보관하지 않", "한 번"]],
+      "ox": {
+        "true": "개인 키를 잃어버려도 AWS에서 같은 개인 키를 다시 내려받을 수는 없다.",
+        "false": "EC2는 개인 키의 사본을 보관하므로 콘솔에서 언제든지 다시 내려받을 수 있다."
+      },
+      "example": "새 Linux 서버를 띄우면서 SSH로 접속하려고 한다. 생성할 때 한 번 내려받은 파일을 노트북에 안전하게 두고, 접속할 때 그 파일을 지정한다.",
+      "transfer": "연구실의 새 담당자가 전임자가 남긴 접속용 파일을 찾지 못했다. AWS 지원에 요청해도 같은 파일은 다시 받을 수 없다는 것을 알게 되었다.",
+      "distractors": ["session-manager", "iam-role", "secrets-manager", "mfa"],
+      "exclude": [],
+      "related": ["session-manager", "iam-role", "security-group"],
+      "ref": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-key-pairs.html"
+    },
+    {
+      "id": "ebs-rds-encryption",
+      "typing": false,
+      "clue": "가상 서버의 블록 디스크와 관리형 관계형 DB를 KMS 키로 디스크에서부터 암호화하는 설정이다. 만들 때 켜는 것이 원칙이고, 이미 만든 것은 복사본을 거쳐 바꾼다.",
+      "definition": "EBS 볼륨과 RDS DB에 보관되는 내용을 KMS 키로 암호화하는 설정이다.",
+      "detail": "기존의 암호화되지 않은 볼륨이나 DB는 그 자리에서 켤 수 없어, 스냅샷을 만들고 암호화를 지정해 새 볼륨이나 DB를 만든다. EBS는 리전별 기본 암호화를 켤 수 있고, RDS를 암호화하면 자동 백업·스냅샷·읽기 전용 복제본도 함께 암호화된다.",
+      "answers": [["EBS·RDS 저장 데이터 암호화", "EBS and RDS encryption at rest", "EBS 암호화", "RDS 암호화", "저장 데이터 암호화"]],
+      "cloze": ["KMS 키"],
+      "keywords": [["KMS"], ["스냅샷"], ["생성", "만들", "새"]],
+      "ox": {
+        "true": "암호화되지 않은 스냅샷을 복사하면서 암호화를 지정하면 암호화된 스냅샷을 얻을 수 있다.",
+        "false": "실행 중인 암호화되지 않은 RDS DB 인스턴스는 설정을 수정하는 것만으로 암호화를 켤 수 있다."
+      },
+      "example": "운영 중인 관계형 DB가 암호화 없이 만들어진 것을 감사에서 지적받았다. 백업본을 복사하며 KMS 키를 지정하고, 그 복사본으로 새 DB를 만들어 애플리케이션을 옮겼다.",
+      "transfer": "보험사가 앞으로 어느 직원이 가상 서버용 블록 디스크를 만들든 자동으로 암호화되게 하려 한다. 사용하는 리전마다 계정 설정 하나를 켰다.",
+      "distractors": ["s3-server-side-encryption", "client-side-encryption", "encryption-in-transit", "envelope-encryption"],
+      "exclude": [],
+      "related": ["kms-key-types", "envelope-encryption", "s3-server-side-encryption"],
+      "ref": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html"
+    },
+    {
+      "id": "kms-key-types",
+      "typing": false,
+      "clue": "암호화에 쓰는 키를 누가 만들고 관리하느냐에 따라 AWS 소유, AWS 관리형, 고객 관리형으로 나눈 구분이다. 직접 통제할 수 있는 범위와 비용이 서로 다르다.",
+      "definition": "KMS 키를 소유와 관리 주체에 따라 AWS 소유, AWS 관리형, 고객 관리형으로 나눈 구분이다.",
+      "detail": "키 정책, 교체, 삭제를 직접 통제해야 하면 고객 관리형 키를 쓴다. AWS 관리형 키는 사용 기록은 볼 수 있지만 바꿀 수 없고 다른 계정과 공유할 수 없다. 여러 리전에서 같은 키 재료로 복호화해야 하면 다중 리전 키를 만든다.",
+      "answers": [["KMS 키 종류", "AWS KMS key types", "KMS key types", "KMS 키 유형"]],
+      "cloze": ["고객 관리형"],
+      "keywords": [["고객 관리형", "직접"], ["AWS 관리형"], ["AWS 소유"]],
+      "ox": {
+        "true": "다중 리전 키를 복제하면 한 리전에서 암호화한 데이터를 다른 리전의 복제 키로 복호화할 수 있다.",
+        "false": "AWS 관리형 키는 계정 안에 있으므로 고객이 키 정책을 고쳐 다른 계정에 사용 권한을 줄 수 있다."
+      },
+      "example": "암호화한 스냅샷을 협력사 계정과 공유해야 하는데, 서비스가 기본으로 만든 키로는 권한을 열 수 없었다. 키 정책을 직접 고칠 수 있는 키를 새로 만들어 다시 암호화했다.",
+      "transfer": "금융 회사의 규정상 암호화 키를 누가 쓸 수 있는지 직접 정하고 원할 때 비활성화할 수 있어야 한다. 월 요금이 들더라도 그런 통제가 되는 쪽을 골랐다.",
+      "distractors": ["kms-key-policy", "kms-key-rotation", "envelope-encryption", "cloudhsm"],
+      "exclude": [],
+      "related": ["kms-key-policy", "kms-key-rotation", "ebs-rds-encryption"],
+      "ref": "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html"
+    },
+    {
+      "id": "gateway-load-balancer",
+      "clue": "서드파티 방화벽이나 침입 탐지 가상 어플라이언스를 트래픽 경로에 투명하게 끼워 넣고, 수요에 맞춰 나눠 보내며 확장하는 서비스다. 어플라이언스와는 GENEVE 프로토콜로 통신한다.",
+      "definition": "방화벽 같은 가상 어플라이언스로 모든 IP 패킷을 투명하게 보내고 여러 대에 분산하는 3계층 로드 밸런서다.",
+      "detail": "어플라이언스와는 GENEVE(포트 6081)로 트래픽을 주고받는다. 다른 VPC의 트래픽은 GWLB 엔드포인트를 라우팅 테이블의 다음 홉으로 지정해 검사 VPC로 보낸다.",
+      "answers": [["Gateway Load Balancer", "GWLB", "게이트웨이 로드 밸런서", "AWS Gateway Load Balancer"]],
+      "cloze": ["어플라이언스"],
+      "keywords": [["어플라이언스", "서드파티", "방화벽"], ["투명", "3계층", "IP 패킷"], ["분산", "확장"]],
+      "ox": {
+        "true": "GWLB 엔드포인트를 쓰면 애플리케이션 VPC의 트래픽을 다른 VPC에 모아 둔 검사 장비로 보낼 수 있다.",
+        "false": "이 로드 밸런서는 URL 경로를 읽어 요청을 서로 다른 대상 그룹으로 나눠 보낸다."
+      },
+      "example": "회사가 온프레미스에서 쓰던 업체의 방화벽 가상 장비를 AWS에서도 그대로 쓰려 한다. 출입하는 모든 패킷이 원래 주소를 유지한 채 여러 대의 장비를 거치고, 장비 수는 트래픽에 따라 늘어야 한다.",
+      "transfer": "대학이 여러 VPC의 트래픽을 한곳의 외부 업체 침입 방지 장비로 검사한 뒤 다시 돌려보내려 한다. 각 VPC의 경로에 전용 엔드포인트를 두었다.",
+      "distractors": ["application-load-balancer", "network-load-balancer", "network-firewall", "transit-gateway"],
+      "exclude": [],
+      "related": ["network-firewall", "network-load-balancer", "interface-endpoint"],
+      "ref": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html"
+    },
+    {
+      "id": "security-hub",
+      "definition": "GuardDuty, Inspector, Macie 같은 여러 보안 서비스의 탐지 결과를 계정과 리전에 걸쳐 한곳에 모아 우선순위를 정하게 돕는 서비스다.",
+      "detail": "AWS 모범 사례나 CIS, PCI DSS 같은 표준에 맞는지 자동 점검하는 기능은 지금은 AWS Security Hub CSPM이라는 이름으로 분리되어 있고, 대부분의 점검에는 AWS Config가 켜져 있어야 한다. 위협을 직접 탐지하는 서비스와는 역할이 다르다.",
+      "answers": [["AWS Security Hub", "Security Hub", "보안 허브", "시큐리티 허브", "AWS Security Hub CSPM", "Security Hub CSPM"]],
+      "cloze": ["한곳"],
+      "keywords": [["모아", "집계", "한곳"], ["여러", "보안 서비스", "탐지 결과"], ["표준", "점검", "CSPM"]],
+      "ox": {
+        "true": "표준에 따른 보안 점검을 돌리는 CSPM 기능은 대부분의 통제 항목을 확인하는 데 AWS Config 기록을 사용한다.",
+        "false": "이 서비스는 VPC 흐름 로그와 DNS 로그를 직접 분석해 위협을 탐지하는 것이 주된 역할이다."
+      },
+      "example": "보안팀이 위협 탐지, 취약점 검사, 민감 정보 검사 결과를 콘솔마다 따로 보고 있다. 모든 계정의 결과를 한 화면에서 모아 급한 것부터 처리하려 한다.",
+      "transfer": "결제 대행사가 조직의 계정들이 카드 업계 보안 표준을 얼마나 지키는지 자동 점검 점수로 확인하고, 다른 AWS 보안 서비스가 보낸 결과도 같은 곳에서 보려 한다.",
+      "distractors": ["guardduty", "inspector", "macie", "aws-config"],
+      "exclude": [],
+      "related": ["guardduty", "inspector", "aws-config"],
+      "ref": "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub-v2.html"
+    },
+    {
+      "id": "client-vpn",
+      "clue": "직원이 어디에 있든 자기 기기에 설치한 OpenVPN 기반 프로그램으로 VPC와 사내망에 암호화해 접속하게 하는 관리형 서비스다. 사이트 전체가 아니라 사용자 한 명 한 명이 연결 단위다.",
+      "definition": "개별 사용자의 기기에서 OpenVPN 기반 소프트웨어로 AWS와 온프레미스 자원에 안전하게 접속하는 관리형 원격 접속 서비스다.",
+      "detail": "Active Directory, 페더레이션, 인증서로 사용자를 인증하고 권한 부여 규칙으로 접근할 네트워크를 제한한다. 사무실이나 데이터센터의 네트워크 장비를 VPC와 잇는 경우는 Site-to-Site VPN이다.",
+      "answers": [["AWS Client VPN", "Client VPN", "클라이언트 VPN", "AWS 클라이언트 VPN"]],
+      "cloze": ["OpenVPN"],
+      "keywords": [["사용자", "직원", "개인", "원격"], ["OpenVPN", "소프트웨어", "클라이언트"], ["접속", "연결"]],
+      "ox": {
+        "true": "재택근무자는 OpenVPN 기반 프로그램과 설정 파일로 엔드포인트에 접속할 수 있다.",
+        "false": "이 서비스를 쓰려면 직원 집마다 고객 게이트웨이 장비를 두고 IPsec 터널을 구성해야 한다."
+      },
+      "example": "출장이 잦은 영업 직원들이 각자 노트북으로 사설 서브넷의 업무 시스템에 접속해야 한다. 회사 계정 디렉터리로 로그인하고, 부서에 따라 접근할 수 있는 대역을 나누려 한다.",
+      "transfer": "원격 번역가 수십 명이 집에서 VPC 안의 작업 서버에 접속해야 한다. 가상 장비를 직접 운영하지 않고, 인원이 늘면 자동으로 감당하는 방식을 원한다.",
+      "distractors": ["site-to-site-vpn", "direct-connect", "session-manager", "interface-endpoint"],
+      "exclude": [],
+      "related": ["site-to-site-vpn", "direct-connect", "directory-service"],
+      "ref": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/what-is.html"
+    },
+    {
+      "id": "managed-ai-services",
+      "typing": false,
+      "clue": "모델을 직접 만들지 않고 API 호출만으로 글, 음성, 이미지, 문서를 처리하게 해 주는 AWS의 사전 학습 기능들이다. 입력과 출력의 종류로 골라 쓴다.",
+      "definition": "사전 학습된 모델을 API로 불러 글, 음성, 이미지, 문서를 처리하는 AWS의 완전 관리형 기계 학습 기능 모음이다.",
+      "detail": "Comprehend는 글에서 감정·핵심 구문·개인정보를 찾고, Translate는 번역, Polly는 글을 음성으로, Transcribe는 음성을 글로 바꾼다. Rekognition은 이미지와 영상을 분석하고, Textract는 스캔 문서에서 글자·양식·표를 뽑는다.",
+      "answers": [["AWS 관리형 AI 서비스", "AWS managed AI services", "관리형 AI 서비스", "AI 서비스"]],
+      "cloze": ["사전 학습"],
+      "keywords": [["API"], ["사전 학습", "모델을 직접", "학습 없이"], ["음성", "이미지", "문서", "글"]],
+      "ox": {
+        "true": "스캔한 신청서에서 표와 양식의 값을 뽑아야 하면 Textract가 알맞다.",
+        "false": "Polly는 녹음 파일의 말소리를 받아 적어 글로 바꾼다."
+      },
+      "example": "콜센터가 통화 녹음을 글로 옮긴 뒤 고객의 감정이 긍정인지 부정인지 분류하려 한다. 팀에 기계 학습 전문가가 없어 API 호출로 해결해야 한다.",
+      "transfer": "출판사가 원고를 여러 언어로 옮기고 오디오북까지 만들려 한다. 직접 모델을 훈련하지 않고 번역과 음성 합성을 각각 호출해 처리한다.",
+      "distractors": ["bedrock-inference-api", "opensearch", "athena", "glue"],
+      "exclude": [],
+      "related": ["bedrock-inference-api", "macie", "step-functions"],
+      "ref": "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html"
+    },
+    {
+      "id": "hybrid-edge-infrastructure",
+      "typing": false,
+      "clue": "AWS 리전 밖의 가까운 곳에서 컴퓨팅을 돌리는 선택지다. 하나는 고객 시설에 AWS 장비를 들여놓고, 다른 하나는 이동통신 사업자의 망 안에 둔다.",
+      "definition": "AWS 인프라를 온프레미스 시설이나 5G 통신망 가장자리까지 넓혀 지연 시간을 줄이거나 데이터를 현지에서 처리하는 선택지다.",
+      "detail": "Outposts는 AWS가 운영하는 랙 장비를 고객 시설에 설치해 같은 API로 쓰고, Wavelength는 통신 사업자 망에 둔 영역에서 모바일 기기에 낮은 지연을 제공한다. 대도시 근처의 AWS 시설을 빌려 쓰는 Local Zones와 구분한다.",
+      "answers": [["Outposts와 Wavelength", "AWS Outposts and AWS Wavelength", "Outposts and Wavelength"]],
+      "cloze": ["온프레미스"],
+      "keywords": [["온프레미스", "고객 시설"], ["5G", "통신"], ["지연", "현지"]],
+      "ox": {
+        "true": "Outposts에 만든 서브넷의 인스턴스는 같은 VPC 안에서 리전의 인스턴스와 사설 IP로 통신할 수 있다.",
+        "false": "Wavelength Zone은 고객의 데이터센터에 AWS 랙을 설치해 만드는 영역이다."
+      },
+      "example": "공장의 생산 장비 데이터는 규정상 공장 밖으로 나갈 수 없지만, 개발팀은 AWS와 똑같은 도구로 서버를 관리하고 싶어 한다. AWS가 관리하는 장비를 공장 전산실에 들였다.",
+      "transfer": "증강 현실 게임사는 5G 휴대전화 이용자의 입력에 거의 바로 반응해야 한다. 트래픽이 인터넷을 돌아 리전까지 가지 않고 이동통신사 망 안에서 처리되게 했다.",
+      "distractors": ["global-accelerator", "snow-family", "direct-connect", "storage-gateway"],
+      "exclude": [],
+      "related": ["direct-connect", "storage-gateway", "snow-family"],
+      "ref": "https://docs.aws.amazon.com/outposts/latest/userguide/what-is-outposts.html"
+    },
+    {
+      "id": "quick-sight",
+      "clue": "여러 데이터 원본에 연결해 대화형 대시보드를 만들어 공유하는 완전 관리형 비즈니스 인텔리전스(BI) 서비스다. 메모리 내 엔진 SPICE에 데이터를 올려 빠르게 분석한다.",
+      "definition": "여러 데이터 원본에 연결해 대화형 대시보드와 시각화를 만드는 AWS의 완전 관리형 비즈니스 인텔리전스(BI) 서비스다.",
+      "detail": "데이터를 메모리 내 엔진 SPICE로 가져오면 원본에 매번 질의하지 않고 빠르게 분석할 수 있다. 예전 이름은 Amazon QuickSight이며 지금은 AWS Quick의 한 기능이다. SQL로 S3를 조회하는 Athena는 시각화 도구가 아니다.",
+      "answers": [["Amazon Quick Sight", "AWS Quick Sight", "Quick Sight", "QuickSight", "Amazon QuickSight", "퀵사이트", "퀵 사이트"]],
+      "cloze": ["대시보드"],
+      "keywords": [["대시보드", "시각화"], ["BI", "비즈니스 인텔리전스", "분석"], ["SPICE", "관리형", "원본"]],
+      "ox": {
+        "true": "데이터를 SPICE로 가져오면 대시보드를 볼 때마다 원본 DB에 질의하지 않아도 된다.",
+        "false": "SPICE는 S3의 원본 파일 형식을 Parquet으로 바꿔 주는 ETL 작업이다."
+      },
+      "example": "경영진이 지역별 매출을 그래프로 보고 직접 걸러 볼 수 있기를 원한다. 분석 서버를 운영하지 않고 데이터 웨어하우스에 연결해 화면을 만들어 공유한다.",
+      "transfer": "병원이 S3의 진료 통계를 SQL 질의 서비스로 조회하고 있다. 이제 비개발 직원도 차트를 눌러 가며 추세를 살필 수 있는 화면이 필요하다.",
+      "distractors": ["athena", "redshift", "opensearch", "glue"],
+      "exclude": [],
+      "related": ["athena", "redshift", "lake-formation"],
+      "ref": "https://docs.aws.amazon.com/quicksight/latest/user/spice.html"
+    },
+    {
+      "id": "consolidated-billing",
+      "clue": "여러 AWS 계정의 요금을 관리 계정 하나가 한 청구서로 내는 기능이다. 사용량을 합쳐 계산하므로 할인을 더 받기 쉬워진다.",
+      "definition": "AWS Organizations의 관리 계정이 모든 멤버 계정의 요금을 모아 내는 결제 방식이다.",
+      "detail": "계정들의 사용량을 합산해 볼륨 할인 구간에 더 빨리 이르고, 예약 인스턴스와 Savings Plans 할인도 계정 사이에 공유할 수 있다. 추가 요금은 없다.",
+      "answers": [["Organizations 통합 결제", "AWS Organizations consolidated billing", "통합 결제", "consolidated billing", "통합 청구"]],
+      "cloze": ["관리 계정"],
+      "keywords": [["여러 계정", "멤버 계정", "모아", "하나"], ["합산", "합쳐", "모아", "볼륨 할인"], ["공유", "청구", "요금"]],
+      "ox": {
+        "true": "한 계정이 산 예약 인스턴스의 할인이 조직의 다른 계정 사용량에 적용될 수 있다.",
+        "false": "여러 계정의 청구를 하나로 묶으면 묶은 요금의 일정 비율을 수수료로 더 내야 한다."
+      },
+      "example": "부서마다 따로 AWS 계정을 쓰는 회사가 청구서를 한 장으로 받고 싶어 한다. 각 부서의 S3 사용량을 합쳐 더 싼 단가 구간도 적용받으려 한다.",
+      "transfer": "프랜차이즈 본사가 지점 계정들의 요금을 대신 내려 한다. 본사에서 미리 약정한 할인이 남을 때는 지점의 사용량에도 적용되기를 원한다.",
+      "distractors": ["cost-tools", "savings-plans", "reserved-instances", "control-tower"],
+      "exclude": [],
+      "related": ["savings-plans", "reserved-instances", "service-control-policy"],
+      "ref": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/consolidated-billing.html"
+    },
+    {
+      "id": "ec2-hibernation",
+      "clue": "메모리 내용을 루트 디스크에 적어 두고 서버를 멈췄다가, 다시 켜면 실행하던 프로세스를 그대로 이어 가는 기능이다. 초기화가 오래 걸리는 서버를 빨리 되살릴 때 쓴다.",
+      "definition": "메모리(RAM) 내용을 EBS 루트 볼륨에 저장하고 인스턴스를 멈춘 뒤, 다시 시작하면 하던 상태를 이어 가는 기능이다.",
+      "detail": "멈춰 있는 동안 인스턴스 사용 요금은 없고 EBS 저장 공간 등의 요금은 낸다. 시작할 때 미리 켜 두어야 하며 루트 볼륨은 암호화해야 하고, 60일을 넘겨 계속 둘 수는 없다.",
+      "answers": [["EC2 최대 절전 모드", "EC2 hibernation", "최대 절전 모드", "hibernation", "하이버네이션", "EC2 Hibernate"]],
+      "cloze": ["루트 볼륨"],
+      "keywords": [["메모리", "RAM"], ["EBS", "루트", "디스크"], ["이어", "빠르", "재개"]],
+      "ox": {
+        "true": "이 기능은 인스턴스를 시작할 때 켜 두어야 하며, 이미 만든 인스턴스에는 나중에 켤 수 없다.",
+        "false": "이 방식으로 멈춘 인스턴스는 메모리를 유지하므로 인스턴스 사용 요금이 계속 청구된다."
+      },
+      "example": "분석 서버는 켠 뒤 큰 참조 자료를 메모리에 올리는 데 30분이 걸린다. 밤에는 컴퓨팅 요금을 내지 않으면서 아침에 그 상태 그대로 바로 일하게 하려 한다.",
+      "transfer": "설계 회사의 작업용 가상 PC를 퇴근할 때 멈추려 한다. 직원이 열어 둔 프로그램과 작업 중인 내용이 다음 날 그대로 살아 있어야 한다.",
+      "distractors": ["spot-instances", "auto-scaling-policy", "instance-store", "reserved-instances"],
+      "exclude": [],
+      "related": ["ebs-rds-encryption", "spot-instances", "lambda-snapstart"],
+      "ref": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/Hibernate.html"
+    },
+    {
+      "id": "edge-functions",
+      "typing": false,
+      "clue": "CDN의 엣지에서 요청과 응답을 가로채 코드를 실행하는 두 가지 방법이다. 하나는 아주 가볍고 빠른 처리용이고, 다른 하나는 더 무거운 처리용이다.",
+      "definition": "CloudFront 엣지에서 요청과 응답을 바꾸는 코드를 실행하는 두 가지 방식이다.",
+      "detail": "CloudFront Functions는 JavaScript로 헤더 조작, URL 재작성, 캐시 키 정리 같은 1밀리초 미만의 작업을 뷰어 요청·응답에서 처리한다. Lambda@Edge는 Node.js·Python으로 오리진 요청·응답까지 다루며, 요청 본문 접근이나 외부 라이브러리와 외부 호출이 필요할 때 고른다.",
+      "answers": [["CloudFront Functions와 Lambda@Edge", "CloudFront Functions and Lambda@Edge", "CloudFront Functions", "Lambda@Edge", "람다 엣지"]],
+      "cloze": ["엣지"],
+      "keywords": [["엣지"], ["헤더", "URL", "가벼", "요청과 응답"], ["본문", "오리진", "무거", "두 가지"]],
+      "ox": {
+        "true": "오리진으로 보내는 요청 단계에서 코드를 실행해야 하면 Lambda@Edge를 써야 한다.",
+        "false": "CloudFront Functions는 요청 본문을 읽고 외부 라이브러리를 쓰는 수 초짜리 작업에 알맞다."
+      },
+      "example": "쇼핑몰이 전 세계에서 들어오는 모든 요청의 주소를 새 경로로 바꿔 주려 한다. 처리는 문자열 몇 줄이면 되고 1밀리초 안에 끝나야 하며, 리전까지 보내지 않고 사용자 가까이에서 해야 한다.",
+      "transfer": "사진 공유 서비스가 캐시에 없는 이미지를 원본에 요청하기 직전에, 외부 라이브러리로 기기에 맞는 크기를 만들고 싶어 한다. 이 코드는 CDN 배포에 연결해 사용자 가까운 곳에서 실행한다.",
+      "distractors": ["cloudfront-caching", "global-accelerator", "lambda-function-url", "lambda-layer"],
+      "exclude": [],
+      "related": ["cloudfront-caching", "cloudfront-signed-url", "origin-access-control"],
+      "ref": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html"
+    },
+    {
+      "id": "route53-alias",
+      "clue": "DNS 이름을 로드 밸런서나 CDN 배포 같은 AWS 리소스에 바로 연결하는 AWS 전용 DNS 확장 기능이다. 도메인 최상위에도 만들 수 있다.",
+      "definition": "도메인 이름을 선택된 AWS 리소스나 같은 호스팅 영역의 다른 레코드로 연결하는 Route 53 전용 DNS 확장 레코드다.",
+      "detail": "CNAME과 달리 example.com 같은 도메인 최상위(zone apex)에도 만들 수 있고, AWS 리소스를 가리키는 조회에는 요금이 없다. 대상의 IP가 바뀌면 자동으로 새 값을 응답한다.",
+      "answers": [["Route 53 별칭 레코드", "Route 53 alias record", "별칭 레코드", "alias record", "Alias 레코드"]],
+      "cloze": ["AWS 리소스"],
+      "keywords": [["AWS 리소스"], ["최상위", "apex", "루트 도메인"], ["CNAME", "요금", "무료"]],
+      "ox": {
+        "true": "example.com 자체를 Application Load Balancer로 연결할 때 CNAME 대신 이 레코드를 쓸 수 있다.",
+        "false": "CNAME 레코드는 도메인 최상위에 만들 수 있지만 이 AWS 전용 레코드는 하위 도메인에만 만들 수 있다."
+      },
+      "example": "회사가 www 없이 도메인 이름만 입력해도 로드 밸런서의 웹사이트가 열리게 하려 한다. 로드 밸런서의 IP는 바뀔 수 있어 직접 적을 수 없다.",
+      "transfer": "동아리 홈페이지의 최상위 도메인을 CloudFront 배포에 연결하려는데 다른 이름을 가리키는 표준 CNAME은 만들 수 없었다. 조회 요금도 내지 않는 방법을 골랐다.",
+      "distractors": ["route53-routing-policy", "route53-failover", "global-accelerator", "cloudfront-caching"],
+      "exclude": [],
+      "related": ["route53-routing-policy", "route53-failover", "application-load-balancer"],
+      "ref": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html"
+    },
+    {
+      "id": "service-quotas",
+      "clue": "AWS 서비스마다 정해진 계정의 최대치를 한곳에서 확인하고 늘려 달라고 요청하는 기능이다. 최대치에 가까워지면 알려 주는 경보도 걸 수 있다.",
+      "definition": "AWS 서비스의 한도를 한곳에서 조회하고 증가를 요청하는 서비스다.",
+      "detail": "한도는 리전별인 것이 많으므로 재해 복구 리전에도 필요한 만큼 미리 늘려 둔다. 지원되는 한도에는 CloudWatch 경보를 걸어 가까워지면 알림을 받을 수 있고, 조정할 수 없는 한도도 있다.",
+      "answers": [["Service Quotas", "AWS Service Quotas", "서비스 할당량", "서비스 쿼터"]],
+      "cloze": ["한도"],
+      "keywords": [["한도", "할당량", "최대"], ["증가", "늘"], ["조회", "확인", "경보"]],
+      "ox": {
+        "true": "재해 복구에 쓸 리전의 EC2 한도는 평소 운영 리전과 따로 확인해 늘려 두어야 할 수 있다.",
+        "false": "한 리전에서 승인받은 리전 한도 증가는 다른 모든 리전에도 자동으로 적용된다."
+      },
+      "example": "장애 대비 훈련에서 예비 리전에 서버를 띄우다가 허용 개수를 넘었다는 오류가 났다. 평소에 현재 허용치를 확인하고 필요한 만큼 늘려 달라고 신청해 두기로 했다.",
+      "transfer": "행사 예매 업체가 오픈 전에 함수 동시 실행 상한이 충분한지 확인하려 한다. 사용량이 상한의 80%에 이르면 알림을 받도록 설정했다.",
+      "distractors": ["lambda-reserved-concurrency", "cloudwatch-alarm", "cost-tools", "compute-optimizer"],
+      "exclude": [],
+      "related": ["cloudwatch-alarm", "dr-pilot-light", "lambda-reserved-concurrency"],
+      "ref": "https://docs.aws.amazon.com/servicequotas/latest/userguide/intro.html"
+    },
+    {
+      "id": "data-lifecycle-manager",
+      "clue": "정책을 정해 EBS 스냅샷과 AMI를 일정에 맞춰 만들고, 보관 기간이 지나면 지우는 기능이다. 대상이 블록 디스크와 서버 이미지로 좁다.",
+      "definition": "EBS 스냅샷과 EBS 기반 AMI의 생성, 보관, 삭제를 일정 정책으로 자동화하는 기능이다.",
+      "detail": "태그로 대상을 고르며 추가 요금 없이 리전·계정 간 복사 정책도 만들 수 있다. RDS, DynamoDB, EFS 등 여러 서비스의 백업을 중앙에서 관리해야 하면 AWS Backup을 쓴다.",
+      "answers": [["Data Lifecycle Manager", "Amazon Data Lifecycle Manager", "DLM", "데이터 수명 주기 관리자"]],
+      "cloze": ["AMI"],
+      "keywords": [["스냅샷"], ["AMI"], ["자동", "일정", "정책"]],
+      "ox": {
+        "true": "특정 태그가 붙은 EBS 볼륨의 스냅샷을 매일 만들고 최근 것만 남기도록 정책을 정할 수 있다.",
+        "false": "이 기능의 정책으로 DynamoDB 테이블과 EFS 파일 시스템의 백업까지 함께 관리한다."
+      },
+      "example": "운영팀이 매일 밤 스크립트로 디스크 스냅샷을 찍는데, 지우는 것을 잊어 비용이 계속 늘고 있다. EC2의 블록 디스크만 대상이면 되고, 7개만 남기도록 자동화하려 한다.",
+      "transfer": "교육 업체가 실습 서버의 이미지를 매주 새로 만들고 한 달이 지난 것은 없애려 한다. 태그가 붙은 서버에만 적용하는 규칙 하나로 처리한다.",
+      "distractors": ["aws-backup", "s3-lifecycle", "point-in-time-recovery", "elastic-disaster-recovery"],
+      "exclude": [],
+      "related": ["aws-backup", "ebs-cost", "dr-backup-restore"],
+      "ref": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html"
+    },
+    {
+      "id": "elastic-disaster-recovery",
+      "clue": "온프레미스나 클라우드의 서버를 블록 단위로 AWS에 계속 복제해 두었다가, 장애가 나면 몇 분 안에 인스턴스로 띄우는 서비스다. 평소에는 저렴한 저장 공간과 최소한의 컴퓨팅만 쓴다.",
+      "definition": "원본 서버의 디스크를 블록 단위로 AWS에 연속 복제하고, 장애 때 복구 인스턴스를 띄우는 재해 복구 서비스다.",
+      "detail": "초 단위의 RPO와 분 단위의 RTO를 목표로 하며, 원본에 영향을 주지 않는 복구 훈련과 원래 사이트로 되돌리는 페일백을 지원한다. 정해진 주기의 백업을 관리하는 AWS Backup과 구분한다.",
+      "answers": [["Elastic Disaster Recovery", "AWS Elastic Disaster Recovery", "AWS DRS", "DRS", "탄력적 재해 복구"]],
+      "cloze": ["블록 단위"],
+      "keywords": [["블록"], ["연속", "계속", "지속"], ["복제"], ["재해", "장애", "복구"]],
+      "ox": {
+        "true": "평소에는 스테이징 영역에 저렴한 자원만 두고 있다가 복구할 때 온전한 크기의 인스턴스를 띄운다.",
+        "false": "이 서비스는 하루 한 번 만든 백업본에서만 복원하므로 손실 허용 범위가 24시간 수준이다."
+      },
+      "example": "병원의 온프레미스 업무 서버가 멈춰도 몇 분 안에 AWS에서 다시 돌아야 하고, 잃어도 되는 데이터는 몇 초 분량뿐이다. 서버를 바꾸지 않고 에이전트를 설치해 대비한다.",
+      "transfer": "물류 회사가 자체 전산실의 서버 수십 대를 위한 예비 사이트를 없애려 한다. 디스크 변경분을 계속 AWS로 보내고 평상시 비용은 작게 유지하며, 분기마다 영향 없이 복구 연습을 한다.",
+      "distractors": ["aws-backup", "database-migration-service", "datasync", "dr-backup-restore"],
+      "exclude": ["dr-pilot-light"],
+      "related": ["rpo-rto", "dr-pilot-light", "aws-backup"],
+      "ref": "https://aws.amazon.com/disaster-recovery/faqs/"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "cmp-additional-inspection",
+      "terms": ["gateway-load-balancer", "network-firewall"],
+      "a": "Gateway Load Balancer",
+      "b": "AWS Network Firewall",
+      "rows": [
+        ["검사 주체", "고객이 고른 업체의 가상 장비", "AWS가 운영하는 관리형 검사 엔진"],
+        ["역할", "트래픽을 여러 장비로 투명하게 분산", "규칙에 따라 패킷을 직접 허용하거나 차단"],
+        ["알맞은 상황", "기존에 쓰던 서드파티 제품을 그대로 써야 할 때", "장비를 운영하지 않고 VPC 경계를 검사하고 싶을 때"]
+      ],
+      "answer": "GWLB는 서드파티 가상 어플라이언스로 트래픽을 분산해 보내고, Network Firewall은 AWS가 관리하는 방화벽이 직접 규칙을 적용한다.",
+      "keywords": [["서드파티", "어플라이언스", "장비"], ["관리형", "AWS가", "직접"]]
+    },
+    {
+      "id": "cmp-additional-vpn",
+      "terms": ["client-vpn", "site-to-site-vpn"],
+      "a": "AWS Client VPN",
+      "b": "AWS Site-to-Site VPN",
+      "rows": [
+        ["연결 단위", "사용자 한 명의 노트북이나 휴대 기기", "사무실이나 데이터센터의 네트워크 전체"],
+        ["고객 쪽 준비", "OpenVPN 기반 프로그램 설치", "고객 게이트웨이 장치의 IPsec 터널 설정"],
+        ["알맞은 상황", "재택·출장 직원의 원격 접속", "지점의 내부망과 VPC를 상시로 잇기"]
+      ],
+      "answer": "Client VPN은 개별 사용자의 기기에서 접속하고, Site-to-Site VPN은 온프레미스 네트워크 전체를 VPC와 잇는다.",
+      "keywords": [["사용자", "기기", "원격"], ["네트워크", "온프레미스", "사무실"]]
+    },
+    {
+      "id": "cmp-additional-backup-scope",
+      "terms": ["data-lifecycle-manager", "aws-backup"],
+      "a": "Data Lifecycle Manager",
+      "b": "AWS Backup",
+      "rows": [
+        ["대상", "EBS 스냅샷과 AMI", "EBS, RDS, DynamoDB, EFS 등 여러 서비스"],
+        ["관리 방식", "태그로 대상을 고르는 수명 주기 정책", "백업 계획과 볼트로 중앙 관리"],
+        ["알맞은 상황", "블록 디스크 스냅샷만 간단히 자동화", "조직 전체의 보호 정책과 감사 대응"]
+      ],
+      "answer": "Data Lifecycle Manager는 EBS 스냅샷과 AMI만 자동화하고, AWS Backup은 여러 서비스의 백업을 한곳에서 관리한다.",
+      "keywords": [["EBS", "AMI", "스냅샷"], ["여러", "중앙", "한곳"]]
+    },
+    {
+      "id": "cmp-additional-server-access",
+      "terms": ["ec2-key-pair", "session-manager"],
+      "a": "EC2 키 페어",
+      "b": "Session Manager",
+      "rows": [
+        ["인증 수단", "보관해 둔 개인 키 파일", "IAM 권한"],
+        ["네트워크 조건", "SSH 접속이면 22번 인바운드 허용이 필요", "인바운드 포트를 열지 않아도 됨"],
+        ["감사 기록", "누가 무엇을 했는지 남기려면 따로 구성", "접속 이력과 명령 로그를 AWS에 남길 수 있음"]
+      ],
+      "answer": "키 페어는 개인 키를 가진 사람이 SSH로 접속하고, Session Manager는 IAM 권한으로 인바운드 포트 없이 접속한다.",
+      "keywords": [["개인 키", "SSH"], ["IAM", "포트"]]
+    },
+    {
+      "id": "cmp-additional-findings",
+      "terms": ["security-hub", "guardduty"],
+      "a": "AWS Security Hub",
+      "b": "Amazon GuardDuty",
+      "rows": [
+        ["하는 일", "여러 서비스의 결과를 모아 우선순위를 정함", "로그를 분석해 위협 활동을 직접 탐지"],
+        ["입력", "다른 보안 서비스가 보낸 탐지 결과", "CloudTrail 이벤트, VPC 흐름 로그, DNS 질의 기록"],
+        ["알맞은 상황", "흩어진 결과를 한 화면에서 처리", "탈취된 자격 증명이나 채굴 활동을 찾기"]
+      ],
+      "answer": "GuardDuty는 로그를 분석해 위협을 탐지하고, Security Hub는 여러 서비스의 결과를 한곳에 모은다.",
+      "keywords": [["탐지", "위협", "로그"], ["모아", "한곳", "집계"]]
+    },
+    {
+      "id": "cmp-additional-recovery",
+      "terms": ["elastic-disaster-recovery", "aws-backup"],
+      "a": "Elastic Disaster Recovery",
+      "b": "AWS Backup",
+      "rows": [
+        ["사본을 만드는 방식", "디스크 변경분을 계속 복제", "정한 일정에 복구 지점을 만듦"],
+        ["잃는 데이터", "초 단위 수준", "마지막 복구 지점 이후의 변경분"],
+        ["알맞은 상황", "서버를 몇 분 안에 다시 가동해야 할 때", "여러 서비스의 보관 규정을 중앙에서 지킬 때"]
+      ],
+      "answer": "Elastic Disaster Recovery는 서버를 연속 복제해 빠르게 다시 띄우고, AWS Backup은 일정에 따라 백업을 만들어 보관한다.",
+      "keywords": [["연속", "계속", "복제"], ["일정", "백업", "보관"]]
+    }
+  ],
+  "relations": [
+    {
+      "id": "rel-additional-ai",
+      "title": "AI 서비스와 하는 일을 연결하세요",
+      "left": "서비스",
+      "right": "하는 일",
+      "pairs": [
+        { "left": "Amazon Comprehend", "right": "글에서 감정과 핵심 구문을 찾는다", "term": "managed-ai-services" },
+        { "left": "Amazon Polly", "right": "글을 사람 목소리로 읽어 준다", "term": "managed-ai-services" },
+        { "left": "Amazon Transcribe", "right": "말소리를 글로 받아 적는다", "term": "managed-ai-services" },
+        { "left": "Amazon Rekognition", "right": "사진과 영상에서 사물과 얼굴을 알아본다", "term": "managed-ai-services" },
+        { "left": "Amazon Textract", "right": "스캔한 문서에서 양식과 표의 값을 뽑는다", "term": "managed-ai-services" }
+      ]
+    },
+    {
+      "id": "rel-additional-edge-location",
+      "title": "리전 밖 인프라와 놓이는 곳을 연결하세요",
+      "left": "인프라",
+      "right": "놓이는 곳",
+      "pairs": [
+        { "left": "AWS Outposts", "right": "고객의 데이터센터나 사업장", "term": "hybrid-edge-infrastructure" },
+        { "left": "AWS Wavelength", "right": "이동통신 사업자의 5G 망", "term": "hybrid-edge-infrastructure" },
+        { "left": "AWS Local Zones", "right": "인구와 산업이 몰린 지역 근처의 AWS 시설", "term": "hybrid-edge-infrastructure" }
+      ]
+    }
+  ]
+}

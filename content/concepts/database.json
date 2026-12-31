@@ -1,0 +1,1647 @@
+{
+  "concepts": [
+    {
+      "id": "dynamodb-partition-key",
+      "definition": "항목이 물리적으로 고르게 나뉘어 저장되도록 어떤 속성을 분산 기준으로 삼을지 정하는 일이다.",
+      "detail": "사용자 ID처럼 값의 종류가 많고 요청이 골고루 퍼지는 속성을 고른다. 특정 값에 요청이 몰리면 핫 파티션이 생겨 테이블 전체 용량이 남아도 제한이 걸리며, 값 뒤에 접미사를 붙이는 쓰기 샤딩으로 나눌 수 있다.",
+      "answers": [
+        [
+          "DynamoDB 파티션 키 설계",
+          "파티션 키 설계",
+          "DynamoDB partition key design",
+          "partition key design"
+        ]
+      ],
+      "clue": "항목을 물리적으로 여러 저장 공간에 흩어 놓는 기준 값을 고르는 일이다. 요청이 한곳에 쏠리지 않도록 값의 종류가 많은 속성을 택한다.",
+      "cloze": [
+        "분산 기준"
+      ],
+      "keywords": [
+        [
+          "고르게",
+          "골고루",
+          "분산"
+        ],
+        [
+          "종류가 많",
+          "카디널리티",
+          "다양"
+        ],
+        [
+          "핫",
+          "몰리",
+          "쏠리"
+        ]
+      ],
+      "ox": {
+        "true": "날짜처럼 값의 종류가 적은 속성을 파티션 키로 쓰면 특정 파티션에 쓰기가 몰릴 수 있다.",
+        "false": "테이블의 용량을 충분히 늘리면 키 값 하나에 요청이 몰려도 제한 없이 처리된다."
+      },
+      "example": "투표 앱에서 후보 번호 세 개를 분산 기준으로 저장했더니, 테이블 용량은 남는데 쓰기 제한 오류가 났다. 번호 뒤에 임의의 숫자를 붙여 여러 곳으로 나누기로 했다.",
+      "transfer": "센서 데이터를 수집 날짜 기준으로 저장하자 오늘 날짜에만 쓰기가 몰렸다. 장치 ID처럼 값이 다양한 속성을 기준으로 바꿨다.",
+      "distractors": [
+        "dynamodb-gsi",
+        "dynamodb-lsi",
+        "dynamodb-capacity-mode",
+        "s3-prefix-performance"
+      ],
+      "exclude": [],
+      "related": [
+        "dynamodb-gsi",
+        "dynamodb-query-scan",
+        "dynamodb-capacity-mode"
+      ],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html"
+    },
+    {
+      "id": "dynamodb-gsi",
+      "definition": "테이블의 기본 키와 다른 파티션 키로 조회할 수 있게 해 주며, 테이블을 만든 뒤에도 추가할 수 있는 인덱스다.",
+      "detail": "읽기는 최종 일관성만 지원하고, 프로비저닝 모드에서는 용량을 따로 잡는다. 인덱스 키 속성이 있는 항목만 담기므로, 일부 항목에만 속성을 두어 작게 만드는 희소 인덱스로도 쓴다.",
+      "answers": [
+        [
+          "글로벌 보조 인덱스",
+          "GSI",
+          "global secondary index",
+          "DynamoDB GSI"
+        ]
+      ],
+      "clue": "원래 키와 전혀 다른 속성을 해시 키로 삼아 조회하는 별도의 구조다. 운영 중에도 더할 수 있고 조회 결과는 최종적으로만 일치한다.",
+      "cloze": [
+        "다른 파티션 키"
+      ],
+      "keywords": [
+        [
+          "다른 키",
+          "다른 파티션 키",
+          "다른 속성"
+        ],
+        [
+          "나중",
+          "만든 뒤",
+          "언제든"
+        ],
+        [
+          "최종 일관성",
+          "최종적"
+        ]
+      ],
+      "ox": {
+        "true": "이 인덱스는 테이블을 만든 뒤에도 추가하거나 삭제할 수 있다.",
+        "false": "글로벌 보조 인덱스에서는 강력한 일관성 읽기를 요청할 수 있다."
+      },
+      "example": "주문 테이블은 고객 ID가 파티션 키인데, 운영 중에 상품 ID로도 주문을 찾아야 하게 됐다. 테이블을 새로 만들지 않고 해결하려 한다.",
+      "transfer": "게임 점수 테이블에서 우승한 판에만 표시 속성을 넣고, 그 속성을 키로 삼아 우승 기록만 적은 비용으로 조회하려 한다.",
+      "distractors": [
+        "dynamodb-lsi",
+        "dynamodb-dax",
+        "dynamodb-global-tables",
+        "dynamodb-partition-key"
+      ],
+      "exclude": [],
+      "related": [
+        "dynamodb-lsi",
+        "dynamodb-query-scan",
+        "dynamodb-partition-key"
+      ],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html"
+    },
+    {
+      "id": "dynamodb-lsi",
+      "definition": "파티션 키는 테이블과 같게 두고 정렬 키만 다르게 잡는 인덱스다.",
+      "detail": "테이블을 만들 때만 정의할 수 있고 강력한 일관성 읽기를 지원한다. 용량은 테이블과 함께 쓰며, 파티션 키 값 하나에 딸린 데이터는 인덱스를 합쳐 10GB를 넘을 수 없다.",
+      "answers": [
+        [
+          "로컬 보조 인덱스",
+          "LSI",
+          "local secondary index",
+          "DynamoDB LSI"
+        ]
+      ],
+      "clue": "묶음을 나누는 키는 그대로 두고 그 안의 정렬 기준만 하나 더 만드는 구조다. 처음 생성할 때만 정할 수 있고 최신 값 조회도 된다.",
+      "cloze": [
+        "정렬 키"
+      ],
+      "keywords": [
+        [
+          "파티션 키는 같",
+          "같은 파티션 키",
+          "파티션 키"
+        ],
+        [
+          "정렬 키"
+        ],
+        [
+          "만들 때",
+          "생성 시"
+        ]
+      ],
+      "ox": {
+        "true": "이 인덱스는 테이블을 생성할 때 함께 정의해야 한다.",
+        "false": "로컬 보조 인덱스는 테이블과 다른 파티션 키를 지정할 수 있다."
+      },
+      "example": "새 게시판 테이블을 설계하면서, 같은 게시판 안의 글을 작성 시각뿐 아니라 조회 수 순서로도 방금 저장한 값까지 정확히 읽어야 한다.",
+      "transfer": "병원이 환자 ID를 파티션 키로 하는 테이블을 처음 만들 때, 같은 환자의 기록을 진료과 순서로도 강력한 일관성으로 조회하도록 설계한다.",
+      "distractors": [
+        "dynamodb-gsi",
+        "dynamodb-partition-key",
+        "dynamodb-consistency",
+        "dynamodb-dax"
+      ],
+      "exclude": [],
+      "related": [
+        "dynamodb-gsi",
+        "dynamodb-consistency"
+      ],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/LSI.html"
+    },
+    {
+      "id": "dynamodb-query-scan",
+      "definition": "키 조건으로 필요한 항목만 읽는 작업과 테이블 전체를 훑는 작업을 가리킨다.",
+      "detail": "Query는 파티션 키 값을 지정해 읽고, Scan은 모든 항목을 읽으므로 용량을 훨씬 많이 쓴다. 필터 표현식은 읽은 뒤에 결과를 거르므로 소비 용량을 줄이지 못하며, 키를 아는 여러 항목은 BatchGetItem으로 한꺼번에 읽는다.",
+      "answers": [
+        [
+          "DynamoDB Query와 Scan",
+          "Query와 Scan",
+          "Query and Scan",
+          "쿼리와 스캔",
+          "DynamoDB Query and Scan"
+        ]
+      ],
+      "clue": "하나는 키 값을 지정해 해당 항목만 읽고, 다른 하나는 모든 항목을 차례로 읽는다. 조건으로 걸러도 걸러지기 전에 읽은 양만큼 용량이 든다.",
+      "cloze": [
+        "키 조건"
+      ],
+      "keywords": [
+        [
+          "키",
+          "조건"
+        ],
+        [
+          "전체",
+          "모든 항목"
+        ],
+        [
+          "필터",
+          "걸러"
+        ],
+        [
+          "용량",
+          "비용"
+        ]
+      ],
+      "ox": {
+        "true": "필터 표현식으로 결과가 줄어도 소비한 읽기 용량은 줄지 않는다.",
+        "false": "Scan에 필터 표현식을 붙이면 조건에 맞는 항목만큼만 읽기 용량이 든다."
+      },
+      "example": "회원 한 명의 주문을 보여 주려고 전체 테이블을 읽은 뒤 조건으로 거르고 있어 읽기 비용이 크다. 해당 회원의 항목만 골라 읽도록 바꾸려 한다.",
+      "transfer": "도서관 시스템이 대출 내역 조회 때마다 모든 기록을 읽어 제한 오류가 난다. 학생 번호를 지정해 해당 기록만 가져오도록 코드를 바꾸려 한다.",
+      "distractors": [
+        "dynamodb-consistency",
+        "dynamodb-transactions",
+        "dynamodb-gsi",
+        "dynamodb-conditional-write"
+      ],
+      "exclude": [],
+      "related": [
+        "dynamodb-gsi",
+        "dynamodb-partition-key",
+        "sdk-pagination"
+      ],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-query-scan.html"
+    },
+    {
+      "id": "dynamodb-document-client",
+      "definition": "속성마다 형식 표시를 붙이지 않고 일반 객체 그대로 테이블 항목을 읽고 쓰게 해 주는 SDK의 상위 수준 도구다.",
+      "detail": "저수준 클라이언트는 {\"N\": \"42\"}처럼 형식을 붙이고 숫자도 문자열로 주고받는다. 이 도구는 그 변환을 대신한다. JavaScript v3에서는 DynamoDBDocumentClient와 GetCommand, PutCommand를 함께 쓴다.",
+      "clue": "속성마다 S, N 같은 형식 표시를 붙이지 않고 일반 객체 그대로 항목을 읽고 쓰게 해 주는 SDK의 상위 수준 도구다.",
+      "answers": [["DynamoDB 문서 클라이언트", "DynamoDB document client", "문서 클라이언트", "document client", "DynamoDBDocumentClient", "DocumentClient"]],
+      "cloze": ["일반 객체"],
+      "keywords": [["형식", "타입"], ["일반 객체", "객체"], ["변환", "그대로", "SDK"]],
+      "ox": {
+        "true": "저수준 DynamoDB 클라이언트로 읽은 숫자 속성은 형식 표시와 함께 문자열로 담겨 온다.",
+        "false": "문서 클라이언트를 쓰려면 테이블을 만들 때 모든 속성의 이름과 형식을 미리 선언해야 한다."
+      },
+      "example": "회원 정보를 읽는 Node.js 함수에서 나이에 1을 더했더니 숫자가 아니라 NaN이 나온다. 값이 {\"N\": \"29\"} 모양으로 들어와서다.",
+      "transfer": "중첩된 주소와 목록이 든 설정 객체를 저장하려는데, 필드마다 S와 N을 붙이는 코드가 객체보다 길다. 만든 객체를 그대로 넘기고 싶다.",
+      "distractors": ["dynamodb-query-scan", "dynamodb-dax", "dynamodb-conditional-write", "sdk-pagination"],
+      "exclude": [],
+      "related": ["dynamodb-query-scan", "dynamodb-partition-key"],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/programming-with-javascript.html"
+    },
+    {
+      "id": "dynamodb-consistency",
+      "definition": "읽기 결과에 직전의 쓰기가 반드시 반영되는지를 정하는 선택이다.",
+      "detail": "기본값인 최종 일관성 읽기는 잠깐 예전 값이 보일 수 있고, 강력한 일관성 읽기는 최신 값을 돌려주는 대신 읽기 용량을 두 배로 쓴다. 강력한 읽기는 글로벌 보조 인덱스와 스트림에서는 쓸 수 없다.",
+      "answers": [
+        [
+          "DynamoDB 읽기 일관성",
+          "읽기 일관성",
+          "DynamoDB read consistency",
+          "read consistency"
+        ]
+      ],
+      "clue": "조회 결과에 직전 변경이 반드시 반영되어야 하는지를 정하는 선택이다. 최신 값을 보장받으려면 처리량을 두 배 쓴다.",
+      "cloze": [
+        "직전의 쓰기"
+      ],
+      "keywords": [
+        [
+          "쓰기",
+          "반영"
+        ],
+        [
+          "최종",
+          "예전 값",
+          "오래된"
+        ],
+        [
+          "강력",
+          "최신"
+        ],
+        [
+          "두 배",
+          "2배",
+          "절반"
+        ]
+      ],
+      "ox": {
+        "true": "같은 크기의 항목을 읽을 때 최종 일관성 읽기는 강력한 일관성 읽기의 절반 용량을 쓴다.",
+        "false": "GetItem은 따로 지정하지 않아도 언제나 가장 최근에 쓴 값을 돌려준다."
+      },
+      "example": "잔액을 바꾼 직후 바로 조회했더니 가끔 이전 금액이 나온다. 조회 요청에 옵션 하나를 켜서 해결하려 한다.",
+      "transfer": "재고 화면은 몇 초 늦게 갱신돼도 괜찮아서 조회 비용을 절반으로 낮추려 한다.",
+      "distractors": [
+        "dynamodb-query-scan",
+        "dynamodb-transactions",
+        "dynamodb-conditional-write",
+        "dynamodb-capacity-mode"
+      ],
+      "exclude": [],
+      "related": [
+        "dynamodb-dax",
+        "dynamodb-gsi"
+      ],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html"
+    },
+    {
+      "id": "dynamodb-conditional-write",
+      "definition": "지정한 조건이 참일 때만 항목의 생성, 수정, 삭제를 수행하는 기능이다.",
+      "detail": "항목이 없을 때만 저장해 덮어쓰기를 막거나, 버전 번호를 비교하는 낙관적 잠금에 쓴다. 조건이 거짓이면 ConditionalCheckFailedException이 나며, 여러 항목을 묶어야 하면 트랜잭션을 쓴다.",
+      "answers": [
+        [
+          "DynamoDB 조건부 쓰기",
+          "조건부 쓰기",
+          "DynamoDB conditional write",
+          "conditional write"
+        ]
+      ],
+      "clue": "지정한 판정식이 참일 때만 항목을 저장, 수정, 삭제하는 기능이다. 기존 값을 잘못 덮는 것을 막거나 버전 번호를 비교할 때 쓴다.",
+      "cloze": [
+        "참일 때만"
+      ],
+      "keywords": [
+        [
+          "조건"
+        ],
+        [
+          "덮어",
+          "중복"
+        ],
+        [
+          "버전",
+          "낙관",
+          "잠금"
+        ]
+      ],
+      "ox": {
+        "true": "버전 번호가 읽었을 때와 같을 때만 갱신하면 다른 사용자의 변경을 덮어쓰지 않을 수 있다.",
+        "false": "PutItem은 같은 키의 항목이 이미 있으면 별도 설정 없이도 저장을 거부한다."
+      },
+      "example": "좌석 예약에서 두 사람이 같은 좌석을 동시에 저장하면 나중 요청이 앞의 것을 덮어쓴다. 좌석이 비어 있을 때만 저장되게 하려 한다.",
+      "transfer": "문서 편집기에서 두 편집자의 저장이 서로를 지운다. 항목의 버전 번호가 읽었을 때 그대로인 경우에만 갱신하도록 고치려 한다.",
+      "distractors": [
+        "dynamodb-transactions",
+        "dynamodb-consistency",
+        "dynamodb-streams",
+        "dynamodb-ttl"
+      ],
+      "exclude": [],
+      "related": [
+        "dynamodb-transactions",
+        "idempotency"
+      ],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html"
+    },
+    {
+      "id": "dynamodb-transactions",
+      "definition": "여러 항목에 대한 작업을 묶어 모두 성공하거나 모두 실패하게 하는 기능이다.",
+      "detail": "TransactWriteItems와 TransactGetItems를 쓰며, 여러 테이블에 걸칠 수 있다. 일반 작업보다 용량을 두 배 쓰므로, 한 항목만 지키면 될 때는 조건부 쓰기로 충분하다.",
+      "answers": [
+        [
+          "DynamoDB 트랜잭션",
+          "트랜잭션",
+          "DynamoDB transactions",
+          "TransactWriteItems"
+        ]
+      ],
+      "cloze": [
+        "모두 실패"
+      ],
+      "keywords": [
+        [
+          "여러 항목",
+          "묶"
+        ],
+        [
+          "모두 성공",
+          "모두 실패",
+          "원자",
+          "전부"
+        ],
+        [
+          "두 배",
+          "2배",
+          "용량"
+        ]
+      ],
+      "ox": {
+        "true": "이 기능으로 서로 다른 테이블의 항목을 한 번에 원자적으로 갱신할 수 있다.",
+        "false": "BatchWriteItem은 요청 하나라도 실패하면 전체를 되돌리므로 원자성을 보장한다."
+      },
+      "example": "주문을 저장하면서 재고 수량도 줄여야 하고, 둘 중 하나만 반영되는 일은 없어야 한다.",
+      "transfer": "게임에서 아이템 거래 때 판매자의 보유 목록 삭제, 구매자의 목록 추가, 골드 차감이 한꺼번에 적용되거나 전부 취소돼야 한다.",
+      "distractors": [
+        "dynamodb-conditional-write",
+        "dynamodb-streams",
+        "dynamodb-query-scan",
+        "dynamodb-consistency"
+      ],
+      "exclude": [],
+      "related": [
+        "dynamodb-conditional-write",
+        "idempotency"
+      ],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html"
+    },
+    {
+      "id": "dynamodb-streams",
+      "definition": "테이블 항목의 추가, 수정, 삭제를 발생 순서대로 기록해 24시간 동안 읽을 수 있게 하는 기능이다.",
+      "detail": "Lambda 트리거와 함께 써서 변경에 반응하는 처리를 만든다. 보기 유형으로 키만, 새 이미지, 이전 이미지, 새 이미지와 이전 이미지 가운데 무엇을 담을지 정한다.",
+      "answers": [
+        [
+          "DynamoDB Streams",
+          "DynamoDB 스트림",
+          "Amazon DynamoDB Streams"
+        ]
+      ],
+      "cloze": [
+        "24시간"
+      ],
+      "keywords": [
+        [
+          "변경",
+          "수정",
+          "삭제"
+        ],
+        [
+          "Lambda",
+          "람다",
+          "트리거",
+          "반응"
+        ],
+        [
+          "이전",
+          "새 이미지",
+          "보기"
+        ]
+      ],
+      "ox": {
+        "true": "보기 유형을 새 이미지와 이전 이미지로 지정하면 수정 전후의 값을 모두 받을 수 있다.",
+        "false": "이 변경 기록은 테이블을 삭제하기 전까지 영구히 보관된다."
+      },
+      "example": "회원 정보가 바뀔 때마다 바뀌기 전 값과 바뀐 값을 함께 받아 감사 기록을 남기는 함수를 실행하려 한다. 저장하는 쪽 코드는 고치지 않는다.",
+      "transfer": "새 상품이 상품 테이블에 등록되면 곧바로 검색 색인에도 반영되도록, 등록 사실을 받아 처리하는 구조를 만들려 한다.",
+      "distractors": [
+        "kinesis-data-streams",
+        "dynamodb-ttl",
+        "dynamodb-global-tables",
+        "dynamodb-transactions"
+      ],
+      "exclude": [],
+      "related": [
+        "lambda-event-source-mapping",
+        "dynamodb-ttl",
+        "dynamodb-global-tables"
+      ],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html"
+    },
+    {
+      "id": "dynamodb-ttl",
+      "definition": "항목에 적어 둔 만료 시각이 지나면 그 항목을 자동으로 지워 주는 기능이다.",
+      "detail": "만료 시각은 Unix epoch 초 단위의 숫자로 저장하며, 이 삭제에는 쓰기 용량이 들지 않는다. 바로 지워지는 것은 아니어서 며칠 걸릴 수 있으므로, 읽을 때 만료된 항목을 걸러야 한다.",
+      "answers": [
+        [
+          "DynamoDB TTL",
+          "TTL",
+          "DynamoDB Time to Live",
+          "Time to Live"
+        ]
+      ],
+      "cloze": [
+        "만료 시각"
+      ],
+      "keywords": [
+        [
+          "만료",
+          "시간이 지나"
+        ],
+        [
+          "자동",
+          "삭제",
+          "지워"
+        ],
+        [
+          "바로",
+          "즉시",
+          "며칠",
+          "지연"
+        ]
+      ],
+      "ox": {
+        "true": "만료된 항목이 아직 삭제되기 전이라면 조회 결과에 나올 수 있다.",
+        "false": "만료된 항목을 지울 때마다 테이블의 쓰기 용량이 소비된다."
+      },
+      "example": "로그인 세션 항목은 30분이 지나면 필요 없다. 삭제 작업을 만들거나 쓰기 비용을 들이지 않고 정리하려 한다.",
+      "transfer": "IoT 센서 값을 90일만 보관하면 된다. 별도의 배치 작업 없이 오래된 항목이 테이블에서 사라지게 하려 한다.",
+      "distractors": [
+        "dynamodb-streams",
+        "s3-lifecycle",
+        "dynamodb-table-class",
+        "dynamodb-conditional-write"
+      ],
+      "exclude": [],
+      "related": [
+        "dynamodb-streams",
+        "cache-lazy-loading"
+      ],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html"
+    },
+    {
+      "id": "dynamodb-s3-offload",
+      "definition": "문서나 이미지 같은 큰 데이터는 객체 스토리지에 올리고, 테이블 항목에는 그 객체의 키와 검색할 정보만 적는 저장 방식이다.",
+      "detail": "DynamoDB 항목은 모든 속성을 합쳐 400KB를 넘을 수 없다. 목록과 검색은 빠른 키 조회로 처리하고 파일은 필요할 때만 내려받아 저장 비용도 줄인다. 두 곳을 한 트랜잭션으로 묶을 수 없으므로 한쪽만 남는 경우를 애플리케이션이 정리해야 한다.",
+      "clue": "문서나 이미지 같은 큰 파일은 객체 스토리지에 올리고, 항목에는 그 위치와 검색할 정보만 적는 저장 방식이다.",
+      "answers": [["큰 데이터를 S3에 두고 DynamoDB에서 가리키기", "Storing large items in Amazon S3"]],
+      "typing": false,
+      "cloze": ["객체의 키"],
+      "keywords": [["큰", "파일", "400KB"], ["객체", "S3"], ["키", "위치", "참조", "식별자"]],
+      "ox": {
+        "true": "DynamoDB 항목에 S3 객체의 키를 저장하면 항목 크기 한도를 넘는 파일도 항목과 연결해 둘 수 있다.",
+        "false": "DynamoDB 트랜잭션을 쓰면 테이블 쓰기와 S3 객체 업로드를 하나로 묶어 함께 취소할 수 있다."
+      },
+      "example": "상담 기록마다 3MB짜리 녹음 파일이 딸려 있다. 상담 번호로 정보를 바로 찾고 녹음은 재생할 때만 내려받게 하려 한다.",
+      "transfer": "게시글에 붙은 이미지를 항목의 이진 속성에 넣었더니 큰 이미지에서 ValidationException이 난다. 글은 지금처럼 번호로 빠르게 읽어야 한다.",
+      "distractors": ["dynamodb-dax", "dynamodb-gsi", "s3-multipart-upload", "dynamodb-ttl"],
+      "exclude": [],
+      "related": ["dynamodb-partition-key", "s3-multipart-upload"],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-use-s3-too.html"
+    },
+    {
+      "id": "dynamodb-dax",
+      "definition": "DynamoDB 앞에 두는 완전관리형 인메모리 캐시로, 읽기 응답을 마이크로초 수준으로 줄인다.",
+      "detail": "DynamoDB API와 호환돼 코드를 조금만 바꾸면 되며, 같은 항목을 반복해 읽는 부하에 알맞다. 강력한 일관성 읽기는 캐시하지 않고, DynamoDB가 아닌 데이터의 캐시에는 ElastiCache를 쓴다.",
+      "answers": [
+        [
+          "DynamoDB Accelerator",
+          "DAX",
+          "DynamoDB DAX",
+          "Amazon DynamoDB Accelerator"
+        ]
+      ],
+      "cloze": [
+        "마이크로초"
+      ],
+      "keywords": [
+        [
+          "캐시",
+          "인메모리",
+          "메모리"
+        ],
+        [
+          "마이크로초",
+          "빠르"
+        ],
+        [
+          "DynamoDB",
+          "다이나모"
+        ]
+      ],
+      "ox": {
+        "true": "이 캐시는 DynamoDB API와 호환되어 애플리케이션 변경이 적다.",
+        "false": "DAX를 쓰면 강력한 일관성 읽기 결과도 캐시에서 바로 돌려받는다."
+      },
+      "example": "게임 순위 화면이 DynamoDB의 같은 항목을 초당 수만 번 읽는다. 조회 코드를 거의 고치지 않고 응답을 1밀리초 아래로 낮추려 한다.",
+      "transfer": "할인 행사 때 인기 상품 몇 개의 읽기가 폭증해 NoSQL 테이블에 제한이 걸린다. 기존 호출 방식을 유지한 채 읽기를 메모리에서 처리하려 한다.",
+      "distractors": [
+        "elasticache",
+        "dynamodb-global-tables",
+        "dynamodb-gsi",
+        "dynamodb-capacity-mode"
+      ],
+      "exclude": [],
+      "related": [
+        "elasticache",
+        "cache-write-through",
+        "dynamodb-consistency"
+      ],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html"
+    },
+    {
+      "id": "dynamodb-capacity-mode",
+      "definition": "읽기와 쓰기 처리량을 요청한 만큼 낼지, 미리 정한 값으로 낼지 고르는 DynamoDB 설정이다.",
+      "detail": "온디맨드는 트래픽을 예측하기 어렵거나 드문 경우에 알맞다. 프로비저닝은 사용량이 꾸준할 때 유리하며 Auto Scaling과 예약 용량으로 비용을 낮출 수 있다.",
+      "answers": [
+        [
+          "DynamoDB 용량 모드",
+          "용량 모드",
+          "DynamoDB capacity modes",
+          "capacity mode"
+        ]
+      ],
+      "clue": "처리량을 요청한 건수만큼 낼지, 미리 정해 둔 값으로 낼지 고르는 설정이다. 부하를 예측할 수 있는지에 따라 선택한다.",
+      "cloze": [
+        "처리량"
+      ],
+      "keywords": [
+        [
+          "온디맨드",
+          "요청한 만큼",
+          "쓴 만큼"
+        ],
+        [
+          "프로비저닝",
+          "미리"
+        ],
+        [
+          "예측",
+          "꾸준",
+          "급변"
+        ]
+      ],
+      "ox": {
+        "true": "사용량이 꾸준하고 예측 가능하면 프로비저닝 방식에 예약 용량을 더해 비용을 줄일 수 있다.",
+        "false": "온디맨드 방식에서는 읽기와 쓰기 용량 단위를 미리 지정해야 한다."
+      },
+      "example": "새로 출시하는 앱의 요청량을 전혀 짐작할 수 없다. 테이블 처리량을 계획하지 않고 요청 건수만큼만 비용을 내려 한다.",
+      "transfer": "사내 시스템의 NoSQL 테이블 부하는 1년 내내 일정하다. 처리량을 정해 두고 장기 약정으로 요금을 낮출 방법을 검토한다.",
+      "distractors": [
+        "dynamodb-table-class",
+        "dynamodb-partition-key",
+        "dynamodb-dax",
+        "aurora-serverless"
+      ],
+      "exclude": [],
+      "related": [
+        "dynamodb-table-class",
+        "dynamodb-partition-key"
+      ],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html"
+    },
+    {
+      "id": "dynamodb-global-tables",
+      "definition": "DynamoDB 데이터를 여러 리전에 복제해 어느 리전에서나 읽고 쓸 수 있게 하는 기능이다.",
+      "detail": "다중 리전 활성-활성 구성이며, 기본 방식에서는 복제가 비동기이고 같은 항목의 충돌은 마지막 쓰기가 이긴다. 관계형 데이터베이스라면 Aurora 글로벌 데이터베이스를 살핀다.",
+      "answers": [
+        [
+          "DynamoDB 글로벌 테이블",
+          "글로벌 테이블",
+          "DynamoDB global tables",
+          "global tables"
+        ]
+      ],
+      "cloze": [
+        "읽고 쓸"
+      ],
+      "keywords": [
+        [
+          "여러 리전",
+          "다중 리전"
+        ],
+        [
+          "복제"
+        ],
+        [
+          "읽고 쓸",
+          "쓰기",
+          "활성"
+        ]
+      ],
+      "ox": {
+        "true": "복제본이 있는 각 리전에서 애플리케이션이 데이터를 직접 쓸 수 있다.",
+        "false": "이 구성에서는 한 리전만 쓰기를 받고 나머지 리전은 읽기 전용이다."
+      },
+      "example": "세계 여러 지역의 사용자가 가까운 리전에서 키-값 데이터를 쓰고 읽어야 하며, 한 리전이 멈춰도 다른 리전에서 계속 써야 한다.",
+      "transfer": "모바일 게임의 서버리스 백엔드를 서울과 버지니아에 함께 두고, 양쪽에서 플레이어 상태를 갱신하면 서로 자동으로 반영되게 하려 한다.",
+      "distractors": [
+        "aurora-global-database",
+        "dynamodb-streams",
+        "dynamodb-gsi",
+        "dynamodb-dax"
+      ],
+      "exclude": [],
+      "related": [
+        "aurora-global-database",
+        "dynamodb-streams",
+        "route53-failover"
+      ],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GlobalTables.html"
+    },
+    {
+      "id": "dynamodb-table-class",
+      "definition": "DynamoDB에서 저장 요금과 읽기·쓰기 요금의 비율을 데이터 접근 빈도에 맞춰 고르는 설정이다.",
+      "detail": "Standard-IA는 저장 비용이 낮고 읽기·쓰기 단가가 높아, 저장 비용이 대부분인 테이블에 알맞다. 성능과 코드는 그대로이며 접근이 잦으면 Standard가 유리하다.",
+      "answers": [
+        [
+          "DynamoDB 테이블 클래스",
+          "테이블 클래스",
+          "DynamoDB table classes",
+          "table class",
+          "Standard-IA 테이블 클래스"
+        ]
+      ],
+      "clue": "저장 단가와 요청 단가의 비율을 접근 빈도에 맞춰 고르는 설정이다. 드물게 조회하는 대량 데이터는 저장이 싼 쪽을 택한다.",
+      "cloze": [
+        "접근 빈도"
+      ],
+      "keywords": [
+        [
+          "저장 비용",
+          "저장 요금"
+        ],
+        [
+          "IA",
+          "드물",
+          "자주 접근하지"
+        ],
+        [
+          "읽기",
+          "쓰기",
+          "단가"
+        ]
+      ],
+      "ox": {
+        "true": "드물게 읽는 대량의 데이터는 Standard-IA로 바꿔 저장 비용을 줄일 수 있다.",
+        "false": "Standard-IA로 바꾸면 저장 비용과 읽기·쓰기 단가가 모두 낮아진다."
+      },
+      "example": "몇 년 치 주문 이력이 DynamoDB에 쌓여 요금의 대부분이 저장비다. 조회는 드물지만 요청이 오면 바로 응답해야 한다.",
+      "transfer": "채팅 서비스의 오래된 메시지 데이터는 거의 읽히지 않는다. 애플리케이션 코드와 응답 속도를 바꾸지 않고 보관 요금을 낮추려 한다.",
+      "distractors": [
+        "dynamodb-capacity-mode",
+        "dynamodb-ttl",
+        "s3-infrequent-access",
+        "dynamodb-global-tables"
+      ],
+      "exclude": [],
+      "related": [
+        "dynamodb-capacity-mode",
+        "dynamodb-ttl"
+      ],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.TableClasses.html"
+    },
+    {
+      "id": "rds-proxy",
+      "definition": "애플리케이션과 관계형 데이터베이스 사이에서 연결을 모아 두고 나눠 쓰게 하는 완전관리형 서비스다.",
+      "detail": "Lambda처럼 짧은 연결을 많이 여는 환경에서 연결 고갈을 막고, 장애 조치 때 끊김 시간을 줄인다. 읽기 부하 자체를 나누는 것은 읽기 전용 복제본이다.",
+      "answers": [
+        [
+          "Amazon RDS Proxy",
+          "RDS Proxy",
+          "RDS 프록시"
+        ]
+      ],
+      "cloze": [
+        "나눠 쓰게"
+      ],
+      "keywords": [
+        [
+          "연결",
+          "커넥션"
+        ],
+        [
+          "풀",
+          "모아",
+          "재사용",
+          "나눠"
+        ],
+        [
+          "장애 조치",
+          "Lambda",
+          "람다"
+        ]
+      ],
+      "ox": {
+        "true": "이 서비스를 쓰면 대기 인스턴스로 전환될 때 애플리케이션의 중단 시간을 줄일 수 있다.",
+        "false": "RDS Proxy는 쿼리 결과를 메모리에 저장해 반복 조회를 데이터베이스 대신 응답한다."
+      },
+      "example": "주문이 몰리면 수백 개의 Lambda 함수가 각자 MySQL 연결을 열어 연결 수 초과 오류가 난다.",
+      "transfer": "예약 시스템은 데이터베이스가 대기 인스턴스로 전환될 때마다 앱이 한참 오류를 낸다. 연결 처리를 중간 계층에 맡겨 복구를 빠르게 하려 한다.",
+      "distractors": [
+        "rds-read-replica",
+        "rds-multi-az",
+        "elasticache",
+        "lambda-reserved-concurrency"
+      ],
+      "exclude": [],
+      "related": [
+        "rds-multi-az",
+        "lambda-vpc",
+        "secrets-manager"
+      ],
+      "ref": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html"
+    },
+    {
+      "id": "rds-read-replica",
+      "definition": "원본 데이터베이스를 비동기 방식으로 복제해 조회 요청을 대신 받는 사본이다.",
+      "detail": "읽기 부하를 나누거나 보고용 쿼리를 분리할 때 쓰며, 다른 리전에도 둘 수 있다. 복제 지연이 있을 수 있고, 자동 장애 조치가 목적이면 다중 AZ 배포를 쓴다.",
+      "answers": [
+        [
+          "RDS 읽기 전용 복제본",
+          "읽기 전용 복제본",
+          "RDS read replica",
+          "read replica",
+          "리드 레플리카"
+        ]
+      ],
+      "clue": "원본의 변경을 시차를 두고 따라 받아 조회 요청을 대신 처리하는 사본이다. 보고용 질의를 분리할 때도 쓴다.",
+      "cloze": [
+        "비동기"
+      ],
+      "keywords": [
+        [
+          "읽기",
+          "조회"
+        ],
+        [
+          "비동기",
+          "지연"
+        ],
+        [
+          "분산",
+          "부하",
+          "나누"
+        ]
+      ],
+      "ox": {
+        "true": "이 사본은 필요하면 독립된 데이터베이스로 승격할 수 있다.",
+        "false": "RDS 읽기 전용 복제본은 원본과 동기식으로 복제되어 지연 없이 같은 값을 보여 준다."
+      },
+      "example": "쇼핑몰의 MySQL에서 월말 보고서 조회가 돌면 주문 처리까지 느려진다. 보고서는 몇 초 지난 데이터여도 괜찮다.",
+      "transfer": "뉴스 사이트의 기사 조회가 급증해 관계형 데이터베이스의 CPU가 가득 찼다. 쓰기는 그대로 두고 조회 요청만 따로 보낼 인스턴스를 늘리려 한다.",
+      "distractors": [
+        "rds-multi-az",
+        "rds-proxy",
+        "elasticache",
+        "aurora-global-database"
+      ],
+      "exclude": [],
+      "related": [
+        "rds-multi-az",
+        "aurora",
+        "cache-lazy-loading"
+      ],
+      "ref": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+    },
+    {
+      "id": "rds-multi-az",
+      "definition": "다른 가용 영역에 예비 인스턴스를 두어 장애가 나면 자동으로 넘어가게 하는 RDS 구성이다.",
+      "detail": "DB 인스턴스 방식은 동기식 대기 인스턴스 하나를 두며 그 인스턴스로는 읽을 수 없다. DB 클러스터 방식은 읽기도 받는 대기 인스턴스 두 개를 둔다.",
+      "answers": [
+        [
+          "RDS 다중 AZ 배포",
+          "RDS 다중 AZ",
+          "다중 AZ 배포",
+          "RDS Multi-AZ",
+          "RDS Multi-AZ deployment",
+          "Multi-AZ"
+        ]
+      ],
+      "cloze": [
+        "가용 영역"
+      ],
+      "keywords": [
+        [
+          "가용 영역",
+          "AZ"
+        ],
+        [
+          "대기",
+          "예비",
+          "스탠바이"
+        ],
+        [
+          "자동",
+          "장애 조치",
+          "전환"
+        ]
+      ],
+      "ox": {
+        "true": "DB 인스턴스 하나와 대기 인스턴스 하나로 된 구성에서는 대기 쪽으로 조회를 보낼 수 없다.",
+        "false": "RDS 다중 AZ 배포에서 장애가 나면 운영자가 애플리케이션의 접속 주소를 직접 바꿔야 한다."
+      },
+      "example": "병원 예약 데이터베이스가 있는 가용 영역에 문제가 생겨도 사람 손 없이 같은 접속 주소로 다시 서비스돼야 하고, 커밋한 데이터는 잃으면 안 된다.",
+      "transfer": "급여 시스템의 PostgreSQL을 유지보수하거나 하드웨어가 고장 났을 때, 동기 복제된 예비 서버가 자동으로 역할을 넘겨받게 하려 한다.",
+      "distractors": [
+        "rds-read-replica",
+        "rds-proxy",
+        "aurora-global-database",
+        "auto-scaling-health"
+      ],
+      "exclude": [
+        "aurora"
+      ],
+      "related": [
+        "rds-read-replica",
+        "rds-proxy",
+        "aurora"
+      ],
+      "ref": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html"
+    },
+    {
+      "id": "aurora",
+      "definition": "MySQL 및 PostgreSQL과 호환되며 여러 가용 영역에 걸친 공유 스토리지를 쓰는 AWS의 관계형 데이터베이스다.",
+      "detail": "데이터는 세 가용 영역에 여섯 벌 저장되고, 복제본은 같은 스토리지를 읽다가 장애 조치 대상이 된다. 쓰기는 클러스터 엔드포인트로, 읽기는 리더 엔드포인트로 보낸다.",
+      "answers": [
+        [
+          "Amazon Aurora",
+          "Aurora",
+          "오로라",
+          "아마존 오로라"
+        ]
+      ],
+      "cloze": [
+        "공유 스토리지"
+      ],
+      "keywords": [
+        [
+          "MySQL",
+          "PostgreSQL",
+          "관계형"
+        ],
+        [
+          "공유 스토리지",
+          "스토리지 공유",
+          "가용 영역"
+        ],
+        [
+          "복제본",
+          "장애 조치",
+          "엔드포인트"
+        ]
+      ],
+      "ox": {
+        "true": "리더 엔드포인트에 접속하면 여러 복제본으로 읽기 연결이 나뉜다.",
+        "false": "Aurora의 복제본은 각자 별도의 스토리지 사본을 따로 관리한다."
+      },
+      "example": "MySQL 앱을 거의 고치지 않고 옮기면서, 읽기 복제본을 최대 15개까지 늘리고 장애 때 빠르게 승격되게 하려 한다.",
+      "transfer": "금융사가 PostgreSQL 호환 데이터베이스를 원하며, 저장 공간이 자동으로 늘고 세 가용 영역에 데이터가 여러 벌 보관되기를 바란다.",
+      "distractors": [
+        "rds-multi-az",
+        "redshift",
+        "documentdb",
+        "neptune"
+      ],
+      "exclude": [
+        "aurora-serverless",
+        "aurora-global-database"
+      ],
+      "related": [
+        "aurora-serverless",
+        "aurora-global-database",
+        "rds-multi-az"
+      ],
+      "ref": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html"
+    },
+    {
+      "id": "aurora-global-database",
+      "definition": "한 리전의 Aurora 클러스터를 다른 리전으로 스토리지 계층에서 복제하는 구성이다.",
+      "detail": "지연은 보통 1초 안팎이고 보조 리전은 읽기 전용이어서, 전 세계 저지연 읽기와 리전 장애 대비에 쓴다. 여러 리전에서 동시에 쓰는 키-값 데이터라면 DynamoDB 글로벌 테이블을 살핀다.",
+      "answers": [
+        [
+          "Aurora 글로벌 데이터베이스",
+          "Aurora Global Database",
+          "Amazon Aurora Global Database",
+          "오로라 글로벌 데이터베이스"
+        ]
+      ],
+      "clue": "한 리전의 관계형 클러스터를 다른 리전으로 1초 안팎의 지연으로 옮겨 두는 구성이다. 보조 리전에서는 조회만 하다가 장애 때 승격한다.",
+      "cloze": [
+        "스토리지 계층"
+      ],
+      "keywords": [
+        [
+          "다른 리전",
+          "여러 리전",
+          "리전 간"
+        ],
+        [
+          "1초",
+          "지연",
+          "복제"
+        ],
+        [
+          "읽기",
+          "재해",
+          "장애"
+        ]
+      ],
+      "ox": {
+        "true": "주 리전에 장애가 나면 보조 리전의 클러스터를 승격해 쓰기를 받을 수 있다.",
+        "false": "Aurora 글로벌 데이터베이스의 모든 리전은 각각 독립적으로 쓰기를 커밋한다."
+      },
+      "example": "MySQL 호환 원장을 쓰는 서비스가 리전 전체 장애 때도 손실을 몇 초 분량 이내로, 복구를 몇 분 안에 끝내야 한다.",
+      "transfer": "본사는 도쿄에서 주문을 기록하고 유럽 지사는 가까운 곳에서 SQL로 빠르게 조회해야 한다. 원본과의 시차는 1초 정도면 된다.",
+      "distractors": [
+        "dynamodb-global-tables",
+        "rds-multi-az",
+        "rds-read-replica",
+        "s3-replication"
+      ],
+      "exclude": [
+        "aurora"
+      ],
+      "related": [
+        "aurora",
+        "dynamodb-global-tables",
+        "rpo-rto"
+      ],
+      "ref": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html"
+    },
+    {
+      "id": "aurora-serverless",
+      "definition": "부하에 따라 데이터베이스의 컴퓨팅 용량이 자동으로 늘고 줄어드는 Aurora 구성이다.",
+      "detail": "용량은 ACU 단위의 최솟값과 최댓값으로 정하며, 간헐적이거나 예측하기 어려운 부하에 알맞다. 부하가 꾸준하면 프로비저닝 인스턴스에 예약을 적용하는 편이 유리할 수 있다.",
+      "answers": [
+        [
+          "Aurora Serverless",
+          "Aurora Serverless v2",
+          "Amazon Aurora Serverless",
+          "오로라 서버리스"
+        ]
+      ],
+      "clue": "부하에 따라 관계형 인스턴스의 처리 성능이 알아서 늘고 줄어드는 구성이다. 최솟값과 최댓값만 정해 둔다.",
+      "cloze": [
+        "컴퓨팅 용량"
+      ],
+      "keywords": [
+        [
+          "자동",
+          "늘고 줄",
+          "확장"
+        ],
+        [
+          "ACU",
+          "용량"
+        ],
+        [
+          "변동",
+          "예측",
+          "간헐"
+        ]
+      ],
+      "ox": {
+        "true": "최소와 최대 용량 범위를 정해 두면 그 안에서 용량이 자동으로 바뀐다.",
+        "false": "Aurora Serverless를 쓰려면 피크에 맞춘 인스턴스 크기를 미리 골라 계속 유지해야 한다."
+      },
+      "example": "사내 관계형 데이터베이스가 평일 오전에만 바쁘고 밤에는 거의 쓰이지 않는다. 인스턴스 크기를 손으로 바꾸지 않고 비용을 줄이려 한다.",
+      "transfer": "티켓 예매 사이트의 SQL 부하가 공연 공개 때만 몇 배로 뛴다. 언제 얼마나 뛸지 몰라 용량이 알아서 따라가게 하려 한다.",
+      "distractors": [
+        "dynamodb-capacity-mode",
+        "rds-read-replica",
+        "aurora-global-database",
+        "auto-scaling-policy"
+      ],
+      "exclude": [
+        "aurora"
+      ],
+      "related": [
+        "aurora",
+        "rds-cost"
+      ],
+      "ref": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.html"
+    },
+    {
+      "id": "rds-cost",
+      "definition": "관계형 데이터베이스의 사용 방식에 맞춰 구매 옵션, 가동 시간, 크기, 스토리지 구성을 골라 요금을 줄이는 방법이다.",
+      "detail": "늘 켜 두면 예약 인스턴스를 사고, 가끔 쓰는 개발용은 중지하며, 남는 자원은 크기를 줄인다. Aurora에서 I/O 요금 비중이 크면 I/O-Optimized 구성을 고른다.",
+      "answers": [
+        [
+          "RDS 비용 최적화",
+          "RDS cost optimization"
+        ]
+      ],
+      "typing": false,
+      "cloze": [
+        "구매 옵션"
+      ],
+      "keywords": [
+        [
+          "예약"
+        ],
+        [
+          "중지",
+          "끄"
+        ],
+        [
+          "크기",
+          "줄이"
+        ],
+        [
+          "I/O"
+        ]
+      ],
+      "ox": {
+        "true": "1년이나 3년 동안 계속 쓸 데이터베이스는 예약 인스턴스로 시간당 요금을 낮출 수 있다.",
+        "false": "RDS DB 인스턴스를 중지하면 스토리지 요금까지 청구되지 않는다."
+      },
+      "example": "개발용 MySQL이 주말에도 켜져 있고 CPU 사용률은 낮은데 청구액이 크다. 데이터는 유지하면서 낭비를 줄일 조치들을 정리하려 한다.",
+      "transfer": "결제 시스템의 Aurora는 요금의 절반 가까이가 입출력 요청 비용이고 24시간 가동한다. 구성과 구매 방식을 다시 검토한다.",
+      "distractors": [
+        "ebs-cost",
+        "savings-plans",
+        "compute-optimizer",
+        "cost-tools"
+      ],
+      "exclude": [
+        "reserved-instances"
+      ],
+      "related": [
+        "reserved-instances",
+        "aurora-serverless",
+        "rds-read-replica"
+      ],
+      "ref": "https://aws.amazon.com/rds/pricing/"
+    },
+    {
+      "id": "elasticache",
+      "definition": "Valkey, Redis OSS, Memcached를 지원하는 완전관리형 인메모리 데이터 저장 서비스다.",
+      "detail": "데이터베이스 조회 결과의 캐시나 세션 저장에 쓴다. 복제, 자동 장애 조치, 백업, 정렬된 집합이 필요하면 Valkey나 Redis OSS를, 단순한 멀티스레드 캐시면 Memcached를 고른다.",
+      "answers": [
+        [
+          "Amazon ElastiCache",
+          "ElastiCache",
+          "일래스티캐시",
+          "엘라스티캐시"
+        ]
+      ],
+      "cloze": [
+        "인메모리"
+      ],
+      "keywords": [
+        [
+          "메모리",
+          "캐시"
+        ],
+        [
+          "Valkey",
+          "Redis",
+          "Memcached"
+        ],
+        [
+          "세션",
+          "조회",
+          "데이터베이스"
+        ]
+      ],
+      "ox": {
+        "true": "순위표처럼 정렬된 집합이 필요하면 Valkey나 Redis OSS 엔진이 알맞다.",
+        "false": "Memcached 엔진은 복제본을 두고 장애가 나면 자동으로 전환한다."
+      },
+      "example": "여러 웹 서버가 로그인 세션을 함께 읽어야 하고, 1밀리초 이하의 응답과 노드 장애 시 자동 전환이 필요하다.",
+      "transfer": "관계형 데이터베이스에서 같은 상품 목록을 반복 조회해 느리다. 조회 결과를 메모리에 두는 관리형 계층을 추가하려 한다.",
+      "distractors": [
+        "dynamodb-dax",
+        "rds-read-replica",
+        "rds-proxy",
+        "cloudfront-caching"
+      ],
+      "exclude": [],
+      "related": [
+        "cache-lazy-loading",
+        "cache-write-through",
+        "stateless-session"
+      ],
+      "ref": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html"
+    },
+    {
+      "id": "cache-lazy-loading",
+      "definition": "캐시에 없는 데이터를 요청받았을 때 원본에서 읽어 캐시에 채우는 전략이다.",
+      "detail": "실제로 읽는 데이터만 담기지만, 첫 요청은 느리고 원본이 바뀌면 오래된 값이 남는다. 항목에 TTL을 두어 오래된 값의 수명을 제한한다.",
+      "answers": [
+        [
+          "지연 로딩 캐싱",
+          "지연 로딩",
+          "lazy loading",
+          "cache-aside",
+          "Lazy loading",
+          "캐시 어사이드"
+        ]
+      ],
+      "cloze": [
+        "원본에서"
+      ],
+      "keywords": [
+        [
+          "없을 때",
+          "없는",
+          "누락",
+          "미스"
+        ],
+        [
+          "원본",
+          "데이터베이스"
+        ],
+        [
+          "오래된",
+          "첫 요청",
+          "TTL"
+        ]
+      ],
+      "ox": {
+        "true": "이 전략에서는 한 번도 요청되지 않은 데이터는 캐시에 올라가지 않는다.",
+        "false": "이 전략은 원본을 갱신하면 캐시 값도 즉시 함께 바뀌므로 오래된 값이 생기지 않는다."
+      },
+      "example": "상품 수백만 개 가운데 일부만 자주 조회된다. 조회했는데 메모리에 없으면 그때 데이터베이스에서 가져와 담는 코드를 작성한다.",
+      "transfer": "학교 포털이 성적 조회 요청이 처음 올 때만 데이터베이스를 읽고 결과를 메모리에 저장한다. 그래서 첫 조회가 유독 느리다.",
+      "distractors": [
+        "cache-write-through",
+        "api-gateway-caching",
+        "dynamodb-ttl",
+        "lambda-init-reuse"
+      ],
+      "exclude": [],
+      "related": [
+        "cache-write-through",
+        "elasticache",
+        "dynamodb-ttl"
+      ],
+      "ref": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    },
+    {
+      "id": "cache-write-through",
+      "definition": "원본 데이터를 쓸 때마다 캐시의 값도 함께 갱신하는 전략이다.",
+      "detail": "캐시 값이 최신으로 유지되지만 쓰기가 느려지고, 읽지 않을 데이터까지 담길 수 있다. 새 노드에는 값이 없으므로 지연 로딩과 함께 쓰는 경우가 많다.",
+      "answers": [
+        [
+          "라이트 스루 캐싱",
+          "라이트 스루",
+          "write-through",
+          "Write-through caching",
+          "write through"
+        ]
+      ],
+      "cloze": [
+        "함께 갱신"
+      ],
+      "keywords": [
+        [
+          "쓸 때",
+          "쓰기"
+        ],
+        [
+          "함께",
+          "동시에",
+          "갱신"
+        ],
+        [
+          "최신",
+          "오래된"
+        ]
+      ],
+      "ox": {
+        "true": "이 전략은 한 번도 읽히지 않는 데이터가 캐시를 차지할 수 있다.",
+        "false": "이 전략은 캐시에 없는 데이터를 읽을 때만 캐시를 채운다."
+      },
+      "example": "게임 프로필 화면은 항상 방금 저장한 값을 보여 줘야 한다. 데이터베이스에 저장하는 코드에서 메모리의 값도 같이 바꾸기로 했다.",
+      "transfer": "환율 안내 서비스가 새 환율을 저장하는 순간 메모리의 값도 갱신해, 사용자가 예전 환율을 보지 않게 한다. 저장이 조금 느려지는 것은 감수한다.",
+      "distractors": [
+        "cache-lazy-loading",
+        "dynamodb-streams",
+        "api-gateway-caching",
+        "cloudfront-caching"
+      ],
+      "exclude": [],
+      "related": [
+        "cache-lazy-loading",
+        "elasticache",
+        "dynamodb-dax"
+      ],
+      "ref": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    },
+    {
+      "id": "neptune",
+      "definition": "데이터 사이의 관계를 그래프로 저장하고 탐색하는 완전관리형 데이터베이스다.",
+      "detail": "소셜 연결, 추천, 사기 탐지처럼 여러 단계의 관계를 따라가는 조회에 쓴다. Gremlin, openCypher, SPARQL 질의 언어를 지원한다.",
+      "answers": [
+        [
+          "Amazon Neptune",
+          "Neptune",
+          "넵튠",
+          "아마존 넵튠"
+        ]
+      ],
+      "cloze": [
+        "그래프"
+      ],
+      "keywords": [
+        [
+          "그래프"
+        ],
+        [
+          "관계",
+          "연결"
+        ],
+        [
+          "탐색",
+          "추천",
+          "사기"
+        ]
+      ],
+      "ox": {
+        "true": "친구의 친구를 여러 단계 따라가는 조회에는 그래프 데이터베이스가 알맞다.",
+        "false": "Neptune은 MongoDB 호환 API로 JSON 문서를 저장하는 데 특화되어 있다."
+      },
+      "example": "보험사가 청구인, 병원, 계좌가 서로 몇 단계로 이어지는지 따라가며 조직적 사기를 찾아내려 한다.",
+      "transfer": "구직 서비스가 '아는 사람의 지인 가운데 같은 회사에 다니는 사람'을 빠르게 추천해야 한다. 조인이 지나치게 많아져 다른 저장소를 찾는다.",
+      "distractors": [
+        "documentdb",
+        "redshift",
+        "aurora",
+        "opensearch"
+      ],
+      "exclude": [],
+      "related": [
+        "documentdb",
+        "aurora"
+      ],
+      "ref": "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html"
+    },
+    {
+      "id": "documentdb",
+      "definition": "MongoDB와 호환되는 완전관리형 문서 데이터베이스다.",
+      "detail": "JSON 형태의 문서를 저장하는 기존 MongoDB 애플리케이션을 옮길 때 고른다. Cassandra 호환이면 Amazon Keyspaces, 시계열 데이터면 Amazon Timestream으로 구분한다.",
+      "answers": [
+        [
+          "Amazon DocumentDB",
+          "DocumentDB",
+          "Amazon DocumentDB (with MongoDB compatibility)",
+          "도큐먼트DB"
+        ]
+      ],
+      "cloze": [
+        "MongoDB"
+      ],
+      "keywords": [
+        [
+          "MongoDB",
+          "몽고"
+        ],
+        [
+          "문서",
+          "JSON"
+        ],
+        [
+          "호환",
+          "관리형"
+        ]
+      ],
+      "ox": {
+        "true": "이 서비스는 기존 MongoDB 드라이버를 그대로 사용하는 이전에 알맞다.",
+        "false": "DocumentDB는 Apache Cassandra와 호환되는 와이드 컬럼 데이터베이스다."
+      },
+      "example": "직접 운영하던 MongoDB 서버의 패치와 백업 부담을 없애되, 애플리케이션의 드라이버와 질의는 거의 그대로 두려 한다.",
+      "transfer": "콘텐츠 관리 시스템이 구조가 제각각인 JSON 문서를 MongoDB API로 다룬다. 이를 AWS 관리형 서비스로 옮기려 한다.",
+      "distractors": [
+        "neptune",
+        "aurora",
+        "elasticache",
+        "redshift"
+      ],
+      "exclude": [],
+      "related": [
+        "neptune",
+        "aurora",
+        "database-migration-service"
+      ],
+      "ref": "https://docs.aws.amazon.com/documentdb/latest/devguide/what-is.html"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "cmp-database-gsi-lsi",
+      "terms": [
+        "dynamodb-gsi",
+        "dynamodb-lsi"
+      ],
+      "a": "GSI",
+      "b": "LSI",
+      "rows": [
+        [
+          "키 구성",
+          "파티션 키부터 새로 정할 수 있다",
+          "파티션 키는 그대로 두고 정렬 키만 바꾼다"
+        ],
+        [
+          "만드는 시점",
+          "테이블 생성 뒤에도 추가할 수 있다",
+          "테이블을 만들 때만 가능하다"
+        ],
+        [
+          "읽기 일관성",
+          "최종 일관성만 된다",
+          "강력한 일관성도 된다"
+        ]
+      ],
+      "answer": "GSI는 다른 파티션 키를 쓰고 나중에 추가할 수 있으며, LSI는 같은 파티션 키에 다른 정렬 키를 쓰고 테이블을 만들 때만 정의한다.",
+      "keywords": [
+        [
+          "파티션 키"
+        ],
+        [
+          "나중",
+          "추가",
+          "만들 때"
+        ],
+        [
+          "정렬 키",
+          "일관성"
+        ]
+      ]
+    },
+    {
+      "id": "cmp-database-query-scan",
+      "terms": [
+        "dynamodb-query-scan"
+      ],
+      "a": "Query",
+      "b": "Scan",
+      "rows": [
+        [
+          "읽는 범위",
+          "지정한 키 값에 속한 항목",
+          "테이블이나 인덱스의 모든 항목"
+        ],
+        [
+          "필요한 조건",
+          "파티션 키 값이 있어야 한다",
+          "키 값 없이 실행할 수 있다"
+        ],
+        [
+          "용량 소비",
+          "대상이 좁아 적다",
+          "데이터가 늘수록 함께 커진다"
+        ]
+      ],
+      "answer": "Query는 파티션 키로 필요한 항목만 읽고, Scan은 전체를 읽어 용량을 많이 쓴다.",
+      "keywords": [
+        [
+          "키"
+        ],
+        [
+          "전체",
+          "모든"
+        ],
+        [
+          "용량"
+        ]
+      ]
+    },
+    {
+      "id": "cmp-database-replica-multiaz",
+      "terms": [
+        "rds-read-replica",
+        "rds-multi-az"
+      ],
+      "a": "읽기 전용 복제본",
+      "b": "다중 AZ(대기 인스턴스)",
+      "rows": [
+        [
+          "목적",
+          "조회 부하 분산",
+          "장애 때 서비스 유지"
+        ],
+        [
+          "복제 방식",
+          "비동기",
+          "동기"
+        ],
+        [
+          "조회 가능 여부",
+          "사본에 조회를 보낼 수 있다",
+          "예비 쪽에는 조회를 보낼 수 없다"
+        ]
+      ],
+      "answer": "읽기 전용 복제본은 비동기 복제로 읽기를 분산하고, 다중 AZ는 동기 대기 인스턴스로 자동 장애 조치를 한다.",
+      "keywords": [
+        [
+          "비동기",
+          "읽기"
+        ],
+        [
+          "동기",
+          "대기"
+        ],
+        [
+          "장애",
+          "분산"
+        ]
+      ]
+    },
+    {
+      "id": "cmp-database-lazy-writethrough",
+      "terms": [
+        "cache-lazy-loading",
+        "cache-write-through"
+      ],
+      "a": "지연 로딩",
+      "b": "라이트 스루",
+      "rows": [
+        [
+          "캐시를 채우는 때",
+          "조회했는데 값이 없을 때",
+          "원본에 저장할 때"
+        ],
+        [
+          "값의 신선도",
+          "예전 값이 남을 수 있다",
+          "최신으로 유지된다"
+        ],
+        [
+          "치르는 비용",
+          "처음 조회가 느리다",
+          "저장이 느리고 안 읽는 값도 담긴다"
+        ]
+      ],
+      "answer": "지연 로딩은 읽기 누락 때 채워 오래된 값이 남을 수 있고, 라이트 스루는 쓸 때 갱신해 최신이지만 쓰기 비용이 든다.",
+      "keywords": [
+        [
+          "읽",
+          "누락",
+          "없을 때"
+        ],
+        [
+          "쓰",
+          "저장",
+          "갱신"
+        ],
+        [
+          "오래된",
+          "최신"
+        ]
+      ]
+    },
+    {
+      "id": "cmp-database-dax-elasticache",
+      "terms": [
+        "dynamodb-dax",
+        "elasticache"
+      ],
+      "a": "DAX",
+      "b": "ElastiCache",
+      "rows": [
+        [
+          "대상 데이터",
+          "NoSQL 테이블의 항목에만 쓴다",
+          "원본의 종류를 가리지 않는다"
+        ],
+        [
+          "코드 변경",
+          "기존 테이블 호출 방식을 거의 유지한다",
+          "저장과 조회 로직을 직접 작성한다"
+        ],
+        [
+          "알맞은 상황",
+          "같은 항목의 반복 읽기를 마이크로초로 줄일 때",
+          "세션, 순위표, 조인 결과를 담을 때"
+        ]
+      ],
+      "answer": "DAX는 DynamoDB 전용이라 코드 변경이 적고, ElastiCache는 범용 캐시라 캐시 로직을 직접 작성한다.",
+      "keywords": [
+        [
+          "DynamoDB"
+        ],
+        [
+          "범용",
+          "직접",
+          "로직"
+        ],
+        [
+          "코드",
+          "API"
+        ]
+      ]
+    },
+    {
+      "id": "cmp-database-conditional-transaction",
+      "terms": [
+        "dynamodb-conditional-write",
+        "dynamodb-transactions"
+      ],
+      "a": "조건부 쓰기",
+      "b": "트랜잭션",
+      "rows": [
+        [
+          "보호 범위",
+          "항목 하나",
+          "여러 항목과 여러 테이블"
+        ],
+        [
+          "결과",
+          "판정이 거짓이면 그 요청만 거절된다",
+          "하나라도 실패하면 전부 취소된다"
+        ],
+        [
+          "용량 소비",
+          "일반 저장 수준",
+          "일반 작업의 두 배"
+        ]
+      ],
+      "answer": "조건부 쓰기는 한 항목의 덮어쓰기를 막고, 트랜잭션은 여러 항목을 모두 성공 또는 모두 실패로 처리한다.",
+      "keywords": [
+        [
+          "한 항목",
+          "항목 하나"
+        ],
+        [
+          "여러 항목"
+        ],
+        [
+          "모두",
+          "전부"
+        ]
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "id": "rel-database-purpose",
+      "title": "요구 사항과 알맞은 데이터 저장소를 연결하세요",
+      "left": "저장소",
+      "right": "요구 사항",
+      "pairs": [
+        {
+          "left": "Amazon Neptune",
+          "right": "여러 단계의 관계를 따라가며 조회한다",
+          "term": "neptune"
+        },
+        {
+          "left": "Amazon DocumentDB",
+          "right": "MongoDB 애플리케이션을 그대로 옮긴다",
+          "term": "documentdb"
+        },
+        {
+          "left": "Amazon Aurora",
+          "right": "SQL 조인이 필요한 업무를 MySQL 호환으로 처리한다",
+          "term": "aurora"
+        },
+        {
+          "left": "Amazon ElastiCache",
+          "right": "메모리에서 세션과 순위표를 처리한다",
+          "term": "elasticache"
+        }
+      ]
+    },
+    {
+      "id": "rel-database-dynamodb-features",
+      "title": "DynamoDB 기능과 해결하는 문제를 연결하세요",
+      "left": "기능",
+      "right": "해결하는 문제",
+      "pairs": [
+        {
+          "left": "Streams",
+          "right": "항목이 바뀔 때 후속 작업을 실행한다",
+          "term": "dynamodb-streams"
+        },
+        {
+          "left": "TTL",
+          "right": "기한이 지난 항목을 비용 없이 정리한다",
+          "term": "dynamodb-ttl"
+        },
+        {
+          "left": "DAX",
+          "right": "반복 읽기를 마이크로초로 응답한다",
+          "term": "dynamodb-dax"
+        },
+        {
+          "left": "글로벌 테이블",
+          "right": "여러 리전 어디서나 데이터를 쓴다",
+          "term": "dynamodb-global-tables"
+        },
+        {
+          "left": "Standard-IA",
+          "right": "드물게 읽는 데이터의 저장 요금을 낮춘다",
+          "term": "dynamodb-table-class"
+        }
+      ]
+    }
+  ]
+}

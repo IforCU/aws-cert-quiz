@@ -1,0 +1,798 @@
+{
+  "concepts": [
+    {
+      "id": "sns-fanout",
+      "definition": "Amazon SNS 주제 하나에 발행한 메시지를 여러 SQS 대기열 같은 구독자에게 동시에 복사해 전달하는 구성이다.",
+      "detail": "발행자는 구독자를 몰라도 되고, 구독을 추가하면 발행 코드를 고치지 않고 처리 흐름을 늘린다. 대기열을 사이에 두면 한 소비자가 느리거나 멈춰도 메시지가 남고 다른 소비자에게 영향이 없다.",
+      "clue": "주제 하나에 발행한 메시지를 여러 구독 대상에게 한꺼번에 복사해 보내는 구성이다. 구독을 더해도 발행하는 쪽의 코드는 바뀌지 않는다.",
+      "answers": [["SNS 팬아웃", "Amazon SNS fan-out", "SNS fan-out", "팬아웃", "fanout"]],
+      "cloze": ["구독자"],
+      "keywords": [["주제", "SNS", "발행"], ["여러", "동시에"], ["복사", "전달", "구독"]],
+      "ox": {
+        "true": "SNS 주제에 SQS 대기열 여러 개를 구독시키면 메시지 하나가 각 대기열에 따로 전달된다.",
+        "false": "SQS 대기열 하나에 소비자 세 종류를 붙이면 모든 메시지가 세 소비자 모두에게 한 번씩 전달된다."
+      },
+      "example": "주문이 접수될 때마다 결제, 재고, 알림 팀의 서비스가 같은 주문 정보를 각자 받아 따로 처리해야 한다.",
+      "transfer": "사진 업로드 알림 하나로 섬네일 생성과 부적절 이미지 검사를 동시에 시작하고, 나중에 통계 작업도 발행 코드 수정 없이 끼워 넣으려 한다.",
+      "distractors": ["sqs-queue", "sns-filter-policy", "eventbridge-scheduler", "sqs-fifo", "step-functions"],
+      "exclude": ["eventbridge-rule"],
+      "related": ["sns-filter-policy", "sqs-queue", "eventbridge-rule"],
+      "ref": "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html"
+    },
+    {
+      "id": "sns-filter-policy",
+      "definition": "SNS 구독마다 조건을 달아 그 조건에 맞는 메시지만 해당 구독자에게 전달하게 하는 설정이다.",
+      "detail": "메시지 속성이나 본문을 기준으로 거른다. 소비자 코드에서 버리는 것보다 호출 수와 비용이 줄고, 발행자는 주제를 종류별로 나누지 않아도 된다.",
+      "clue": "하나의 주제를 받아 보는 쪽마다 조건을 달아, 속성이나 본문이 맞는 메시지만 받게 하는 설정이다.",
+      "answers": [["SNS 구독 필터 정책", "SNS subscription filter policy", "구독 필터 정책", "SNS 필터 정책", "subscription filter policy"]],
+      "cloze": ["조건"],
+      "keywords": [["구독"], ["조건", "걸러", "필터"], ["맞는", "필요한", "메시지만"]],
+      "ox": {
+        "true": "구독에 필터 정책이 없으면 그 구독자는 주제에 발행된 모든 메시지를 받는다.",
+        "false": "구독 필터 정책은 주제 전체에 하나만 걸 수 있어 구독자마다 다른 메시지를 받게 할 수 없다."
+      },
+      "example": "한 주문 주제를 여러 팀이 받아 보는데, 해외 배송 팀의 대기열에는 배송 국가 속성이 국내가 아닌 주문만 쌓이게 하려 한다.",
+      "transfer": "병원 알림 시스템에서 응급실 수신자는 긴급 등급 알림만 받아야 한다. 지금은 함수가 전부 받은 뒤 대부분을 버리고 있어 호출 비용이 크다.",
+      "distractors": ["sns-fanout", "lambda-event-filtering", "eventbridge-rule", "sqs-dead-letter-queue"],
+      "exclude": [],
+      "related": ["sns-fanout", "lambda-event-filtering"],
+      "ref": "https://docs.aws.amazon.com/sns/latest/dg/sns-subscription-filter-policies.html"
+    },
+    {
+      "id": "sqs-queue",
+      "definition": "생산자가 보낸 메시지를 소비자가 가져가 처리할 때까지 보관해 두 구성 요소를 떼어 놓는 완전 관리형 대기열이다.",
+      "detail": "트래픽이 몰려도 메시지가 쌓여 뒤쪽 시스템을 보호하고, 대기열 길이를 지표로 소비자를 늘릴 수 있다. 표준 대기열은 최소 한 번 전달하며 순서를 보장하지 않는다.",
+      "clue": "보내는 쪽이 넣은 메시지를 받는 쪽이 가져가 처리할 때까지 쌓아 두는 관리형 버퍼다. 두 구성 요소가 서로의 속도와 장애에 얽매이지 않게 한다.",
+      "answers": [["SQS 대기열", "Amazon SQS queue", "SQS 큐", "SQS queue", "Amazon SQS", "SQS 표준 대기열"]],
+      "cloze": ["소비자"],
+      "keywords": [["보관", "쌓"], ["생산자", "분리", "떼어"], ["소비자", "가져"]],
+      "ox": {
+        "true": "SQS 표준 대기열에서는 같은 메시지가 두 번 이상 전달될 수 있으므로 소비자가 중복을 견디게 만들어야 한다.",
+        "false": "SQS 대기열은 메시지를 소비자에게 밀어 보내며, 받을 소비자가 없으면 그 메시지는 바로 버려진다."
+      },
+      "example": "할인 행사 때 주문 요청이 처리 서버의 능력을 넘어서 요청이 유실된다. 요청을 일단 쌓아 두고 서버가 여력만큼 가져가게 하려 한다.",
+      "transfer": "보고서 생성 서버가 점검으로 30분 멈춰도 사용자의 생성 요청은 남아 있다가 재기동 뒤 처리돼야 한다. 쌓인 건수에 따라 작업 서버 수도 조절한다.",
+      "distractors": ["sns-fanout", "sqs-fifo", "kinesis-data-streams", "step-functions", "sqs-dead-letter-queue"],
+      "exclude": ["amazon-mq"],
+      "related": ["sqs-visibility-timeout", "sqs-dead-letter-queue", "sns-fanout"],
+      "ref": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html"
+    },
+    {
+      "id": "sqs-fifo",
+      "definition": "메시지를 보낸 순서대로 전달하고 중복 전송을 제거하는 SQS의 대기열 유형이다.",
+      "detail": "순서는 메시지 그룹 ID 안에서 보장되므로 그룹을 여러 개로 나누면 병렬 처리를 늘릴 수 있다. 중복 제거 ID나 본문 해시로 5분 안의 재전송을 걸러 낸다. 이름은 .fifo로 끝나야 한다.",
+      "clue": "메시지를 그룹 안에서 보낸 순서대로 전달하고, 정해진 시간 안의 중복 전송을 걸러 내는 유형이다.",
+      "answers": [["SQS FIFO 대기열", "SQS FIFO queue", "FIFO 대기열", "FIFO 큐", "FIFO queue"]],
+      "cloze": ["순서"],
+      "keywords": [["순서"], ["중복"], ["그룹", "group"]],
+      "ox": {
+        "true": "FIFO 대기열에서 메시지 그룹 ID가 다른 메시지들은 서로 병렬로 처리될 수 있다.",
+        "false": "SQS 표준 대기열도 메시지 그룹 ID를 넣으면 FIFO 대기열처럼 엄격한 순서를 보장한다."
+      },
+      "example": "한 계좌의 입금과 출금 요청은 반드시 발생한 차례대로 처리해야 하고, 재시도로 같은 요청이 두 번 들어와도 한 번만 반영돼야 한다.",
+      "transfer": "경매 서비스에서 상품별 입찰은 들어온 차례를 지켜야 하지만 서로 다른 상품끼리는 동시에 처리해도 된다.",
+      "distractors": ["sqs-queue", "sqs-long-polling", "sns-fanout", "sqs-dead-letter-queue"],
+      "exclude": ["kinesis-data-streams"],
+      "related": ["sqs-queue", "idempotency"],
+      "ref": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fifo-queues.html"
+    },
+    {
+      "id": "sqs-visibility-timeout",
+      "definition": "소비자가 메시지를 받아 간 뒤 일정 시간 동안 다른 소비자에게 그 메시지를 보이지 않게 하는 설정이다.",
+      "detail": "시간 안에 처리하고 삭제하지 못하면 메시지가 다시 나타나 두 번 처리될 수 있으므로 처리 시간보다 길게 잡는다. 처리가 길어지면 ChangeMessageVisibility로 늘린다. 기본값은 30초이고 최대 12시간이다.",
+      "clue": "받아 간 메시지를 일정 기간 다른 소비자에게 보이지 않게 하는 설정이다. 그 안에 처리하고 지우지 못하면 메시지가 다시 나타난다.",
+      "answers": [["SQS 가시성 제한 시간", "가시성 제한 시간", "가시성 타임아웃", "visibility timeout", "SQS visibility timeout"]],
+      "cloze": ["다른 소비자"],
+      "keywords": [["다른 소비자", "숨", "보이지"], ["두 번", "중복", "다시"], ["처리 시간", "길게", "삭제"]],
+      "ox": {
+        "true": "처리가 끝나기 전에 가시성 제한 시간이 지나면 같은 메시지가 다시 소비될 수 있다.",
+        "false": "소비자가 메시지를 받으면 대기열에서 바로 삭제되므로 처리 뒤에 따로 지울 필요가 없다."
+      },
+      "example": "주문 처리 작업이 평균 90초 걸리는데 같은 주문이 두 번 결제됐다. 확인해 보니 받은 지 30초가 지난 메시지를 다른 작업자가 다시 가져가고 있었다.",
+      "transfer": "동영상 변환 작업자가 긴 파일을 처리하는 동안 다른 작업자도 같은 파일을 변환하기 시작했다. 처리 중에 숨기는 기간을 연장하도록 코드를 고쳤다.",
+      "distractors": ["sqs-long-polling", "sqs-dead-letter-queue", "sqs-fifo", "lambda-reserved-concurrency"],
+      "exclude": [],
+      "related": ["sqs-queue", "sqs-dead-letter-queue"],
+      "ref": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html"
+    },
+    {
+      "id": "sqs-dead-letter-queue",
+      "definition": "여러 번 받아 가도 처리에 성공하지 못한 메시지를 따로 옮겨 모아 두는 대기열이다.",
+      "detail": "원본의 재드라이브 정책에 maxReceiveCount를 정하면 그 횟수를 넘긴 메시지가 옮겨진다. 문제 메시지가 계속 다시 처리되는 것을 막고 원인을 분석한 뒤 원본으로 되돌릴(redrive) 수 있다.",
+      "clue": "정해진 횟수만큼 받아 가도 처리에 끝내 실패한 메시지를 따로 옮겨 모아 두는 곳이다. 원인을 고친 뒤 원래 자리로 되돌릴 수 있다.",
+      "answers": [["배달 못한 편지 대기열", "Dead-letter queue", "DLQ", "데드 레터 큐", "데드레터 큐", "배달 못한 편지 큐"]],
+      "cloze": ["성공하지 못한"],
+      "keywords": [["실패", "성공하지 못"], ["따로", "옮", "모아"], ["횟수", "maxReceiveCount", "여러 번"]],
+      "ox": {
+        "true": "FIFO 대기열의 처리 실패 메시지를 모으는 대상도 FIFO 대기열이어야 한다.",
+        "false": "소비자가 처리 중 오류를 한 번이라도 내면 SQS는 설정한 수신 횟수와 관계없이 그 메시지를 즉시 격리 대기열로 옮긴다."
+      },
+      "example": "형식이 깨진 메시지 하나가 처리에 실패할 때마다 다시 나타나 소비자를 계속 괴롭힌다. 몇 번 시도한 뒤에는 옆으로 빼 두고 나중에 살펴보려 한다.",
+      "transfer": "정산 작업에서 끝내 반영되지 않은 건을 잃지 않고 보관했다가, 버그를 고친 다음 한꺼번에 원래 흐름으로 다시 넣으려 한다.",
+      "distractors": ["sqs-fifo", "sqs-queue", "lambda-destinations", "sqs-visibility-timeout", "sqs-long-polling"],
+      "exclude": [],
+      "related": ["sqs-visibility-timeout", "lambda-destinations", "lambda-partial-batch"],
+      "ref": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html"
+    },
+    {
+      "id": "sqs-long-polling",
+      "definition": "메시지를 요청했을 때 대기열이 비어 있으면 메시지가 도착할 때까지 최대 20초 동안 응답을 미루는 수신 방식이다.",
+      "detail": "ReceiveMessage의 WaitTimeSeconds나 대기열의 ReceiveMessageWaitTimeSeconds를 0보다 크게 잡는다. 빈 응답과 API 호출 수가 줄어 비용이 낮아지고, 메시지가 오면 바로 받는다.",
+      "clue": "받을 메시지가 없으면 도착할 때까지 최대 20초 동안 응답을 미뤄 빈 응답과 호출 비용을 줄이는 수신 방식이다.",
+      "answers": [["SQS 긴 폴링", "SQS long polling", "긴 폴링", "롱 폴링", "long polling"]],
+      "cloze": ["20초"],
+      "keywords": [["기다", "미루", "20초"], ["빈 응답", "호출"], ["비용", "줄", "낮"]],
+      "ox": {
+        "true": "WaitTimeSeconds를 20으로 주면 그 전에 메시지가 도착하는 즉시 응답이 돌아온다.",
+        "false": "대기 시간을 늘리면 메시지가 도착해도 20초를 다 채운 뒤에야 받게 되므로 지연이 커진다."
+      },
+      "example": "작업자가 거의 비어 있는 대기열을 쉴 새 없이 조회해 요청 요금이 많이 나온다. 처리 지연은 늘리지 않고 헛호출을 줄이려 한다.",
+      "transfer": "새벽에는 주문이 드문 식당 예약 시스템에서 수신 요청 대부분이 아무것도 없이 돌아온다. 수신 대기 시간 값 하나만 바꿔 개선하려 한다.",
+      "distractors": ["sqs-visibility-timeout", "sqs-dead-letter-queue", "sqs-fifo", "lambda-event-source-mapping"],
+      "exclude": [],
+      "related": ["sqs-queue", "sqs-visibility-timeout"],
+      "ref": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html"
+    },
+    {
+      "id": "eventbridge-rule",
+      "definition": "AWS 서비스, 사용자 애플리케이션, SaaS가 보낸 이벤트를 받아 내용 패턴에 맞는 것을 대상으로 보내는 라우팅 구조다.",
+      "detail": "규칙은 이벤트 패턴으로 거르고 한 규칙에 여러 대상을 둘 수 있다. 다른 계정의 버스로 보내거나, 이벤트를 보관했다가 재생할 수 있다. 단순 대량 알림은 SNS가 맞고, 내용 기반 라우팅과 SaaS 연동이 조건이면 이쪽을 고른다.",
+      "clue": "AWS 서비스, 사용자 애플리케이션, SaaS가 보낸 사건을 받아 내용의 패턴에 맞는 것을 대상으로 보낸다. 보관했다가 재생할 수도 있다.",
+      "answers": [["EventBridge 이벤트 버스와 규칙", "Amazon EventBridge event bus and rules", "EventBridge", "Amazon EventBridge", "EventBridge 이벤트 버스", "EventBridge 규칙"]],
+      "cloze": ["패턴"],
+      "keywords": [["이벤트"], ["패턴", "규칙"], ["대상", "라우팅", "보낸"]],
+      "ox": {
+        "true": "EventBridge 버스에 아카이브를 설정하면 지난 이벤트를 다시 재생해 처리할 수 있다.",
+        "false": "EventBridge 규칙은 이벤트의 발생원만 고를 수 있고 본문의 필드 값으로는 거를 수 없다."
+      },
+      "example": "EC2 인스턴스가 종료 상태로 바뀌면 자동으로 정리 함수를 실행하고, 그중 운영 태그가 붙은 것은 다른 계정의 감사 시스템에도 알려야 한다.",
+      "transfer": "외부 결제 SaaS가 보내는 사건 중 금액이 큰 환불만 골라 심사 흐름을 시작하고, 지난달 사건을 새 분석 서비스에 다시 흘려 보내려 한다.",
+      "distractors": ["eventbridge-scheduler", "sns-fanout", "sqs-queue", "step-functions", "s3-event-notifications"],
+      "exclude": [],
+      "related": ["eventbridge-scheduler", "sns-fanout", "step-functions"],
+      "ref": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html"
+    },
+    {
+      "id": "eventbridge-scheduler",
+      "definition": "cron, rate, 특정 일시로 정한 시점에 AWS 대상을 호출해 주는 서버리스 예약 서비스다.",
+      "detail": "한 번만 실행하는 예약과 반복 예약을 모두 만들 수 있고 시간대와 유연한 실행 시간 창을 지원한다. 예약을 대량으로 만들어야 하거나 사용자마다 다른 시각이 필요할 때 알맞다.",
+      "clue": "cron, rate, 특정 일시로 정한 시점에 AWS 대상을 호출해 주는 서버리스 예약 서비스다. 시간대를 지정할 수 있다.",
+      "answers": [["EventBridge Scheduler", "Amazon EventBridge Scheduler", "EventBridge 스케줄러", "이벤트브리지 스케줄러"]],
+      "cloze": ["예약"],
+      "keywords": [["예약", "일정", "시점", "시각"], ["cron", "반복", "rate"], ["호출", "실행"]],
+      "ox": {
+        "true": "EventBridge Scheduler는 지정한 일시에 한 번만 실행하는 예약을 시간대와 함께 만들 수 있다.",
+        "false": "EventBridge Scheduler는 UTC 기준의 반복 일정만 만들 수 있어 일회성 예약에는 함수에서 대기해야 한다."
+      },
+      "example": "고객마다 가입 후 정확히 14일째 현지 시각 오전 9시에 체험 종료 안내 함수를 한 번 실행해야 한다.",
+      "transfer": "매장별로 다른 현지 영업 종료 시각에 정산 작업을 시작해야 한다. 서버에 cron을 두지 않고 관리형으로 수천 건을 등록하려 한다.",
+      "distractors": ["eventbridge-rule", "step-functions", "dynamodb-ttl", "aws-batch"],
+      "exclude": [],
+      "related": ["eventbridge-rule", "step-functions"],
+      "ref": "https://docs.aws.amazon.com/scheduler/latest/UserGuide/what-is-scheduler.html"
+    },
+    {
+      "id": "step-functions",
+      "definition": "여러 작업의 순서, 분기, 병렬 처리, 오류 처리를 상태 머신으로 정의해 실행하는 워크플로 서비스다.",
+      "detail": "Retry와 Catch로 재시도와 보상 흐름을 선언한다. Standard는 최대 1년 실행과 이력 조회, 태스크 토큰 콜백을 지원한다. Express는 5분 이내의 대량 단시간 처리에 쓴다.",
+      "answers": [["AWS Step Functions", "Step Functions", "스텝 펑션", "스텝 펑션스"]],
+      "cloze": ["상태 머신"],
+      "keywords": [["순서", "워크플로", "단계"], ["상태 머신", "상태"], ["오류", "재시도", "분기"]],
+      "ox": {
+        "true": "Standard 워크플로는 태스크 토큰을 넘기고 사람의 승인 응답이 올 때까지 실행을 멈춰 둘 수 있다.",
+        "false": "Express 워크플로는 최대 1년 동안 실행할 수 있어 며칠씩 걸리는 승인 절차에 알맞다."
+      },
+      "example": "주문 처리에서 결제, 재고 차감, 배송 요청을 차례로 실행하고, 중간에 실패하면 재시도한 뒤 그래도 안 되면 결제를 취소하는 흐름을 코드 없이 관리하려 한다.",
+      "transfer": "대출 심사에서 여러 검증 함수를 병렬로 돌린 뒤 담당자의 승인을 며칠까지 기다려야 하고, 어느 단계에 있는지 화면에서 확인할 수 있어야 한다.",
+      "distractors": ["sqs-queue", "eventbridge-rule", "sns-fanout", "codepipeline", "eventbridge-scheduler"],
+      "exclude": [],
+      "related": ["lambda-destinations", "eventbridge-rule", "idempotency"],
+      "ref": "https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html"
+    },
+    {
+      "id": "amazon-mq",
+      "definition": "Apache ActiveMQ와 RabbitMQ를 AWS가 대신 운영해 주는 관리형 메시지 브로커 서비스다.",
+      "detail": "JMS, AMQP, MQTT 같은 표준 프로토콜을 쓰는 기존 애플리케이션을 코드 수정을 거의 하지 않고 옮길 때 고른다. 새로 만드는 클라우드 애플리케이션이라면 SQS나 SNS가 더 단순하다.",
+      "answers": [["Amazon MQ", "AmazonMQ", "아마존 MQ"]],
+      "cloze": ["브로커"],
+      "keywords": [["ActiveMQ", "RabbitMQ", "브로커"], ["프로토콜", "JMS", "AMQP"], ["기존", "이전", "옮"]],
+      "ox": {
+        "true": "JMS를 쓰는 온프레미스 애플리케이션은 Amazon MQ로 옮기면 메시징 코드를 크게 고치지 않아도 된다.",
+        "false": "Amazon SQS는 AMQP와 JMS를 기본 프로토콜로 그대로 받아들이므로 기존 브로커 클라이언트를 주소만 바꿔 연결하면 된다."
+      },
+      "example": "제조사의 오래된 생산 관리 시스템이 사내 RabbitMQ와 AMQP로 통신한다. 코드를 바꾸지 않고 브로커 운영만 AWS에 맡기려 한다.",
+      "transfer": "항공사가 JMS 기반 예약 연동 시스템을 클라우드로 옮기는 일정이 촉박해 메시징 API를 다시 작성할 수 없다.",
+      "distractors": ["sqs-queue", "sns-fanout", "managed-kafka", "kinesis-data-streams"],
+      "exclude": [],
+      "related": ["sqs-queue", "managed-kafka"],
+      "ref": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/welcome.html"
+    },
+    {
+      "id": "api-gateway",
+      "definition": "REST, HTTP, WebSocket API를 만들고 인증, 요청 제한, 배포 단계를 관리해 백엔드 앞에 세우는 완전 관리형 서비스다.",
+      "detail": "REST API는 사용량 계획과 API 키, 캐싱, 요청 검증, 매핑 템플릿을 지원하고, HTTP API는 기능이 적은 대신 싸고 지연이 낮다. 실시간 양방향 통신은 WebSocket API를 쓴다.",
+      "clue": "REST, HTTP, WebSocket 방식의 엔드포인트를 만들고 인증, 스로틀링, 사용량 계획을 관리해 백엔드 앞에 세우는 완전 관리형 서비스다.",
+      "answers": [["Amazon API Gateway", "API Gateway", "API 게이트웨이"]],
+      "cloze": ["WebSocket"],
+      "keywords": [["REST", "HTTP", "WebSocket"], ["인증", "제한", "스로틀", "사용량"], ["백엔드", "앞"]],
+      "ox": {
+        "true": "API Gateway의 REST API는 사용량 계획과 API 키로 고객별 호출량을 제한할 수 있다.",
+        "false": "API Gateway의 HTTP API는 REST API의 모든 기능에 더해 사용량 계획과 응답 캐싱까지 제공하는 상위 유형이다."
+      },
+      "example": "파트너사마다 키를 발급해 하루 호출 한도를 다르게 주면서 뒤의 함수들을 하나의 HTTPS 주소 체계로 공개하려 한다.",
+      "transfer": "채팅 서비스가 서버를 두지 않고 클라이언트와 연결을 유지한 채 서버에서 먼저 메시지를 보낼 수 있는 관리형 진입점을 원한다.",
+      "distractors": ["application-load-balancer", "lambda-function-url", "agentcore-gateway", "api-integration", "api-gateway-caching"],
+      "exclude": [],
+      "related": ["api-integration", "api-authorizer", "api-gateway-stage"],
+      "ref": "https://docs.aws.amazon.com/apigateway/latest/developerguide/welcome.html"
+    },
+    {
+      "id": "api-integration",
+      "definition": "API Gateway가 받은 요청을 백엔드에 어떤 모양으로 넘기고 응답을 어떻게 돌려줄지 정하는 설정이다.",
+      "detail": "프록시 통합은 요청 전체를 그대로 넘겨 함수가 응답 형식을 만든다. 비프록시 통합은 VTL 매핑 템플릿으로 변환하고, 요청 검증으로 잘못된 요청을 백엔드 전에 거른다. 비프록시 통합에서 Lambda를 비동기로 부르려면 X-Amz-Invocation-Type 헤더를 Event로 넘긴다.",
+      "clue": "받은 요청을 백엔드에 어떤 모양으로 넘기고 응답을 어떻게 돌려줄지 정하는 설정이다. 그대로 넘기는 방식과 VTL로 형식을 바꾸는 방식이 있다.",
+      "answers": [["API Gateway 통합과 변환", "API Gateway integration and mapping", "API Gateway 통합", "통합과 매핑 템플릿"]],
+      "cloze": ["백엔드"],
+      "keywords": [["백엔드", "요청"], ["프록시", "그대로"], ["매핑", "변환", "VTL"]],
+      "ox": {
+        "true": "Lambda 프록시 통합에서는 함수가 statusCode와 body를 갖춘 형식으로 응답해야 한다.",
+        "false": "Lambda 프록시 통합을 쓰면 매핑 템플릿으로 요청 본문의 필드를 바꾼 뒤 함수에 전달할 수 있다."
+      },
+      "example": "구형 백엔드는 XML만 받는데 모바일 앱은 JSON을 보낸다. 백엔드 코드를 그대로 두고 API 계층에서 본문 형식을 바꾸려 한다.",
+      "transfer": "보고서 생성 함수가 수 분 걸려 앱의 요청이 시간 초과된다. API가 접수만 알리고 함수는 뒤에서 실행하도록 연결 방식을 바꾸려 한다.",
+      "distractors": ["api-gateway-stage", "api-mock-integration", "api-gateway-caching", "api-authorizer"],
+      "exclude": [],
+      "related": ["api-gateway", "lambda-async-invoke", "api-mock-integration"],
+      "ref": "https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-integration-settings.html"
+    },
+    {
+      "id": "idempotency",
+      "definition": "같은 요청이 여러 번 처리돼도 결과가 한 번 처리한 것과 같게 만드는 성질이다.",
+      "detail": "재시도와 최소 한 번 전달이 있는 환경에서는 요청마다 고유한 키를 정하고, 조건부 쓰기로 이미 처리했는지 확인한 뒤 실행한다. Powertools의 멱등성 기능이 이 작업을 대신해 준다.",
+      "answers": [["멱등성", "idempotency", "멱등", "아이덤포턴시"]],
+      "cloze": ["한 번"],
+      "keywords": [["여러 번", "중복", "재시도"], ["결과", "같", "한 번"], ["키", "확인"]],
+      "ox": {
+        "true": "결제 요청마다 고유 키를 두고 조건부 쓰기로 처리 여부를 기록하면 재시도에 의한 이중 청구를 막을 수 있다.",
+        "false": "SQS 표준 대기열과 Lambda를 쓰면 메시지가 정확히 한 번만 전달되므로 함수에 중복 방지 처리를 둘 필요가 없다."
+      },
+      "example": "모바일 앱이 응답을 못 받아 결제 버튼 요청을 다시 보냈더니 카드가 두 번 청구됐다. 같은 주문의 재전송은 처음 결과만 돌려주게 만들려 한다.",
+      "transfer": "포인트 적립 함수가 비동기 재시도로 같은 사건을 다시 받아 적립금이 배로 쌓였다. 사건 ID를 저장해 두 번째 실행은 아무것도 바꾸지 않게 고쳤다.",
+      "distractors": ["retry-backoff", "stateless-session", "dynamodb-transactions", "sqs-visibility-timeout"],
+      "exclude": [],
+      "related": ["dynamodb-conditional-write", "retry-backoff", "sqs-fifo"],
+      "ref": "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_prevent_interaction_failure_idempotent.html"
+    },
+    {
+      "id": "retry-backoff",
+      "definition": "실패한 요청을 다시 보낼 때 대기 시간을 점점 늘리고 무작위 값을 섞는 재시도 방식이다.",
+      "detail": "스로틀링 오류나 5xx 오류에 쓴다. 대기 시간을 두 배씩 늘리고, 지터로 흩뜨려 여러 클라이언트가 동시에 다시 몰리지 않게 한다. AWS SDK에는 standard, adaptive 같은 재시도 모드가 들어 있다.",
+      "clue": "실패한 요청을 다시 보낼 때 대기 시간을 점점 늘리고 무작위 값을 섞어, 여러 클라이언트가 한꺼번에 몰리지 않게 하는 방식이다.",
+      "answers": [["지수 백오프와 지터", "Exponential backoff with jitter", "지수 백오프", "exponential backoff", "지수적 백오프"]],
+      "cloze": ["무작위"],
+      "keywords": [["재시도", "다시"], ["늘", "점점", "두 배"], ["무작위", "지터", "흩"]],
+      "ox": {
+        "true": "지터를 더하면 동시에 실패한 클라이언트들의 재시도 시점이 흩어져 같은 순간에 몰리는 일이 줄어든다.",
+        "false": "DynamoDB에서 스로틀링 오류가 나면 지연 없이 곧바로 반복해서 다시 요청해야 처리량이 가장 빨리 회복된다."
+      },
+      "example": "여러 작업 서버가 API 호출 한도 초과를 받고 모두 1초 뒤 똑같이 다시 보내 같은 오류가 반복된다.",
+      "transfer": "센서 게이트웨이 수천 대가 서버 오류 직후 한꺼번에 재접속해 복구를 방해한다. 시도할수록 간격을 벌리고 기기마다 시점이 다르게 되도록 고치려 한다.",
+      "distractors": ["idempotency", "sqs-long-polling", "sdk-pagination", "lambda-reserved-concurrency"],
+      "exclude": [],
+      "related": ["idempotency", "http-error-diagnosis", "dynamodb-capacity-mode"],
+      "ref": "https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html"
+    },
+    {
+      "id": "circuit-breaker",
+      "definition": "계속 실패하는 서비스로 가는 호출을 한동안 끊었다가, 몇 건만 보내 복구됐는지 확인한 뒤 다시 잇는 설계 방식이다.",
+      "detail": "실패가 임계값을 넘으면 바로 오류나 대체 결과를 돌려주어, 호출하는 쪽이 제한 시간까지 묶이지 않게 한다. 지수 백오프는 잠깐 난 오류를 다시 시도하는 방법이고, 이 방식은 상대가 계속 멈춰 있을 때 부담을 덜어 준다.",
+      "answers": [["서킷 브레이커 패턴", "서킷 브레이커", "circuit breaker", "circuit breaker pattern", "회로 차단기 패턴"]],
+      "cloze": ["복구"],
+      "keywords": [["끊", "차단", "멈"], ["실패", "오류"], ["복구", "다시", "확인"]],
+      "ox": {
+        "true": "서킷 브레이커가 호출을 차단한 동안에는 실패한 서비스를 기다리지 않고 바로 오류나 대체 결과를 돌려준다.",
+        "false": "서킷 브레이커가 호출을 차단한 동안에도 모든 요청은 그대로 전달되고, 실패한 요청만 간격을 늘려 가며 다시 보낸다."
+      },
+      "example": "주문 화면이 포인트 조회 서비스를 부르는데, 그 서비스가 느려지면 주문 화면까지 수십 초씩 멈춘다. 문제가 있는 동안에는 부르지 않고 포인트를 뺀 화면을 보여 주려 한다.",
+      "transfer": "외부 환율 API가 한 시간째 응답하지 않아 결제 서버의 스레드가 모두 기다리느라 묶였다. 저장해 둔 환율을 쓰면서 가끔 한 번씩만 API가 살아났는지 보도록 고쳤다.",
+      "distractors": ["retry-backoff", "idempotency", "sqs-dead-letter-queue", "lambda-reserved-concurrency"],
+      "exclude": [],
+      "related": ["retry-backoff", "http-error-diagnosis"],
+      "ref": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html"
+    },
+    {
+      "id": "sdk-pagination",
+      "definition": "한 번의 API 응답에 다 담기지 않는 결과를 다음 위치 표시를 이용해 여러 번 나눠 가져오는 처리다.",
+      "detail": "응답의 NextToken이나 DynamoDB의 LastEvaluatedKey를 다음 요청에 넘기고, 그 값이 없어질 때까지 반복한다. SDK의 페이지네이터를 쓰면 이 반복을 대신해 준다.",
+      "clue": "한 번의 응답에 다 담기지 않는 결과를, 함께 온 다음 위치 표시를 넘겨 가며 끝까지 나눠 가져오는 처리다.",
+      "answers": [["SDK 페이지네이션", "SDK pagination", "페이지네이션", "pagination", "페이지 나누기"]],
+      "cloze": ["다음 위치"],
+      "keywords": [["나눠", "페이지", "다 담기"], ["NextToken", "LastEvaluatedKey", "위치", "토큰"], ["반복", "없어질", "여러 번"]],
+      "ox": {
+        "true": "DynamoDB Query 응답에 LastEvaluatedKey가 있으면 아직 가져오지 않은 결과가 있을 수 있다.",
+        "false": "AWS SDK의 목록 조회 API는 항목 수와 관계없이 첫 응답에 전체 결과를 모두 담아 돌려준다."
+      },
+      "example": "객체가 5천 개인 버킷의 목록을 조회했는데 프로그램에는 1,000개만 나온다. 나머지도 모두 읽도록 코드를 고쳐야 한다.",
+      "transfer": "회원 조회 화면에서 데이터가 1MB를 넘으면 뒤쪽 회원이 빠진다. 응답에 담긴 마지막 키를 다음 조회의 시작점으로 넘기도록 고치려 한다.",
+      "distractors": ["retry-backoff", "dynamodb-query-scan", "s3-multipart-upload", "lambda-event-source-mapping"],
+      "exclude": [],
+      "related": ["dynamodb-query-scan", "retry-backoff"],
+      "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.Pagination.html"
+    },
+    {
+      "id": "stateless-session",
+      "definition": "서버가 사용자 세션 같은 상태를 자기 메모리나 디스크에 두지 않고 외부 저장소에 맡기는 설계다.",
+      "detail": "어느 인스턴스가 요청을 받아도 같게 동작하므로 수평 확장과 교체가 자유롭다. 세션은 ElastiCache나 DynamoDB에 두고, ALB의 고정 세션에 의존하는 방식보다 장애에 강하다.",
+      "clue": "서버가 세션 정보를 자기 메모리나 디스크에 두지 않고 바깥의 공유 캐시나 데이터베이스에 맡기는 구조다. 어느 서버가 요청을 받아도 똑같이 동작한다.",
+      "answers": [["상태 비저장 설계", "Stateless application design", "무상태 설계", "stateless", "스테이트리스", "상태 비저장"]],
+      "cloze": ["외부 저장소"],
+      "keywords": [["세션", "상태"], ["외부", "ElastiCache", "DynamoDB"], ["확장", "어느", "교체"]],
+      "ox": {
+        "true": "세션을 ElastiCache에 저장하면 인스턴스 하나가 종료돼도 사용자가 다시 로그인하지 않게 할 수 있다.",
+        "false": "ALB의 고정 세션을 켜면 인스턴스가 종료돼도 그 인스턴스 메모리의 세션이 다른 인스턴스로 옮겨진다."
+      },
+      "example": "Auto Scaling으로 서버가 줄어들 때마다 일부 고객의 장바구니가 사라진다. 어느 서버가 받아도 이어지게 구조를 바꾸려 한다.",
+      "transfer": "온라인 시험 사이트를 서버 한 대에서 여러 대로 늘리자 다음 문제로 넘어갈 때 로그인이 풀린다. 응시 정보를 캐시 클러스터로 옮기려 한다.",
+      "distractors": ["idempotency", "lambda-init-reuse", "application-load-balancer", "auto-scaling-health"],
+      "exclude": ["elasticache"],
+      "related": ["elasticache", "application-load-balancer", "auto-scaling-policy"],
+      "ref": "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html"
+    },
+    {
+      "id": "lambda-event-source-mapping",
+      "definition": "Lambda가 SQS, Kinesis, DynamoDB Streams 같은 원본을 대신 폴링해 레코드를 묶어 함수를 호출하는 연결 설정이다.",
+      "detail": "배치 크기와 배치 창으로 한 번에 받는 양을 정한다. SQS는 최대 동시성으로 호출 수를 제한할 수 있다. S3나 SNS처럼 원본이 함수를 직접 부르는 방식과 구분한다.",
+      "clue": "함수를 운영하는 쪽에서 대기열이나 스트림을 대신 읽어 레코드를 묶음으로 넘겨 주는 설정이다. 한 번에 넘길 개수를 정한다.",
+      "answers": [["Lambda 이벤트 소스 매핑", "Lambda event source mapping", "이벤트 소스 매핑", "event source mapping"]],
+      "cloze": ["폴링"],
+      "keywords": [["폴링", "읽"], ["SQS", "Kinesis", "스트림", "대기열"], ["배치", "묶"]],
+      "ox": {
+        "true": "이벤트 소스 매핑으로 SQS를 처리하는 함수의 실행 역할에는 메시지를 받고 삭제하는 권한이 필요하다.",
+        "false": "S3 객체 생성 알림으로 Lambda를 실행하려면 이벤트 소스 매핑을 만들어 버킷을 폴링하게 해야 한다."
+      },
+      "example": "Kinesis 스트림에 쌓이는 클릭 기록을 서버 없이 100건씩 모아 처리하려 한다. 읽는 코드는 직접 작성하지 않는다.",
+      "transfer": "주문 대기열에 메시지가 들어오면 함수가 10건씩 받아 처리하게 하고, 데이터베이스 보호를 위해 동시에 도는 호출 수는 제한하려 한다.",
+      "distractors": ["lambda-async-invoke", "lambda-event-filtering", "lambda-destinations", "lambda-partial-batch"],
+      "exclude": [],
+      "related": ["lambda-partial-batch", "lambda-event-filtering", "sqs-queue"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-eventsourcemapping.html"
+    },
+    {
+      "id": "lambda-event-filtering",
+      "definition": "Lambda가 대기열이나 스트림에서 읽은 레코드 중 조건에 맞는 것만 함수에 넘기게 하는 설정이다.",
+      "detail": "이벤트 소스 매핑에 필터 기준을 지정한다. 불필요한 호출과 함수 안의 분기 코드가 줄어든다. SQS에서는 조건에 맞지 않는 메시지가 대기열에서 삭제되므로 주의한다.",
+      "clue": "대기열이나 스트림에서 읽은 레코드 중 조건에 맞는 것만 함수에 넘겨 불필요한 호출을 줄이는 설정이다.",
+      "answers": [["Lambda 이벤트 필터링", "Lambda event filtering", "이벤트 필터링", "event filtering", "필터 기준"]],
+      "cloze": ["조건"],
+      "keywords": [["조건", "필터", "맞는"], ["호출", "함수"], ["줄", "만"]],
+      "ox": {
+        "true": "DynamoDB Streams를 처리하는 함수에 필터를 걸면 새 항목 삽입 레코드에만 호출되게 할 수 있다.",
+        "false": "SQS 이벤트 소스에서 필터에 맞지 않은 메시지는 대기열에 그대로 남아 다른 소비자가 가져갈 수 있다."
+      },
+      "example": "테이블의 모든 변경마다 함수가 실행되지만 실제로 필요한 것은 주문 상태가 취소로 바뀐 경우뿐이다. 코드에 닿기 전에 걸러 호출 비용을 줄이려 한다.",
+      "transfer": "공장 센서 스트림에서 온도가 기준을 넘은 기록에만 경고 함수가 돌게 하려 한다. 지금은 함수가 전부 받아 대부분을 그냥 버린다.",
+      "distractors": ["sns-filter-policy", "lambda-partial-batch", "lambda-event-source-mapping", "lambda-destinations"],
+      "exclude": ["eventbridge-rule"],
+      "related": ["lambda-event-source-mapping", "sns-filter-policy", "dynamodb-streams"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-eventfiltering.html"
+    },
+    {
+      "id": "lambda-partial-batch",
+      "definition": "배치로 받은 레코드 중 실패한 것의 식별자만 함수가 알려 주어 그 레코드만 다시 처리하게 하는 응답 방식이다.",
+      "detail": "이벤트 소스 매핑에 ReportBatchItemFailures를 켜고 batchItemFailures 목록을 반환한다. 켜지 않으면 하나만 실패해도 배치 전체가 다시 처리돼 성공한 건이 중복 실행된다.",
+      "clue": "묶음으로 받은 레코드 중 실패한 것의 식별자만 함수가 알려 주어 그것만 다시 처리하게 하는 방식이다.",
+      "answers": [["부분 배치 응답", "Partial batch response", "partial batch response", "ReportBatchItemFailures", "부분 배치 실패 보고"]],
+      "cloze": ["식별자"],
+      "keywords": [["실패"], ["만", "일부"], ["다시", "재시도", "재처리"]],
+      "ox": {
+        "true": "SQS 배치에서 실패한 메시지 ID만 반환하면 성공한 메시지는 대기열에서 삭제된다.",
+        "false": "ReportBatchItemFailures를 켜지 않아도 함수가 오류를 던지면 Lambda가 실패한 레코드 하나만 골라 다시 보낸다."
+      },
+      "example": "메시지 10건 중 1건만 형식이 잘못됐는데 10건 전부가 되돌아와 이미 보낸 메일이 다시 발송된다.",
+      "transfer": "재고 반영 함수가 100건을 한꺼번에 받는데 한 건의 오류 때문에 앞서 반영한 수량까지 또 더해진다. 문제 건만 돌려보내게 고치려 한다.",
+      "distractors": ["sqs-dead-letter-queue", "lambda-destinations", "lambda-event-filtering", "sqs-visibility-timeout"],
+      "exclude": [],
+      "related": ["lambda-event-source-mapping", "sqs-dead-letter-queue", "idempotency"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html"
+    },
+    {
+      "id": "lambda-async-invoke",
+      "definition": "호출자가 결과를 기다리지 않고 이벤트를 Lambda 내부 대기열에 맡기면 나중에 함수가 실행되는 방식이다.",
+      "detail": "InvocationType을 Event로 하며 S3, SNS, EventBridge가 이 방식으로 부른다. 함수 오류는 기본 두 번 재시도하고, 이벤트는 기본 최대 6시간까지 보관하며 더 짧게 줄일 수 있다. 결과는 대상이나 DLQ로 받는다.",
+      "clue": "요청한 쪽은 접수 응답만 받고 바로 돌아가며, 넘긴 이벤트는 내부 대기열에 있다가 나중에 함수가 처리하는 방식이다.",
+      "answers": [["Lambda 비동기 호출", "Lambda asynchronous invocation", "비동기 호출", "asynchronous invocation", "Event 호출"]],
+      "cloze": ["내부 대기열"],
+      "keywords": [["기다리지", "접수", "바로"], ["대기열", "나중"], ["재시도", "Event"]],
+      "ox": {
+        "true": "비동기 호출에서 함수가 오류를 내면 Lambda는 기본적으로 두 번 더 시도한다.",
+        "false": "InvocationType을 Event로 호출하면 함수의 반환값을 호출 응답에서 바로 받을 수 있다."
+      },
+      "example": "가입 API가 환영 메일 발송 함수를 부를 때 메일이 끝나기를 기다리지 않고 바로 응답해야 한다.",
+      "transfer": "문서 업로드 시스템의 프로그램이 변환 함수에 작업을 던지고 접수 코드 202만 확인한 뒤 다음 일을 하게 만들려 한다.",
+      "distractors": ["lambda-event-source-mapping", "lambda-function-url", "lambda-destinations", "lambda-reserved-concurrency"],
+      "exclude": [],
+      "related": ["lambda-destinations", "api-integration", "idempotency"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async.html"
+    },
+    {
+      "id": "lambda-destinations",
+      "definition": "비동기로 실행한 함수의 성공 또는 실패 결과를 코드 없이 SQS, SNS, Lambda, EventBridge 등으로 보내는 설정이다.",
+      "detail": "실패 전용인 DLQ와 달리 성공도 보낼 수 있고, 요청과 응답, 오류 내용이 함께 담긴 기록을 전달한다. 스트림 이벤트 소스의 처리 실패에도 대상을 지정할 수 있다.",
+      "clue": "비동기 실행이 성공하거나 실패했을 때 그 기록을 코드 없이 다른 서비스로 넘기는 설정이다. 성공과 실패를 서로 다른 곳으로 보낼 수 있다.",
+      "answers": [["Lambda 대상", "Lambda destinations", "destinations", "람다 대상", "Lambda Destinations 설정"]],
+      "cloze": ["성공"],
+      "keywords": [["성공"], ["실패"], ["보내", "전달", "넘기"]],
+      "ox": {
+        "true": "Lambda 대상은 비동기 호출의 성공 기록과 실패 기록을 서로 다른 곳으로 보낼 수 있다.",
+        "false": "Lambda 대상은 동기 호출에도 적용돼 API Gateway 요청의 성공 결과를 SQS로 보내 준다."
+      },
+      "example": "비동기 이미지 처리 함수가 성공하면 다음 단계에, 실패하면 오류 내용과 원본 요청을 운영 대기열에 넘기고 싶다. 함수 코드에는 전송 로직을 넣지 않는다.",
+      "transfer": "정산 함수의 성공 결과를 회계 시스템용 이벤트 버스로 자동 전달해야 한다. 지금은 함수 끝에 직접 발행 코드를 넣어 두었다.",
+      "distractors": ["sqs-dead-letter-queue", "lambda-async-invoke", "lambda-event-source-mapping", "lambda-partial-batch"],
+      "exclude": ["step-functions"],
+      "related": ["lambda-async-invoke", "sqs-dead-letter-queue"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html"
+    },
+    {
+      "id": "lambda-vpc",
+      "definition": "Lambda 함수가 VPC의 서브넷과 보안 그룹을 통해 프라이빗 리소스에 접근하게 하는 설정이다.",
+      "detail": "RDS나 ElastiCache처럼 VPC 안에만 있는 자원에 쓴다. 연결한 함수는 기본적으로 인터넷에 나가지 못하므로 프라이빗 서브넷의 NAT 게이트웨이나 VPC 엔드포인트가 필요하다. 실행 역할에는 네트워크 인터페이스를 만들 권한이 있어야 한다.",
+      "clue": "함수에 서브넷과 보안 그룹을 지정해 프라이빗 리소스에 접근하게 하는 설정이다. 켜고 나면 인터넷으로 나가는 길은 따로 마련해야 한다.",
+      "answers": [["Lambda VPC 연결", "Lambda VPC access", "VPC Lambda", "Lambda VPC 구성"]],
+      "cloze": ["보안 그룹"],
+      "keywords": [["VPC", "서브넷"], ["프라이빗", "내부"], ["접근", "연결"]],
+      "ox": {
+        "true": "VPC에 연결한 함수가 외부 공개 API를 부르려면 프라이빗 서브넷에서 NAT 게이트웨이를 거치는 경로가 필요하다.",
+        "false": "함수를 퍼블릭 서브넷에 연결하면 함수에 공인 IP가 붙어 인터넷 게이트웨이로 바로 나갈 수 있다."
+      },
+      "example": "프라이빗 서브넷의 RDS를 조회하는 함수를 만들었더니 접속이 시간 초과된다. 함수를 그 네트워크에 붙여야 한다.",
+      "transfer": "사내 전용 캐시 클러스터의 값을 읽는 배치 함수가 필요하다. 캐시는 인터넷에 열지 않는다.",
+      "distractors": ["lambda-function-url", "lambda-environment", "lambda-layer", "rds-proxy"],
+      "exclude": ["interface-endpoint", "nat-gateway"],
+      "related": ["nat-gateway", "interface-endpoint", "rds-proxy"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html"
+    },
+    {
+      "id": "lambda-layer",
+      "definition": "여러 Lambda 함수가 함께 쓰는 라이브러리나 런타임 파일을 따로 묶어 붙이는 배포 단위다.",
+      "detail": "함수 패키지가 작아지고 공통 코드를 한 곳에서 버전으로 관리한다. 함수 하나에 최대 5개를 붙이며 내용은 /opt에 풀린다. 압축을 푼 전체 크기 250MB 제한에는 함께 계산된다.",
+      "clue": "여러 함수가 함께 쓰는 라이브러리를 따로 묶어 붙이는 배포 단위다. 내용은 실행 환경의 /opt에 풀린다.",
+      "answers": [["Lambda 계층", "Lambda layer", "람다 계층", "Lambda 레이어", "람다 레이어"]],
+      "cloze": ["라이브러리"],
+      "keywords": [["공통", "함께", "공유"], ["라이브러리", "의존"], ["따로", "묶", "/opt"]],
+      "ox": {
+        "true": "Lambda 계층을 새 버전으로 게시해도 기존 함수는 설정에 지정한 이전 버전을 계속 쓴다.",
+        "false": "Lambda 계층에 넣은 라이브러리는 함수의 압축 해제 크기 한도에 포함되지 않아 한도를 피하는 데 쓸 수 있다."
+      },
+      "example": "함수 20개가 같은 사내 로깅 라이브러리를 각자 패키지에 넣어 배포해, 고칠 때마다 모두 다시 묶어야 한다.",
+      "transfer": "데이터 분석 함수들의 배포 파일이 큰 의존 패키지 때문에 무겁다. 공통 의존성을 분리해 함수 코드만 빠르게 올리려 한다.",
+      "distractors": ["lambda-version-alias", "lambda-environment", "lambda-snapstart", "codeartifact"],
+      "exclude": [],
+      "related": ["lambda-version-alias", "sam", "codeartifact"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/chapter-layers.html"
+    },
+    {
+      "id": "lambda-package",
+      "definition": "함수 코드와 라이브러리를 .zip 파일이나 컨테이너 이미지로 묶어 Lambda에 올리는 단위다.",
+      "detail": ".zip은 직접 올리면 50MB까지이고 더 크면 S3를 거친다. 압축을 푼 크기는 계층까지 합쳐 250MB를 넘을 수 없어, 그보다 크면 10GB까지 되는 컨테이너 이미지를 쓴다. Go처럼 미리 컴파일한 파일은 OS 전용 런타임에 bootstrap이라는 이름으로 넣는다.",
+      "clue": "함수 코드와 라이브러리를 한데 묶어 올리는 단위다. .zip은 직접 올리면 50MB까지이고, 압축을 풀어 250MB를 넘으면 컨테이너 이미지로 만든다.",
+      "answers": [["Lambda 배포 패키지", "Lambda deployment package", "람다 배포 패키지", "Lambda 패키지"]],
+      "cloze": ["컨테이너 이미지"],
+      "keywords": [["zip", "컨테이너 이미지"], ["코드", "라이브러리"], ["50MB", "250MB", "10GB", "크기", "S3"]],
+      "ox": {
+        "true": ".zip 파일이 50MB를 넘으면 S3에 올린 뒤 버킷과 키를 지정해 Lambda 함수 코드를 갱신할 수 있다.",
+        "false": "압축을 푼 .zip 크기가 250MB를 넘으면 라이브러리를 Lambda 계층으로 옮겨 한도를 피할 수 있다."
+      },
+      "example": "함수에 영상 처리 라이브러리를 넣었더니 압축을 푼 크기가 700MB가 되어 올릴 수 없다. 서버를 두지 않는 실행 방식은 그대로 유지하고 싶다.",
+      "transfer": "스크립트가 70MB 파일을 명령으로 직접 올리다가 요청이 너무 크다는 오류로 멈춘다. 압축을 푼 크기는 한도보다 작아서 올리는 경로만 바꾸려 한다.",
+      "distractors": ["lambda-layer", "lambda-version-alias", "codeartifact", "lambda-environment"],
+      "exclude": [],
+      "related": ["lambda-layer", "container-image-build", "sam"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+    },
+    {
+      "id": "lambda-version-alias",
+      "definition": "게시한 시점의 코드와 설정을 바뀌지 않는 번호로 고정하고, 그 번호를 가리키는 이름을 두어 호출하게 하는 기능이다.",
+      "detail": "호출자는 prod 같은 별칭 ARN을 쓰고, 배포와 롤백은 별칭이 가리키는 번호만 바꾼다. 별칭은 두 버전에 가중치를 나눠 카나리 배포를 할 수 있다.",
+      "clue": "게시 시점의 코드와 설정을 바뀌지 않는 번호로 고정하고, 옮길 수 있는 이름으로 그 번호를 가리키게 하는 기능이다. 두 번호에 트래픽 비율을 나눌 수 있다.",
+      "answers": [["Lambda 버전과 별칭", "Lambda versions and aliases", "Lambda 버전 및 별칭", "Lambda 별칭과 버전", "버전과 별칭"]],
+      "cloze": ["가중치"],
+      "keywords": [["고정", "불변", "바뀌지"], ["가리키", "별칭"], ["가중치", "비율", "롤백"]],
+      "ox": {
+        "true": "별칭에 가중치를 설정하면 트래픽의 일부만 새 버전으로 보낼 수 있다.",
+        "false": "게시한 Lambda 버전은 환경 변수를 그 자리에서 수정할 수 있고 버전 번호는 그대로 유지된다."
+      },
+      "example": "새 함수 코드를 운영 요청의 10%에만 먼저 적용해 보고, 문제가 있으면 즉시 이전 코드로 되돌리고 싶다.",
+      "transfer": "모바일 앱 백엔드의 호출 주소는 바꾸지 않은 채, 검증이 끝난 함수 스냅샷만 운영으로 승격시키는 방식이 필요하다.",
+      "distractors": ["lambda-layer", "lambda-environment", "api-gateway-stage", "lambda-provisioned-concurrency"],
+      "exclude": ["canary-deployment"],
+      "related": ["canary-deployment", "codedeploy", "lambda-provisioned-concurrency"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-aliases.html"
+    },
+    {
+      "id": "lambda-environment",
+      "definition": "코드를 바꾸지 않고 함수에 설정값을 전달하는 키와 값의 쌍이다.",
+      "detail": "단계별 테이블 이름이나 주소처럼 환경마다 다른 값에 쓴다. 저장 시 KMS로 암호화되며 전체 크기는 4KB까지다. 교체가 잦은 비밀은 Secrets Manager나 Parameter Store에 둔다.",
+      "clue": "코드를 바꾸지 않고 함수에 설정값을 전달하는 키와 값의 쌍이다. 단계마다 다른 값을 줄 때 쓴다.",
+      "answers": [["Lambda 환경 변수", "Lambda environment variables", "환경 변수", "environment variables"]],
+      "cloze": ["설정값"],
+      "keywords": [["코드", "바꾸지"], ["설정", "값"], ["KMS", "암호화", "환경"]],
+      "ox": {
+        "true": "Lambda 환경 변수는 기본적으로 저장 시 암호화되며 고객 관리형 KMS 키를 지정할 수도 있다.",
+        "false": "Lambda 환경 변수에 비밀번호를 넣으면 Lambda가 정해진 주기마다 자동으로 교체해 준다."
+      },
+      "example": "같은 함수 코드를 개발과 운영에 배포하되 접속할 테이블 이름만 다르게 주려 한다.",
+      "transfer": "외부 지도 서비스의 주소와 시간 제한을 코드에 박아 두어, 바뀔 때마다 패키지를 다시 올려야 한다. 함수 설정에서 값만 고치게 바꾸려 한다.",
+      "distractors": ["parameter-store", "lambda-layer", "lambda-version-alias", "appconfig"],
+      "exclude": ["secrets-manager"],
+      "related": ["parameter-store", "secrets-manager", "appconfig"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-envvars.html"
+    },
+    {
+      "id": "lambda-function-url",
+      "definition": "Lambda 함수에 바로 붙는 전용 HTTPS 엔드포인트다.",
+      "detail": "인증은 AWS_IAM과 NONE 중에서 고르고 CORS를 설정할 수 있다. 함수 하나를 간단히 공개할 때 쓰며, 사용량 계획, 요청 검증, 캐싱이 필요하면 API Gateway를 쓴다.",
+      "clue": "별도의 API 계층 없이 서버리스 코드 하나에 바로 붙는 전용 HTTPS 주소다. 인증은 IAM 또는 없음 중에서 고른다.",
+      "answers": [["Lambda 함수 URL", "Lambda function URL", "함수 URL", "function URL"]],
+      "cloze": ["HTTPS"],
+      "keywords": [["HTTPS", "URL", "주소", "엔드포인트"], ["함수"], ["바로", "전용", "없이"]],
+      "ox": {
+        "true": "Lambda 함수 URL의 인증 유형을 AWS_IAM으로 두면 서명된 요청만 호출할 수 있다.",
+        "false": "Lambda 함수 URL은 사용량 계획과 API 키를 내장해 고객별 호출 한도를 정할 수 있다."
+      },
+      "example": "외부 서비스의 웹훅 하나를 받는 서버리스 코드를 가장 단순하고 싸게 인터넷에 공개하려 한다. 라우팅이나 한도 관리는 필요 없다.",
+      "transfer": "사내 도구가 서버리스 코드 하나를 IAM 서명 HTTP 요청으로 직접 부르게 하되, 앞단에 다른 서비스를 만들지 않으려 한다.",
+      "distractors": ["api-gateway", "application-load-balancer", "lambda-async-invoke", "lambda-vpc", "presigned-url"],
+      "exclude": [],
+      "related": ["api-gateway", "lambda-async-invoke"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/urls-configuration.html"
+    },
+    {
+      "id": "lambda-reserved-concurrency",
+      "definition": "계정의 동시 실행 한도 중 일부를 특정 함수 몫으로 떼어 두어, 보장하면서 동시에 상한으로 삼는 설정이다.",
+      "detail": "다른 함수가 한도를 다 써도 이 몫은 남고, 이 함수는 그 수를 넘지 못해 뒤의 데이터베이스를 보호한다. 추가 요금은 없으며 0으로 두면 호출이 모두 제한된다. 콜드 스타트는 줄이지 않는다.",
+      "clue": "계정 전체의 병렬 실행 한도 중 일부를 한 함수 몫으로 떼어 보장하면서 그 수를 상한으로도 삼는 설정이다. 추가 요금은 없다.",
+      "answers": [["예약된 동시성", "Reserved concurrency", "예약 동시성", "reserved concurrency"]],
+      "cloze": ["상한"],
+      "keywords": [["보장", "떼어", "몫"], ["상한", "제한", "넘지"], ["한도", "동시"]],
+      "ox": {
+        "true": "함수의 예약 동시성을 0으로 설정하면 그 함수의 새 호출은 모두 스로틀링된다.",
+        "false": "예약된 동시성을 설정하면 그 수만큼 실행 환경이 미리 초기화돼 콜드 스타트가 사라진다."
+      },
+      "example": "트래픽이 몰리면 한 함수가 계정의 실행 용량을 모두 차지해 결제 함수가 스로틀링된다. 결제 함수 몫을 확실히 남기려 한다.",
+      "transfer": "크롤러 함수가 한꺼번에 수백 개 실행돼 작은 데이터베이스의 연결이 바닥난다. 추가 비용 없이 이 함수의 최대 실행 수를 묶으려 한다.",
+      "distractors": ["lambda-provisioned-concurrency", "lambda-snapstart", "lambda-memory-tuning", "rds-proxy"],
+      "exclude": [],
+      "related": ["lambda-provisioned-concurrency", "lambda-event-source-mapping"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html"
+    },
+    {
+      "id": "lambda-provisioned-concurrency",
+      "definition": "지정한 수의 실행 환경을 미리 초기화해 두어 요청이 오면 바로 처리하게 하는 설정이다.",
+      "detail": "게시된 버전이나 별칭에 설정하며 $LATEST에는 걸 수 없다. 유지하는 동안 요금이 나가고 Application Auto Scaling으로 일정에 맞춰 조절한다. 지연에 민감한 함수의 콜드 스타트를 없앨 때 쓴다.",
+      "clue": "지정한 수의 실행 환경을 미리 초기화해 따뜻하게 유지하는 설정이다. 유지하는 동안 요금이 나간다.",
+      "answers": [["프로비저닝된 동시성", "Provisioned concurrency", "프로비저닝 동시성", "provisioned concurrency"]],
+      "cloze": ["초기화"],
+      "keywords": [["미리", "초기화"], ["콜드 스타트", "지연", "바로"], ["환경", "동시"]],
+      "ox": {
+        "true": "프로비저닝된 동시성은 게시한 버전이나 별칭을 대상으로 설정한다.",
+        "false": "프로비저닝된 동시성은 함수가 넘지 못할 상한을 정하는 무료 설정이며 초기화 시간에는 영향이 없다."
+      },
+      "example": "매일 오전 9시 접속이 몰리는 로그인 함수의 첫 응답이 몇 초씩 걸린다. 그 시간대에는 지연 없이 바로 응답해야 하며 비용은 감수한다.",
+      "transfer": "티켓 예매 시작 시각이 정해져 있어, 직전에 실행 환경 수백 개를 준비해 두고 행사가 끝나면 줄이려 한다.",
+      "distractors": ["lambda-reserved-concurrency", "lambda-snapstart", "lambda-init-reuse", "lambda-memory-tuning"],
+      "exclude": [],
+      "related": ["lambda-reserved-concurrency", "lambda-snapstart", "lambda-version-alias"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html"
+    },
+    {
+      "id": "lambda-snapstart",
+      "definition": "버전을 게시할 때 초기화를 마친 실행 환경의 스냅샷을 떠 두고, 새 환경은 그 상태를 복원해 시작하는 Lambda 기능이다.",
+      "detail": "Java, Python, .NET 런타임에서 초기화가 긴 함수의 콜드 스타트를 줄인다. 스냅샷을 공유하므로 고유해야 하는 값과 네트워크 연결은 복원 뒤에 다시 만든다. 프로비저닝된 동시성과 함께 쓸 수 없다.",
+      "clue": "버전을 게시할 때 초기화를 마친 상태를 저장해 두고, 새 실행 환경은 그것을 복원해 시작하게 하는 기능이다.",
+      "answers": [["Lambda SnapStart", "SnapStart", "스냅스타트"]],
+      "cloze": ["복원"],
+      "keywords": [["스냅샷", "저장"], ["복원"], ["초기화", "콜드 스타트", "시작"]],
+      "ox": {
+        "true": "SnapStart를 쓰는 함수는 초기화 때 만든 난수나 고유 ID가 여러 실행 환경에서 똑같이 나타날 수 있다.",
+        "false": "SnapStart는 $LATEST에 켜면 버전을 게시하지 않아도 모든 호출에 바로 적용된다."
+      },
+      "example": "Java 함수가 프레임워크를 올리는 데 6초가 걸려 첫 요청이 느리다. 환경을 상시 켜 두는 비용 없이 시작을 앞당기려 한다.",
+      "transfer": "보험료 계산 함수가 큰 규칙 엔진을 준비하느라 확장될 때마다 지연이 튄다. 준비가 끝난 메모리 상태를 떠 두고 재사용하려 한다.",
+      "distractors": ["lambda-provisioned-concurrency", "lambda-init-reuse", "lambda-memory-tuning", "lambda-layer"],
+      "exclude": [],
+      "related": ["lambda-provisioned-concurrency", "lambda-init-reuse"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html"
+    },
+    {
+      "id": "lambda-memory-tuning",
+      "definition": "함수에 할당하는 메모리를 바꿔 CPU 성능과 실행 시간, 비용의 균형을 맞추는 작업이다.",
+      "detail": "CPU는 메모리에 비례해 늘어나므로 계산이 많은 함수는 메모리를 올리면 빨라지고 총비용이 줄기도 한다. Lambda Power Tuning으로 여러 값을 측정해 고르며, 호환되면 arm64도 검토한다.",
+      "clue": "함수에 할당하는 RAM 양을 바꿔 가며 CPU 성능, 실행 시간, 비용의 균형점을 찾는 작업이다.",
+      "answers": [["Lambda 메모리 조정", "Lambda memory tuning", "메모리 튜닝", "Lambda Power Tuning", "Lambda 메모리 튜닝"]],
+      "cloze": ["CPU"],
+      "keywords": [["메모리"], ["CPU", "비례"], ["비용", "시간"]],
+      "ox": {
+        "true": "메모리를 늘리면 CPU도 함께 늘어, 실행 시간이 충분히 줄면 총비용이 오히려 낮아질 수 있다.",
+        "false": "Lambda에서는 vCPU 수를 메모리와 별개의 설정값으로 직접 지정해 계산 성능을 높인다."
+      },
+      "example": "이미지 변환 함수가 RAM은 남는데도 계산이 느려 오래 걸린다. 코드를 고치지 않고 속도와 요금의 최적점을 찾으려 한다.",
+      "transfer": "암호화 작업을 하는 함수를 여러 RAM 크기로 자동 실행해 비교한 뒤 가장 싼 값을 고르려 한다.",
+      "distractors": ["lambda-provisioned-concurrency", "lambda-reserved-concurrency", "compute-optimizer", "lambda-init-reuse"],
+      "exclude": [],
+      "related": ["compute-optimizer", "performance-profiling"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html"
+    },
+    {
+      "id": "lambda-init-reuse",
+      "definition": "SDK 클라이언트나 데이터베이스 연결을 핸들러 밖에서 한 번 만들어 이어지는 호출에서 다시 쓰는 기법이다.",
+      "detail": "실행 환경은 호출 사이에 유지될 수 있어 초기화 비용과 지연이 줄고, /tmp의 파일도 남는다. 유지가 보장되지는 않으므로 사용자별 데이터는 전역에 두지 않는다.",
+      "clue": "클라이언트 생성이나 데이터베이스 연결을 핸들러 바깥에서 한 번 해 두고 이어지는 호출에서 다시 쓰는 기법이다.",
+      "answers": [["Lambda 실행 환경 재사용", "Lambda execution environment reuse", "실행 환경 재사용", "핸들러 밖 초기화"]],
+      "cloze": ["핸들러 밖", "핸들러 바깥"],
+      "keywords": [["핸들러 밖", "핸들러 바깥", "전역"], ["연결", "클라이언트"], ["다시", "재사용", "줄"]],
+      "ox": {
+        "true": "/tmp에 내려받은 파일은 같은 실행 환경이 다시 쓰이면 다음 호출에서도 남아 있을 수 있다.",
+        "false": "Lambda는 호출마다 반드시 새 실행 환경을 만들므로 핸들러 밖에 선언한 객체는 매번 다시 생성된다."
+      },
+      "example": "함수가 호출될 때마다 핸들러 안에서 데이터베이스에 새로 접속해 응답이 느리다. 코드 위치만 옮겨 개선하려 한다.",
+      "transfer": "추천 함수가 요청마다 같은 모델 파일을 다시 내려받는다. 임시 디렉터리에 있으면 건너뛰도록 고쳤다.",
+      "distractors": ["lambda-snapstart", "lambda-provisioned-concurrency", "lambda-layer", "rds-proxy"],
+      "exclude": [],
+      "related": ["rds-proxy", "lambda-snapstart"],
+      "ref": "https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html"
+    },
+    {
+      "id": "api-gateway-caching",
+      "definition": "REST API 단계에 캐시를 켜서 같은 요청에는 백엔드를 부르지 않고 저장해 둔 응답을 돌려주는 기능이다.",
+      "detail": "TTL은 기본 300초, 최대 3600초이고 쿼리 문자열이나 헤더를 캐시 키로 지정한다. 캐시 용량에 따라 시간당 요금이 붙는다. 클라이언트는 Cache-Control: max-age=0으로 갱신을 요청할 수 있는데, 권한 있는 호출자만 그렇게 하도록 제한할 수 있다.",
+      "clue": "단계에 저장 공간을 켜서 같은 요청에는 백엔드를 부르지 않고 저장해 둔 응답을 돌려주는 기능이다. 유효 시간을 TTL로 정한다.",
+      "answers": [["API Gateway 캐싱", "API Gateway caching", "API 캐싱", "API Gateway 캐시", "스테이지 캐시"]],
+      "cloze": ["TTL"],
+      "keywords": [["캐시", "저장"], ["백엔드", "부르지"], ["TTL", "응답"]],
+      "ox": {
+        "true": "캐시 키에 쿼리 문자열 매개변수를 넣지 않으면 값이 다른 요청이 같은 저장 응답을 받을 수 있다.",
+        "false": "API Gateway의 HTTP API에서는 단계 설정에서 캐시를 켜 TTL을 지정할 수 있다."
+      },
+      "example": "거의 바뀌지 않는 상품 분류 조회가 초당 수천 번 들어와 뒤의 함수와 데이터베이스 비용이 크다. API 계층에서 몇 분간 같은 응답을 돌려주려 한다.",
+      "transfer": "날씨 API를 REST 방식으로 제공하는데 같은 도시 조회가 반복된다. 코드 변경 없이 API 단계 설정만으로 외부 제공처 호출을 줄이려 한다.",
+      "distractors": ["cloudfront-caching", "dynamodb-dax", "api-gateway-stage", "api-integration"],
+      "exclude": [],
+      "related": ["cloudfront-caching", "api-gateway-stage", "api-gateway"],
+      "ref": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-caching.html"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "cmp-serverless-sns-sqs",
+      "terms": ["sns-fanout", "sqs-queue"],
+      "a": "Amazon SNS",
+      "b": "Amazon SQS",
+      "rows": [
+        ["전달 방식", "구독자 모두에게 밀어 보낸다", "소비자가 직접 가져간다"],
+        ["메시지 보관", "쌓아 두지 않고 바로 전달한다", "처리되거나 기한이 지날 때까지 둔다"],
+        ["알맞은 상황", "사건 하나를 여러 시스템에 알릴 때", "처리 속도가 다른 두 쪽을 떼어 놓을 때"]
+      ],
+      "answer": "SNS는 메시지를 구독자 모두에게 바로 밀어 보내고, SQS는 소비자가 가져갈 때까지 메시지를 보관한다.",
+      "keywords": [["모두", "구독자", "밀어"], ["보관", "가져"]]
+    },
+    {
+      "id": "cmp-serverless-standard-fifo",
+      "terms": ["sqs-queue", "sqs-fifo"],
+      "a": "표준 대기열",
+      "b": "FIFO 대기열",
+      "rows": [
+        ["전달 순서", "최선을 다하지만 보장하지 않는다", "같은 그룹 ID 안에서 보장한다"],
+        ["중복", "같은 것이 두 번 올 수 있다", "5분 안의 재전송을 걸러 낸다"],
+        ["알맞은 상황", "처리량이 가장 중요할 때", "거래 내역처럼 차례가 결과를 바꿀 때"]
+      ],
+      "answer": "표준 대기열은 처리량이 높은 대신 순서가 바뀌거나 중복될 수 있고, FIFO 대기열은 그룹 안의 순서를 지키고 중복을 제거한다.",
+      "keywords": [["순서", "차례"], ["중복"]]
+    },
+    {
+      "id": "cmp-serverless-eventbridge-sns",
+      "terms": ["eventbridge-rule", "sns-fanout"],
+      "a": "Amazon EventBridge",
+      "b": "Amazon SNS",
+      "rows": [
+        ["고르는 기준", "본문 여러 필드의 패턴 규칙", "주제 구독과 구독별 필터"],
+        ["받는 원천", "SaaS 파트너와 AWS 서비스 사건을 바로 받는다", "주로 애플리케이션이 직접 발행한다"],
+        ["지난 것 다시 처리", "보관해 두고 재생할 수 있다", "표준 주제에는 재생 기능이 없다"]
+      ],
+      "answer": "EventBridge는 내용 패턴에 따른 라우팅과 SaaS 연동, 재생에 알맞고, SNS는 많은 구독자에게 빠르게 뿌리는 데 알맞다.",
+      "keywords": [["패턴", "라우팅", "SaaS"], ["구독", "뿌리"]]
+    },
+    {
+      "id": "cmp-serverless-stepfunctions-types",
+      "terms": ["step-functions"],
+      "a": "Standard 워크플로",
+      "b": "Express 워크플로",
+      "rows": [
+        ["최대 실행 시간", "1년", "5분"],
+        ["알맞은 상황", "감사 이력과 사람 승인이 필요한 긴 흐름", "초당 대량으로 몰리는 짧은 처리"],
+        ["요금 기준", "상태 전환 횟수", "실행 횟수와 시간, 메모리"]
+      ],
+      "answer": "Standard는 오래 걸리고 이력이 필요한 흐름에, Express는 짧고 대량인 처리에 쓴다.",
+      "keywords": [["오래", "1년", "이력", "긴"], ["짧", "대량", "5분"]]
+    },
+    {
+      "id": "cmp-serverless-concurrency",
+      "terms": ["lambda-reserved-concurrency", "lambda-provisioned-concurrency"],
+      "a": "예약된 동시성",
+      "b": "프로비저닝된 동시성",
+      "rows": [
+        ["목적", "함수별 몫을 보장하고 상한을 건다", "환경을 미리 데워 첫 지연을 없앤다"],
+        ["요금", "따로 붙지 않는다", "유지하는 동안 붙는다"],
+        ["설정 대상", "함수 전체", "게시한 버전이나 별칭"]
+      ],
+      "answer": "예약된 동시성은 함수의 몫과 상한을 정하고, 프로비저닝된 동시성은 환경을 미리 초기화해 콜드 스타트를 없앤다.",
+      "keywords": [["상한", "보장", "몫"], ["미리", "콜드 스타트", "초기화"]]
+    },
+    {
+      "id": "cmp-serverless-destinations-dlq",
+      "terms": ["lambda-destinations", "sqs-dead-letter-queue"],
+      "a": "Lambda 대상",
+      "b": "DLQ",
+      "rows": [
+        ["받는 결과", "성공과 실패 모두", "실패만"],
+        ["전달 내용", "요청, 응답, 오류 문맥을 담은 기록", "원본 메시지나 요청 그대로"],
+        ["설정 위치", "주로 함수의 비동기·스트림 처리", "원본 SQS의 재드라이브 정책이나 함수"]
+      ],
+      "answer": "대상은 성공과 실패를 문맥과 함께 여러 서비스로 보내고, DLQ는 처리에 실패한 것만 원문 그대로 모은다.",
+      "keywords": [["성공"], ["실패", "원"]]
+    },
+    {
+      "id": "cmp-serverless-coldstart",
+      "terms": ["lambda-provisioned-concurrency", "lambda-snapstart"],
+      "a": "프로비저닝된 동시성",
+      "b": "SnapStart",
+      "rows": [
+        ["방식", "환경을 켜 둔 채 대기시킨다", "저장해 둔 메모리 상태를 되살린다"],
+        ["대기 비용", "설정한 수만큼 계속 낸다", "상시 켜 두는 환경 요금은 없다"],
+        ["알맞은 요구", "두 자릿수 밀리초의 시작이 꼭 필요할 때", "긴 초기화를 비용 부담 적게 줄일 때"]
+      ],
+      "answer": "프로비저닝된 동시성은 환경을 켜 두어 지연이 가장 낮고 비용이 들며, SnapStart는 스냅샷을 복원해 초기화 시간을 줄인다.",
+      "keywords": [["켜", "미리", "대기"], ["스냅샷", "복원"]]
+    }
+  ],
+  "relations": [
+    {
+      "id": "rel-serverless-messaging",
+      "title": "요구 사항과 알맞은 서비스를 연결하세요",
+      "left": "서비스",
+      "right": "요구 사항",
+      "pairs": [
+        { "left": "Amazon SQS", "right": "처리 서버가 따라올 때까지 요청을 쌓아 둔다", "term": "sqs-queue" },
+        { "left": "Amazon SNS", "right": "알림 하나를 여러 구독자에게 동시에 밀어 보낸다", "term": "sns-fanout" },
+        { "left": "Step Functions", "right": "여러 단계의 재시도와 분기를 상태로 정의한다", "term": "step-functions" },
+        { "left": "EventBridge Scheduler", "right": "정한 현지 시각에 한 번만 함수를 실행한다", "term": "eventbridge-scheduler" },
+        { "left": "Amazon MQ", "right": "AMQP를 쓰는 기존 프로그램을 그대로 옮긴다", "term": "amazon-mq" }
+      ]
+    },
+    {
+      "id": "rel-serverless-errors",
+      "title": "문제와 알맞은 처리 방법을 연결하세요",
+      "left": "방법",
+      "right": "문제",
+      "pairs": [
+        { "left": "부분 배치 응답", "right": "한 건 때문에 묶음 전체가 다시 처리된다", "term": "lambda-partial-batch" },
+        { "left": "멱등성 키", "right": "재전송된 결제가 두 번 청구된다", "term": "idempotency" },
+        { "left": "지터를 둔 백오프", "right": "실패한 클라이언트들이 같은 순간에 다시 몰린다", "term": "retry-backoff" },
+        { "left": "DLQ", "right": "깨진 메시지가 끝없이 되돌아온다", "term": "sqs-dead-letter-queue" }
+      ]
+    },
+    {
+      "id": "rel-serverless-performance",
+      "title": "Lambda 요구 사항과 설정을 연결하세요",
+      "left": "설정",
+      "right": "요구 사항",
+      "pairs": [
+        { "left": "예약된 동시성", "right": "한 함수의 최대 실행 수를 무료로 묶는다", "term": "lambda-reserved-concurrency" },
+        { "left": "프로비저닝된 동시성", "right": "정해진 시간대에 환경을 미리 켜 둔다", "term": "lambda-provisioned-concurrency" },
+        { "left": "메모리 조정", "right": "CPU 계산이 많은 작업을 빠르게 한다", "term": "lambda-memory-tuning" },
+        { "left": "계층", "right": "여러 함수의 공통 라이브러리를 한 곳에 둔다", "term": "lambda-layer" },
+        { "left": "함수 URL", "right": "API 서비스 없이 HTTPS 주소를 붙인다", "term": "lambda-function-url" }
+      ]
+    }
+  ]
+}

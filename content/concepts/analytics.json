@@ -1,0 +1,306 @@
+{
+  "concepts": [
+    {
+      "id": "kinesis-data-streams",
+      "definition": "실시간으로 들어오는 데이터를 샤드에 나눠 저장하고, 여러 소비자가 보존 기간 안에서 다시 읽을 수 있게 하는 스트리밍 서비스다.",
+      "detail": "같은 파티션 키의 레코드는 같은 샤드에 순서대로 쌓이며, 보존 기간은 기본 24시간이고 최대 365일이다. 소비자가 많아 읽기 처리량이 모자라면 향상된 팬아웃으로 소비자마다 전용 처리량을 준다.",
+      "answers": [["Kinesis Data Streams", "Amazon Kinesis Data Streams", "KDS", "키네시스 데이터 스트림", "Kinesis 데이터 스트림"]],
+      "clue": "쉬지 않고 들어오는 레코드를 샤드에 나눠 담아 두는 서비스다. 여러 소비 프로그램이 보존 기간 안에서 같은 내용을 몇 번이고 읽을 수 있다.",
+      "cloze": ["샤드"],
+      "keywords": [["실시간", "스트리밍"], ["샤드", "파티션 키"], ["다시 읽", "재처리", "보존"], ["여러 소비자", "팬아웃"]],
+      "ox": {
+        "true": "보존 기간 안이라면 이미 처리한 레코드를 처음부터 다시 읽을 수 있다.",
+        "false": "한 소비자가 레코드를 읽으면 스트림에서 삭제되어 다른 소비자는 받을 수 없다."
+      },
+      "example": "차량 수만 대의 위치 신호를 차량별 순서를 지키며 받아, 배차와 이상 감지 프로그램이 각자 읽고 오류가 나면 어제 분량을 다시 처리하려 한다.",
+      "transfer": "온라인 게임의 플레이 이벤트를 1초 안에 여러 분석 프로그램이 함께 받아야 하며, 각 프로그램이 읽기 속도를 서로 빼앗지 않게 해야 한다.",
+      "distractors": ["data-firehose", "sqs-queue", "amazon-mq", "dynamodb-streams"],
+      "exclude": ["managed-kafka"],
+      "related": ["data-firehose", "lambda-event-source-mapping", "managed-kafka"],
+      "ref": "https://docs.aws.amazon.com/streams/latest/dev/introduction.html"
+    },
+    {
+      "id": "data-firehose",
+      "definition": "스트리밍 데이터를 받아 모아서 S3, Redshift, OpenSearch 같은 목적지로 자동 전달하는 완전관리형 서비스다.",
+      "detail": "샤드나 소비자 코드를 관리하지 않으며, 버퍼 크기나 시간 단위로 모아 보내므로 준실시간이다. Lambda 변환과 Parquet·ORC 형식 변환을 지원하지만, 저장해 두고 다시 읽는 용도는 아니다.",
+      "answers": [["Amazon Data Firehose", "Data Firehose", "Firehose", "Kinesis Data Firehose", "파이어호스"]],
+      "cloze": ["목적지"],
+      "keywords": [["전달", "적재", "보내"], ["S3", "Redshift", "OpenSearch", "목적지"], ["관리형", "코드 없이", "자동"], ["준실시간", "버퍼", "모아"]],
+      "ox": {
+        "true": "이 서비스는 들어온 JSON 레코드를 Parquet로 바꿔 S3에 저장할 수 있다.",
+        "false": "Amazon Data Firehose는 지난 24시간의 레코드를 소비자가 원하는 만큼 다시 읽게 해 준다."
+      },
+      "example": "웹 서버의 클릭 로그를 소비 프로그램을 만들지 않고 몇 분 간격으로 S3에 쌓고 싶다.",
+      "transfer": "공장 설비의 측정값을 검색 클러스터에 계속 넣어야 하는데, 운영 인력이 없어 용량 조정과 재시도를 서비스가 맡아 주기를 바란다.",
+      "distractors": ["kinesis-data-streams", "glue", "managed-kafka", "sqs-queue"],
+      "exclude": [],
+      "related": ["kinesis-data-streams", "athena", "opensearch"],
+      "ref": "https://docs.aws.amazon.com/firehose/latest/dev/what-is-this-service.html"
+    },
+    {
+      "id": "opensearch",
+      "definition": "전문 검색과 로그 분석을 위해 데이터를 색인하고 조회하는 관리형 검색 엔진 서비스다.",
+      "detail": "단어 일부나 관련도 순 검색, 대량 로그의 실시간 탐색과 대시보드에 쓴다. 기본 키 조회용 저장소는 DynamoDB 같은 데이터베이스를 두고, 검색용으로 복제해 쓰는 구성이 흔하다.",
+      "answers": [["Amazon OpenSearch Service", "OpenSearch Service", "OpenSearch", "오픈서치", "Amazon OpenSearch"]],
+      "cloze": ["전문 검색"],
+      "keywords": [["검색"], ["로그", "분석"], ["색인", "인덱스", "대시보드"]],
+      "ox": {
+        "true": "상품 설명 본문에서 단어를 찾아 관련도 순으로 보여 주는 기능에 알맞다.",
+        "false": "OpenSearch Service는 여러 테이블을 조인하는 트랜잭션 처리용 관계형 데이터베이스다."
+      },
+      "example": "쇼핑몰 검색창에서 오타가 섞이거나 단어 일부만 입력해도 상품이 관련도 순으로 나와야 한다.",
+      "transfer": "수백 대 서버의 오류 로그를 모아 특정 문구를 몇 초 안에 찾고 추이를 대시보드로 보려 한다.",
+      "distractors": ["athena", "redshift", "neptune", "documentdb"],
+      "exclude": ["logs-insights"],
+      "related": ["data-firehose", "dynamodb-streams", "logs-insights"],
+      "ref": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html"
+    },
+    {
+      "id": "redshift",
+      "definition": "대량의 정형 데이터를 열 단위로 저장해 복잡한 분석 쿼리를 처리하는 데이터 웨어하우스다.",
+      "detail": "여러 원천을 모아 조인과 집계를 반복하는 정기 보고와 BI에 쓴다. Spectrum으로 S3의 데이터를 적재하지 않고 함께 조회할 수 있으며, 가끔 S3만 조회한다면 Athena가 간단하다.",
+      "answers": [["Amazon Redshift", "Redshift", "레드시프트", "아마존 레드시프트"]],
+      "cloze": ["데이터 웨어하우스"],
+      "keywords": [["분석", "집계"], ["웨어하우스", "OLAP"], ["열", "컬럼", "대량"]],
+      "ox": {
+        "true": "Spectrum을 쓰면 S3의 파일을 테이블에 넣지 않고 내부 데이터와 조인할 수 있다.",
+        "false": "Redshift는 행 하나를 밀리초에 자주 갱신하는 주문 처리용 데이터베이스로 설계되었다."
+      },
+      "example": "유통 회사가 전국 매장의 수년 치 판매 데이터를 모아 매일 수많은 분석가가 복잡한 조인 보고서를 돌린다.",
+      "transfer": "통신사가 요금, 고객, 통화 기록을 한곳에 모아 BI 도구의 대시보드에 수십억 행 집계를 빠르게 제공하려 한다.",
+      "distractors": ["athena", "aurora", "emr", "opensearch"],
+      "exclude": [],
+      "related": ["athena", "glue", "data-firehose"],
+      "ref": "https://docs.aws.amazon.com/redshift/latest/mgmt/welcome.html"
+    },
+    {
+      "id": "glue",
+      "definition": "데이터를 추출, 변환, 적재하는 작업과 데이터 카탈로그를 제공하는 서버리스 데이터 통합 서비스다.",
+      "detail": "크롤러가 S3 등을 훑어 스키마를 카탈로그에 등록하면 Athena와 Redshift Spectrum이 이를 사용한다. 클러스터를 직접 다루며 다양한 오픈소스 도구를 쓰려면 EMR을 고른다.",
+      "answers": [["AWS Glue", "Glue", "글루"]],
+      "cloze": ["데이터 카탈로그"],
+      "keywords": [["ETL", "변환", "추출"], ["카탈로그", "크롤러", "스키마"], ["서버리스"]],
+      "ox": {
+        "true": "크롤러는 저장된 파일을 살펴 테이블 정의를 자동으로 만들 수 있다.",
+        "false": "AWS Glue 작업을 돌리려면 먼저 EC2 클러스터를 만들고 직접 패치해야 한다."
+      },
+      "example": "매일 밤 S3에 쌓인 CSV의 열 구조를 자동으로 파악해 Parquet로 바꾸는 작업을 서버 관리 없이 돌리려 한다.",
+      "transfer": "부서마다 흩어진 파일의 테이블 정의를 한곳에 모아, 여러 조회 도구가 같은 스키마를 참조하게 하려 한다.",
+      "distractors": ["emr", "data-firehose", "lake-formation", "athena"],
+      "exclude": [],
+      "related": ["athena", "lake-formation", "emr"],
+      "ref": "https://docs.aws.amazon.com/glue/latest/dg/what-is-glue.html"
+    },
+    {
+      "id": "athena",
+      "definition": "S3에 있는 데이터를 적재 없이 표준 SQL로 바로 조회하는 서버리스 서비스다.",
+      "detail": "스캔한 데이터 양으로 과금되므로 파티션을 나누고 Parquet 같은 열 형식과 압축을 쓰면 비용과 시간이 준다. 가끔 하는 임시 분석에 알맞다.",
+      "answers": [["Amazon Athena", "Athena", "아테나", "아마존 아테나"]],
+      "cloze": ["표준 SQL"],
+      "keywords": [["S3"], ["SQL"], ["서버리스", "적재 없이", "바로"], ["스캔", "파티션", "Parquet"]],
+      "ox": {
+        "true": "데이터를 날짜별로 파티션하면 조회 때 스캔하는 양을 줄일 수 있다.",
+        "false": "Athena는 조회하기 전에 데이터를 전용 클러스터의 디스크에 적재해야 한다."
+      },
+      "example": "S3에 쌓인 ALB 접근 로그에서 지난주 오류 요청만 가끔 SQL로 뽑고 싶다. 서버는 만들지 않으려 한다.",
+      "transfer": "마케팅 팀이 S3의 설문 파일을 한 달에 몇 번 조회하는데, 조회 비용이 커서 형식과 폴더 구조를 바꾸려 한다.",
+      "distractors": ["redshift", "emr", "glue", "logs-insights"],
+      "exclude": [],
+      "related": ["glue", "redshift", "s3-prefix-performance"],
+      "ref": "https://docs.aws.amazon.com/athena/latest/ug/what-is.html"
+    },
+    {
+      "id": "lake-formation",
+      "definition": "S3 데이터 레이크를 구축하고 테이블, 열, 행 단위의 접근 권한을 한곳에서 관리하는 서비스다.",
+      "detail": "Athena, Redshift Spectrum, Glue 등이 같은 권한을 따른다. 버킷 정책만으로는 열이나 행을 가려 주기 어려울 때 고른다.",
+      "answers": [["AWS Lake Formation", "Lake Formation", "레이크 포메이션"]],
+      "cloze": ["데이터 레이크"],
+      "keywords": [["데이터 레이크"], ["권한", "접근"], ["열", "행", "세분"]],
+      "ox": {
+        "true": "같은 테이블이라도 분석 팀에는 일부 열을 빼고 보여 주도록 권한을 줄 수 있다.",
+        "false": "이 서비스의 권한은 S3 버킷 전체 단위로만 지정할 수 있다."
+      },
+      "example": "병원이 S3의 진료 데이터를 여러 부서에 열어 주되, 연구팀에는 주민번호 열을 감추고 지역 담당자에게는 해당 지역 행만 보여 주려 한다.",
+      "transfer": "보험사의 분석 도구가 여러 개인데 사용자별 열 접근 권한을 도구마다 따로 설정하지 않고 한 번만 정하려 한다.",
+      "distractors": ["glue", "s3-block-public-access", "iam-policy-evaluation", "macie"],
+      "exclude": [],
+      "related": ["glue", "athena", "redshift"],
+      "ref": "https://docs.aws.amazon.com/lake-formation/latest/dg/what-is-lake-formation.html"
+    },
+    {
+      "id": "managed-kafka",
+      "definition": "Apache Kafka 클러스터를 AWS가 대신 구성하고 운영해 주는 스트리밍 서비스다.",
+      "detail": "이미 Kafka API, 토픽, 생태계 도구를 쓰는 애플리케이션을 옮길 때 고른다. Kafka 호환이 필요 없는 AWS 중심의 스트리밍이면 Kinesis Data Streams가 더 간단하다.",
+      "answers": [["Amazon MSK", "MSK", "Amazon Managed Streaming for Apache Kafka", "Managed Streaming for Apache Kafka"]],
+      "cloze": ["Apache Kafka"],
+      "keywords": [["Kafka", "카프카"], ["관리", "운영"], ["호환", "기존", "이전"]],
+      "ox": {
+        "true": "기존 Kafka 클라이언트 코드를 크게 바꾸지 않고 사용할 수 있다.",
+        "false": "Amazon MSK를 쓰려면 애플리케이션을 Kinesis API로 다시 작성해야 한다."
+      },
+      "example": "자체 데이터센터에서 Kafka 토픽으로 이벤트를 주고받던 시스템을 코드는 유지한 채 AWS로 옮기고 브로커 운영을 줄이려 한다.",
+      "transfer": "협력사의 커넥터가 Kafka 프로토콜만 지원해, 이를 받을 수 있는 관리형 스트리밍이 필요하다.",
+      "distractors": ["kinesis-data-streams", "amazon-mq", "data-firehose", "sqs-queue"],
+      "exclude": [],
+      "related": ["kinesis-data-streams", "amazon-mq"],
+      "ref": "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html"
+    },
+    {
+      "id": "emr",
+      "definition": "Apache Spark, Hadoop 같은 빅데이터 프레임워크를 실행하는 관리형 클러스터 플랫폼이다.",
+      "detail": "기존 Spark·Hive 작업을 옮기거나 프레임워크 설정을 직접 조정해야 할 때 쓰며, 작업 노드에 스팟 인스턴스를 써서 비용을 줄일 수 있다. 관리 부담이 적은 ETL이면 Glue를 고른다.",
+      "answers": [["Amazon EMR", "EMR", "Elastic MapReduce", "Amazon Elastic MapReduce"]],
+      "cloze": ["Spark"],
+      "keywords": [["Spark", "Hadoop", "빅데이터"], ["클러스터"], ["관리형", "설정", "스팟"]],
+      "ox": {
+        "true": "중단돼도 다시 계산할 수 있는 작업 노드에는 스팟 인스턴스를 섞어 비용을 낮출 수 있다.",
+        "false": "Amazon EMR은 S3 파일을 SQL로만 조회하며 Spark 프로그램은 실행할 수 없다."
+      },
+      "example": "연구소가 온프레미스 Hadoop의 Spark와 Hive 작업을 거의 그대로 옮기고, 라이브러리 버전과 메모리 설정도 직접 정하려 한다.",
+      "transfer": "광고 회사가 밤마다 수백 테라바이트의 로그를 분산 처리하는데, 노드 유형과 수를 직접 고르고 끝나면 클러스터를 없애려 한다.",
+      "distractors": ["glue", "athena", "redshift", "aws-batch"],
+      "exclude": [],
+      "related": ["glue", "spot-instances", "athena"],
+      "ref": "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-what-is-emr.html"
+    },
+    {
+      "id": "rpo-rto",
+      "definition": "재해 때 잃어도 되는 데이터의 시간 범위와 서비스를 되살려야 하는 제한 시간을 뜻하는 두 가지 복구 목표다.",
+      "detail": "RPO는 마지막 복구 시점부터 장애까지의 간격을, RTO는 중단부터 복구까지의 시간을 말한다. 두 값이 짧을수록 복제와 대기 자원이 늘어 비용이 커진다.",
+      "answers": [["RPO와 RTO", "RPO and RTO", "RPO, RTO", "RTO와 RPO", "RPO/RTO", "복구 시점 목표와 복구 시간 목표"]],
+      "clue": "재해가 났을 때 얼마치 자료까지 잃어도 되는지를 시간으로 정한 값과, 서비스를 얼마 안에 되살려야 하는지를 정한 값이다.",
+      "cloze": ["잃어도"],
+      "keywords": [["데이터 손실", "잃"], ["복구 시간", "되살", "중단"], ["비용", "짧을수록", "전략"]],
+      "ox": {
+        "true": "백업을 하루에 한 번만 하면 최대 하루치 데이터를 잃을 수 있으므로 RPO 1시간을 만족할 수 없다.",
+        "false": "RTO는 장애가 났을 때 잃어도 되는 데이터의 양을 시간으로 나타낸 값이다."
+      },
+      "example": "경영진이 '장애가 나면 최근 5분치 주문까지만 사라져도 되고, 30분 안에는 다시 주문을 받아야 한다'고 정했다.",
+      "transfer": "병원이 재해 복구 방식을 고르기 전에, 진료 기록을 얼마나 잃어도 되는지와 시스템이 얼마나 오래 멈춰도 되는지부터 정한다.",
+      "distractors": ["dr-backup-restore", "dr-pilot-light", "dr-warm-standby", "point-in-time-recovery"],
+      "exclude": [],
+      "related": ["dr-backup-restore", "dr-pilot-light", "dr-warm-standby"],
+      "ref": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
+    },
+    {
+      "id": "dr-backup-restore",
+      "definition": "데이터를 백업해 두었다가 재해가 나면 인프라를 새로 만들고 데이터를 되돌리는 재해 복구 전략이다.",
+      "detail": "평소 비용이 가장 낮지만 복구에 몇 시간이 걸릴 수 있다. 인프라를 코드로 정의해 두면 다시 만드는 시간을 줄일 수 있다.",
+      "answers": [["백업 및 복원 재해 복구", "백업 및 복원", "Backup and restore", "Backup and restore DR", "백업 앤 리스토어", "백업/복원"]],
+      "clue": "사본만 따로 보관하다가 사고가 나면 인프라를 처음부터 만들고 자료를 되돌리는 방식이다. 평소 비용이 가장 낮고 되살리는 데 가장 오래 걸린다.",
+      "cloze": ["새로 만들고"],
+      "keywords": [["백업"], ["새로 만들", "복원", "다시 구축"], ["저렴", "비용이 낮", "몇 시간", "오래"]],
+      "ox": {
+        "true": "네 가지 대표 재해 복구 전략 가운데 평소 비용이 가장 적게 든다.",
+        "false": "이 전략은 대상 리전에 서버를 항상 켜 두어 몇 초 안에 전환한다."
+      },
+      "example": "사내 자료실 시스템은 하루 동안 멈춰도 괜찮고 예산이 거의 없다. 매일 사본을 다른 리전에 보내 두고 사고 때 환경을 다시 구성하기로 했다.",
+      "transfer": "소규모 학원의 기록은 몇 시간 뒤에 살아나면 충분하다. 평소에는 다른 리전에 서버도 복제 데이터베이스도 두지 않고 스냅샷만 보관한다.",
+      "distractors": ["dr-pilot-light", "dr-warm-standby", "point-in-time-recovery", "s3-replication"],
+      "exclude": [],
+      "related": ["rpo-rto", "aws-backup", "dr-pilot-light"],
+      "ref": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
+    },
+    {
+      "id": "dr-pilot-light",
+      "definition": "복구 리전에 데이터는 계속 복제해 두고, 애플리케이션 서버는 꺼 두었다가 재해 때 켜는 전략이다.",
+      "detail": "핵심 데이터 계층만 늘 살아 있어 비용이 낮은 편이고, 복구는 수십 분 정도를 목표로 한다. 서버를 켜기 전에는 요청을 처리할 수 없다는 점이 웜 스탠바이와 다르다.",
+      "answers": [["파일럿 라이트", "Pilot light", "Pilot light DR", "파일럿라이트"]],
+      "cloze": ["꺼 두었다가"],
+      "keywords": [["데이터", "복제"], ["서버", "컴퓨팅"], ["꺼", "중지", "켜"]],
+      "ox": {
+        "true": "이 전략의 복구 리전은 서버를 켜고 늘리기 전에는 사용자 요청을 처리하지 못한다.",
+        "false": "이 전략은 복구 리전에서 축소된 전체 서비스를 항상 실행해 둔다."
+      },
+      "example": "예약 서비스가 다른 리전에 데이터베이스 복제본을 유지하되 웹 서버는 이미지로만 준비해 두고, 사고 때 기동해 30분 안팎에 복구하려 한다.",
+      "transfer": "물류 회사는 백업 복원보다 빨라야 하지만 평소 서버 비용은 내고 싶지 않다. 재고 데이터만 실시간으로 옮겨 두기로 했다.",
+      "distractors": ["dr-warm-standby", "dr-backup-restore", "route53-failover", "aurora-global-database"],
+      "exclude": [],
+      "related": ["dr-warm-standby", "rpo-rto", "aurora-global-database"],
+      "ref": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
+    },
+    {
+      "id": "dr-warm-standby",
+      "definition": "복구 리전에 규모를 줄인 전체 환경을 항상 실행해 두고, 재해 때 확장해 넘겨받는 전략이다.",
+      "detail": "바로 요청을 처리할 수 있어 몇 분 수준의 복구를 목표로 하며, 파일럿 라이트보다 비용이 더 든다. 처음부터 전체 용량으로 양쪽에서 처리하면 다중 사이트 활성-활성이다.",
+      "answers": [["웜 스탠바이", "Warm standby", "Warm standby DR", "웜스탠바이"]],
+      "cloze": ["규모를 줄인"],
+      "keywords": [["축소", "규모를 줄", "작은"], ["항상", "실행", "가동"], ["확장", "늘", "넘겨받"]],
+      "ox": {
+        "true": "이 전략의 복구 환경은 평소에도 적은 양의 요청을 처리할 수 있는 상태다.",
+        "false": "이 전략은 복구 리전에 백업 파일만 보관하고 서버와 데이터베이스는 만들지 않는다."
+      },
+      "example": "결제 서비스가 다른 리전에 웹, 앱, 데이터베이스를 각각 최소 대수로 켜 두고, 사고 때 대수를 늘려 몇 분 안에 전환하려 한다.",
+      "transfer": "항공 예약 시스템은 수십 분 중단을 견딜 수 없지만 두 배 비용도 어렵다. 평소 10% 크기의 환경을 계속 돌려 두기로 했다.",
+      "distractors": ["dr-pilot-light", "dr-backup-restore", "auto-scaling-health", "blue-green-deployment"],
+      "exclude": [],
+      "related": ["dr-pilot-light", "rpo-rto", "route53-failover"],
+      "ref": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
+    },
+    {
+      "id": "point-in-time-recovery",
+      "definition": "지속적으로 남긴 변경 기록을 이용해 보존 기간 안의 원하는 초 시점 상태로 데이터를 되살리는 기능이다.",
+      "detail": "RDS와 DynamoDB에서 최대 35일까지 되돌릴 수 있으며, 원본을 덮지 않고 새 인스턴스나 새 테이블로 복원한다. 실수로 지운 데이터를 되찾을 때 쓴다.",
+      "answers": [["특정 시점 복구", "PITR", "Point-in-time recovery", "시점 복구"]],
+      "clue": "계속 남긴 변경 기록을 이용해, 보존 기간 안에서 원하는 초의 상태를 새로 만들어 주는 기능이다. 실수로 지운 것을 되찾을 때 쓴다.",
+      "cloze": ["보존 기간"],
+      "keywords": [["원하는 시점", "특정 시점", "초"], ["복원", "되살", "되돌"], ["새", "보존 기간", "35"]],
+      "ox": {
+        "true": "DynamoDB에서 이 기능으로 복원하면 새 테이블이 만들어진다.",
+        "false": "이 기능은 하루 한 번 찍은 스냅샷 시각으로만 되돌릴 수 있다."
+      },
+      "example": "오후 2시 13분에 잘못 실행한 삭제 명령으로 고객 행이 사라졌다. 바로 직전 상태의 데이터베이스를 따로 만들어 되찾으려 한다.",
+      "transfer": "배치 프로그램의 버그가 오전 9시부터 재고 테이블을 망가뜨렸다. 지난밤 백업이 아니라 8시 59분의 상태가 필요하다.",
+      "distractors": ["aws-backup", "s3-versioning", "dr-backup-restore", "aurora-global-database"],
+      "exclude": [],
+      "related": ["aws-backup", "rpo-rto", "s3-versioning"],
+      "ref": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "cmp-analytics-streams-firehose", "terms": ["kinesis-data-streams", "data-firehose"], "a": "Kinesis Data Streams", "b": "Amazon Data Firehose",
+      "rows": [["소비 방식", "소비자 코드를 만들어 직접 읽는다", "정해 둔 목적지로 알아서 보낸다"], ["다시 읽기", "보존 기간 안에서 가능하다", "지원하지 않는다"], ["지연", "1초 미만의 실시간", "버퍼에 모아 보내는 준실시간"]],
+      "answer": "Kinesis Data Streams는 소비자가 직접 읽고 다시 읽을 수 있으며, Firehose는 목적지로 모아서 자동 적재한다.",
+      "keywords": [["직접", "소비자"], ["다시", "재처리"], ["목적지", "자동", "적재"]]
+    },
+    {
+      "id": "cmp-analytics-redshift-athena", "terms": ["redshift", "athena"], "a": "Amazon Redshift", "b": "Amazon Athena",
+      "rows": [["데이터 위치", "전용 저장소에 적재해 둔다", "객체 저장소의 파일을 그대로 읽는다"], ["알맞은 사용", "복잡한 조인과 반복 보고", "가끔 하는 임시 조회"], ["과금 기준", "컴퓨팅 용량과 저장량", "조회 때 스캔한 양"]],
+      "answer": "Redshift는 데이터를 적재해 반복되는 복잡한 분석을 하고, Athena는 S3 파일을 바로 SQL로 조회하며 스캔량만큼 낸다.",
+      "keywords": [["적재", "웨어하우스"], ["S3", "바로", "파일"], ["스캔", "복잡", "반복"]]
+    },
+    {
+      "id": "cmp-analytics-glue-emr", "terms": ["glue", "emr"], "a": "AWS Glue", "b": "Amazon EMR",
+      "rows": [["운영 방식", "서버를 고르지 않고 작업만 정의한다", "노드 구성을 직접 정할 수 있다"], ["주된 용도", "변환 작업과 스키마 목록 관리", "Spark, Hadoop, Hive 등의 대규모 처리"], ["알맞은 상황", "관리 부담을 줄일 때", "기존 작업을 옮기고 세밀하게 조정할 때"]],
+      "answer": "Glue는 서버리스 ETL과 카탈로그이고, EMR은 설정을 직접 조정하는 빅데이터 클러스터다.",
+      "keywords": [["서버리스", "ETL"], ["클러스터", "Spark", "Hadoop"], ["직접", "조정", "관리"]]
+    },
+    {
+      "id": "cmp-analytics-pilot-warm", "terms": ["dr-pilot-light", "dr-warm-standby"], "a": "파일럿 라이트", "b": "웜 스탠바이",
+      "rows": [["평소 상태", "데이터만 옮겨 두고 서버는 꺼 둔다", "축소한 전체 환경이 돌아간다"], ["재해 직후", "서버를 켜야 요청을 받는다", "바로 받을 수 있고 늘리기만 한다"], ["비용과 속도", "덜 들고 더 느리다", "더 들고 더 빠르다"]],
+      "answer": "파일럿 라이트는 데이터만 복제하고 서버를 꺼 두며, 웜 스탠바이는 축소 환경을 상시 실행해 더 빨리 복구한다.",
+      "keywords": [["데이터", "복제"], ["꺼", "켜"], ["축소", "상시", "항상"]]
+    }
+  ],
+  "relations": [
+    {
+      "id": "rel-analytics-dr", "title": "재해 복구 전략과 평소 복구 리전의 상태를 연결하세요", "left": "전략", "right": "평소 상태",
+      "pairs": [
+        { "left": "백업 및 복원", "right": "사본만 보관하고 인프라는 만들지 않는다", "term": "dr-backup-restore" },
+        { "left": "파일럿 라이트", "right": "데이터만 복제하고 서버는 꺼 둔다", "term": "dr-pilot-light" },
+        { "left": "웜 스탠바이", "right": "축소한 전체 환경을 계속 실행한다", "term": "dr-warm-standby" }
+      ]
+    },
+    {
+      "id": "rel-analytics-services", "title": "분석 서비스와 맡는 일을 연결하세요", "left": "서비스", "right": "맡는 일",
+      "pairs": [
+        { "left": "Athena", "right": "S3 파일을 SQL로 바로 조회한다", "term": "athena" },
+        { "left": "Glue", "right": "크롤러로 스키마를 등록하고 변환 작업을 돌린다", "term": "glue" },
+        { "left": "Lake Formation", "right": "열과 행 단위 접근 권한을 관리한다", "term": "lake-formation" },
+        { "left": "OpenSearch Service", "right": "본문 검색과 로그 탐색을 제공한다", "term": "opensearch" },
+        { "left": "MSK", "right": "Kafka 토픽을 관리형으로 운영한다", "term": "managed-kafka" }
+      ]
+    }
+  ]
+}

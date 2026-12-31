@@ -1,0 +1,231 @@
+id	name	en	group	dva	saa	scope
+iam-role	IAM 역할	IAM role	권한·자격 증명	2.1	1.1	실행 역할, 인스턴스 프로파일, 태스크 역할, 신뢰 정책
+sts-assume-role	AWS STS 임시 자격 증명	AWS STS AssumeRole	권한·자격 증명	2.1	1.1	교차 계정 접근, 외부 ID, 세션 정책, 웹 자격 증명
+credential-chain	자격 증명 공급자 체인	Credential provider chain	권한·자격 증명	2.1		SDK·CLI가 자격 증명을 찾는 순서, 프로필, IMDSv2
+iam-policy-evaluation	IAM 정책 평가 논리	IAM policy evaluation	권한·자격 증명	2.1	1.1	명시적 거부 우선, 조건 키, 최소 권한
+resource-based-policy	리소스 기반 정책	Resource-based policy	권한·자격 증명	2.1	1.1	버킷·대기열·함수 정책, Principal, aws:PrincipalOrgID, S3 액세스 포인트
+permissions-boundary	권한 경계	Permissions boundary	권한·자격 증명		1.1	위임한 관리자가 만들 수 있는 권한의 상한
+service-control-policy	서비스 제어 정책	Service control policy (SCP)	권한·자격 증명		1.1	Organizations의 계정 권한 상한
+control-tower	AWS Control Tower	AWS Control Tower	권한·자격 증명		1.1	랜딩 존, Account Factory, 가드레일
+iam-identity-center	IAM Identity Center	AWS IAM Identity Center	권한·자격 증명	2.1	1.1	여러 계정 SSO, 권한 세트, 외부 IdP
+directory-service	AWS Directory Service	AWS Directory Service	권한·자격 증명		1.1	AD Connector와 AWS Managed Microsoft AD의 차이, 온프레미스 도메인 연결
+mfa	다중 인증	Multi-factor authentication (MFA)	권한·자격 증명		1.1	루트 사용자 보호, MFA 조건
+cognito-user-pool	Cognito 사용자 풀	Amazon Cognito user pool	권한·자격 증명	2.1	1.2	가입·로그인, JWT, 소셜·SAML 연동, 그룹
+cognito-identity-pool	Cognito 자격 증명 풀	Amazon Cognito identity pool	권한·자격 증명	2.1	1.2	임시 AWS 자격 증명, 게스트 접근
+api-authorizer	API Gateway 권한 부여자	API Gateway authorizer	권한·자격 증명	2.1		Lambda·Cognito·JWT·IAM 권한 부여
+presigned-url	미리 서명된 URL	S3 presigned URL	권한·자격 증명	2.1	1.3	기한부 업로드·다운로드
+cloudfront-signed-url	CloudFront 서명된 URL과 쿠키	CloudFront signed URLs and cookies	권한·자격 증명	2.1	1.2	유료 콘텐츠 제한, 키 그룹
+origin-access-control	오리진 액세스 제어	Origin access control (OAC)	권한·자격 증명	2.1	1.2	CloudFront만 S3 버킷을 읽게 제한
+shared-responsibility	AWS 공동 책임 모델	AWS shared responsibility model	권한·자격 증명		1.1	클라우드의 보안과 클라우드 안의 보안, 관리형 서비스일수록 고객 몫이 줄어듦
+iam-access-analyzer	IAM Access Analyzer	IAM Access Analyzer	권한·자격 증명		1.1	외부 접근 찾기, 미사용 권한 찾기, 정책 생성·검증
+ec2-key-pair	EC2 키 페어	Amazon EC2 key pair	권한·자격 증명	2.1		SSH 접속용 공개 키·개인 키, 개인 키는 만들 때 한 번만 내려받음, EC2 Instance Connect의 일회용 키와 비교
+cloudtrail	AWS CloudTrail	AWS CloudTrail	관측·문제 해결	4.2	1.1	API 호출 기록, 데이터 이벤트, 조직 추적
+aws-config	AWS Config	AWS Config	관측·문제 해결		1.1	구성 이력, 규칙 준수 평가, 자동 교정
+envelope-encryption	봉투 암호화	Envelope encryption	암호화·데이터 보호	2.2	1.3	데이터 키, GenerateDataKey, 암호화 컨텍스트
+kms-key-policy	KMS 키 정책	AWS KMS key policy	암호화·데이터 보호	2.2	1.3	교차 계정 키 사용, 권한 부여(grant), kms:Decrypt
+kms-key-rotation	KMS 키 교체	AWS KMS key rotation	암호화·데이터 보호	2.2	1.3	고객 관리형 키 자동 교체, 다중 리전 키
+s3-server-side-encryption	S3 서버 측 암호화	S3 server-side encryption	암호화·데이터 보호	2.2	1.3	SSE-S3, SSE-KMS, SSE-C, 버킷 키
+client-side-encryption	클라이언트 측 암호화	Client-side encryption	암호화·데이터 보호	2.2		AWS Encryption SDK, 필드 수준 암호화
+encryption-in-transit	전송 중 암호화	Encryption in transit	암호화·데이터 보호	2.2	1.3	TLS 강제, aws:SecureTransport
+secrets-manager	AWS Secrets Manager	AWS Secrets Manager	암호화·데이터 보호	2.2	1.2	자동 교체, 교차 계정 공유, 캐싱
+parameter-store	Parameter Store	Systems Manager Parameter Store	암호화·데이터 보호	2.2	1.2	SecureString, 계층 이름, 버전
+certificate-manager	AWS Certificate Manager	AWS Certificate Manager (ACM)	암호화·데이터 보호	2.2	1.3	공인 인증서 발급·자동 갱신, us-east-1 조건, 내부용은 AWS Private CA, 상호 TLS
+cloudhsm	AWS CloudHSM	AWS CloudHSM	암호화·데이터 보호		1.3	전용 HSM, 키 독점 관리, PKCS #11
+log-data-protection	로그 데이터 보호 정책	CloudWatch Logs data protection policy	암호화·데이터 보호	2.2		로그의 민감 정보 마스킹, logs:Unmask
+macie	Amazon Macie	Amazon Macie	암호화·데이터 보호	2.2	1.3	S3의 개인정보 탐지
+s3-block-public-access	S3 퍼블릭 액세스 차단	S3 Block Public Access	암호화·데이터 보호		1.3	계정·버킷 단위 공개 차단
+s3-object-lock	S3 객체 잠금	S3 Object Lock	암호화·데이터 보호		1.3	WORM, 규정 준수·거버넌스 모드, 법적 보존
+s3-versioning	S3 버전 관리	S3 Versioning	암호화·데이터 보호	1.3	1.3	삭제 마커, 실수 삭제 복구, MFA Delete
+aws-backup	AWS Backup	AWS Backup	암호화·데이터 보호		1.3	백업 계획, 볼트 잠금, 교차 계정·리전 복사
+ebs-rds-encryption	EBS·RDS 저장 데이터 암호화	EBS and RDS encryption at rest	암호화·데이터 보호	2.2	1.3	생성할 때 켜기, 스냅샷 복사로 암호화, 계정 단위 EBS 기본 암호화, 복제본
+kms-key-types	KMS 키 종류	AWS KMS key types	암호화·데이터 보호	2.2	1.3	AWS 소유·AWS 관리형·고객 관리형, 다중 리전 키
+security-group	보안 그룹	Security group	네트워크 보안		1.2	상태 저장, 허용만, 보안 그룹 참조
+network-acl	네트워크 ACL	Network ACL	네트워크 보안		1.2	상태 비저장, 거부 규칙, 서브넷 단위
+aws-waf	AWS WAF	AWS WAF	네트워크 보안		1.2	SQL 주입·속도 기반 규칙, 연결 대상, Firewall Manager로 조직 전체 배포
+aws-shield	AWS Shield	AWS Shield	네트워크 보안		1.2	DDoS 방어, Advanced의 대응 팀·비용 보호
+network-firewall	AWS Network Firewall	AWS Network Firewall	네트워크 보안		1.2	VPC 트래픽 검사, 도메인 필터, Gateway Load Balancer와 구분
+guardduty	Amazon GuardDuty	Amazon GuardDuty	네트워크 보안		1.2	로그 기반 위협 탐지
+inspector	Amazon Inspector	Amazon Inspector	네트워크 보안		1.2	EC2·ECR·Lambda 취약점 검사
+session-manager	Session Manager	Systems Manager Session Manager	네트워크 보안	2.1	1.2	SSH 포트 없이 접속, 배스천 대체
+gateway-load-balancer	Gateway Load Balancer	Gateway Load Balancer	네트워크 보안		1.2	서드파티 방화벽 어플라이언스를 투명하게 삽입, GENEVE, GWLB 엔드포인트
+security-hub	AWS Security Hub	AWS Security Hub	네트워크 보안		1.2	여러 보안 서비스의 탐지 결과를 한곳에 모으고 표준 점검. 이름과 구성은 공식 문서로 확인(CSPM 분리)
+client-vpn	AWS Client VPN	AWS Client VPN	네트워크 보안		1.2	직원 개인 기기에서 VPC로 접속, Site-to-Site VPN과 구분
+sqs-queue	SQS 대기열	Amazon SQS queue	메시징·이벤트	1.1	2.1	버퍼링, 생산자·소비자 분리, 대기열 길이로 확장
+sqs-fifo	SQS FIFO 대기열	SQS FIFO queue	메시징·이벤트	1.1	2.1	순서, 중복 제거, 메시지 그룹 ID
+sqs-visibility-timeout	SQS 가시성 제한 시간	SQS visibility timeout	메시징·이벤트	1.1	2.1	처리 중 메시지 숨김, 중복 처리 원인
+sqs-dead-letter-queue	배달 못한 편지 대기열	Dead-letter queue (DLQ)	메시징·이벤트	1.1	2.1	maxReceiveCount, 재처리(redrive)
+sqs-long-polling	SQS 긴 폴링	SQS long polling	메시징·이벤트	4.3		빈 응답과 비용 줄이기
+sns-fanout	SNS 팬아웃	Amazon SNS fan-out	메시징·이벤트	1.1	2.1	주제 하나에 여러 대기열
+sns-filter-policy	SNS 구독 필터 정책	SNS subscription filter policy	메시징·이벤트	4.3	2.1	구독자별 필요한 메시지만 받기
+eventbridge-rule	EventBridge 이벤트 버스와 규칙	Amazon EventBridge event bus and rules	메시징·이벤트	1.1	2.1	이벤트 패턴, 교차 계정, 보관·재생
+eventbridge-scheduler	EventBridge Scheduler	Amazon EventBridge Scheduler	메시징·이벤트	1.1	2.1	일회성·반복 예약, 시간대
+step-functions	AWS Step Functions	AWS Step Functions	메시징·이벤트	1.1	2.1	상태 머신, 재시도·Catch, Standard와 Express, 콜백
+amazon-mq	Amazon MQ	Amazon MQ	메시징·이벤트		2.1	기존 프로토콜(JMS·AMQP) 이전
+kinesis-data-streams	Kinesis Data Streams	Amazon Kinesis Data Streams	스트리밍·분석	1.1	3.5	샤드, 파티션 키, 재처리, 향상된 팬아웃
+data-firehose	Amazon Data Firehose	Amazon Data Firehose	스트리밍·분석	1.1	3.5	S3·Redshift·OpenSearch 적재, 형식 변환
+api-gateway	Amazon API Gateway	Amazon API Gateway	메시징·이벤트	1.1	2.1	REST·HTTP·WebSocket API, 사용량 계획, 스로틀링
+api-integration	API Gateway 통합과 변환	API Gateway integration and mapping	메시징·이벤트	1.1		프록시·비프록시, 매핑 템플릿, 요청 검증, 비동기 호출
+idempotency	멱등성	Idempotency	애플리케이션 설계	1.1		중복 요청에도 한 번만 처리, 멱등성 키
+retry-backoff	지수 백오프와 지터	Exponential backoff with jitter	애플리케이션 설계	1.1		스로틀링 재시도, SDK 재시도 모드
+circuit-breaker	서킷 브레이커 패턴	Circuit breaker pattern	애플리케이션 설계	1.1		계속 실패하는 호출 끊기, 복구 확인, 대체 응답
+sdk-pagination	SDK 페이지네이션	SDK pagination	애플리케이션 설계	1.1		NextToken, LastEvaluatedKey, 페이지네이터
+stateless-session	상태 비저장 설계	Stateless application design	애플리케이션 설계	1.1	2.1	세션을 외부 저장소로 분리
+managed-ai-services	AWS 관리형 AI 서비스	AWS managed AI services	애플리케이션 설계		2.1	Comprehend, Polly, Transcribe, Rekognition, Textract, Translate 구분
+lambda-event-source-mapping	Lambda 이벤트 소스 매핑	Lambda event source mapping	서버리스	1.2	2.1	SQS·Kinesis·DynamoDB 폴링, 배치 크기, 최대 동시성
+lambda-event-filtering	Lambda 이벤트 필터링	Lambda event filtering	서버리스	1.2		필요한 레코드에만 호출
+lambda-partial-batch	부분 배치 응답	Partial batch response	서버리스	1.2		ReportBatchItemFailures, 실패한 것만 재시도
+lambda-async-invoke	Lambda 비동기 호출	Lambda asynchronous invocation	서버리스	1.2		Event 호출, 재시도 2회, 이벤트 수명
+lambda-destinations	Lambda 대상	Lambda destinations	서버리스	1.2		성공·실패 결과 전달, DLQ와 차이
+lambda-vpc	Lambda VPC 연결	Lambda VPC access	서버리스	1.2		프라이빗 리소스 접근, NAT·엔드포인트 필요
+lambda-layer	Lambda 계층	Lambda layer	서버리스	1.2		공통 라이브러리 공유, 배포 크기
+lambda-package	Lambda 배포 패키지	Lambda deployment package	서버리스	3.1		.zip과 컨테이너 이미지, 크기 한도, S3 업로드, OS 전용 런타임
+lambda-version-alias	Lambda 버전과 별칭	Lambda versions and aliases	서버리스	1.2		변경 불가 버전, 가중치 트래픽
+lambda-environment	Lambda 환경 변수	Lambda environment variables	서버리스	1.2		환경별 설정, KMS 암호화
+lambda-function-url	Lambda 함수 URL	Lambda function URL	서버리스	1.2		API Gateway 없는 HTTPS 엔드포인트
+lambda-reserved-concurrency	예약된 동시성	Reserved concurrency	서버리스	4.3	3.2	함수별 상한과 보장
+lambda-provisioned-concurrency	프로비저닝된 동시성	Provisioned concurrency	서버리스	4.3	3.2	콜드 스타트 제거, 별칭·버전에 설정
+lambda-snapstart	Lambda SnapStart	Lambda SnapStart	서버리스	4.3		스냅샷으로 초기화 단축
+lambda-memory-tuning	Lambda 메모리 조정	Lambda memory tuning	서버리스	4.3	4.2	CPU 비례, Power Tuning, arm64
+lambda-init-reuse	Lambda 실행 환경 재사용	Lambda execution environment reuse	서버리스	4.3		핸들러 밖 초기화, /tmp, 연결 재사용
+dynamodb-partition-key	DynamoDB 파티션 키 설계	DynamoDB partition key design	데이터베이스	1.3	3.3	높은 카디널리티, 핫 파티션, 쓰기 샤딩
+dynamodb-gsi	글로벌 보조 인덱스	Global secondary index (GSI)	데이터베이스	1.3	3.3	다른 키로 조회, 희소 인덱스, 최종 일관성
+dynamodb-lsi	로컬 보조 인덱스	Local secondary index (LSI)	데이터베이스	1.3		같은 파티션 키, 테이블 생성 시에만
+dynamodb-query-scan	DynamoDB Query와 Scan	DynamoDB Query and Scan	데이터베이스	1.3		용량 소비 차이, 필터 표현식, 배치 읽기
+dynamodb-document-client	DynamoDB 문서 클라이언트	DynamoDB document client	데이터베이스	1.3		속성 형식 설명자(S, N) 없이 일반 객체로 읽고 쓰기
+dynamodb-consistency	DynamoDB 읽기 일관성	DynamoDB read consistency	데이터베이스	1.3	4.3	강력한 일관성·최종 일관성, 용량 차이
+dynamodb-conditional-write	DynamoDB 조건부 쓰기	DynamoDB conditional write	데이터베이스	1.3		낙관적 잠금, 덮어쓰기 방지
+dynamodb-transactions	DynamoDB 트랜잭션	DynamoDB transactions	데이터베이스	1.3		여러 항목을 모두 성공 또는 모두 실패
+dynamodb-streams	DynamoDB Streams	Amazon DynamoDB Streams	데이터베이스	1.3	2.1	항목 변경 이벤트, 보기 유형
+dynamodb-ttl	DynamoDB TTL	DynamoDB Time to Live	데이터베이스	1.3	4.3	만료 항목 자동 삭제
+dynamodb-s3-offload	큰 데이터를 S3에 두고 DynamoDB에서 가리키기	Storing large items in Amazon S3	데이터베이스	1.3		항목 400KB 한도, 객체 키 저장, 함께 지우기
+dynamodb-dax	DynamoDB Accelerator	DynamoDB Accelerator (DAX)	데이터베이스	4.3	3.3	마이크로초 읽기 캐시
+dynamodb-capacity-mode	DynamoDB 용량 모드	DynamoDB capacity modes	데이터베이스	4.3	4.3	온디맨드·프로비저닝, Auto Scaling, 예약 용량
+dynamodb-global-tables	DynamoDB 글로벌 테이블	DynamoDB global tables	데이터베이스		2.2	다중 리전 활성-활성
+dynamodb-table-class	DynamoDB 테이블 클래스	DynamoDB table classes	데이터베이스		4.3	Standard-IA로 저장 비용 절감
+opensearch	Amazon OpenSearch Service	Amazon OpenSearch Service	스트리밍·분석	1.3	3.5	전문 검색, 로그 분석
+rds-proxy	Amazon RDS Proxy	Amazon RDS Proxy	데이터베이스	4.3	3.3	연결 풀링, 장애 조치 단축
+rds-read-replica	RDS 읽기 전용 복제본	RDS read replica	데이터베이스		3.3	읽기 분산, 비동기 복제
+rds-multi-az	RDS 다중 AZ 배포	RDS Multi-AZ deployment	데이터베이스		2.2	동기 대기 인스턴스, 자동 장애 조치, DB 클러스터
+aurora	Amazon Aurora	Amazon Aurora	데이터베이스		2.2	공유 스토리지, 복제본 장애 조치, 엔드포인트
+aurora-global-database	Aurora 글로벌 데이터베이스	Amazon Aurora Global Database	데이터베이스		2.2	리전 간 1초 안팎 복제, 재해 복구
+aurora-serverless	Aurora Serverless	Amazon Aurora Serverless v2	데이터베이스	1.3	3.3	ACU 자동 조절, 변동 부하
+rds-cost	RDS 비용 최적화	RDS cost optimization	데이터베이스		4.3	예약 인스턴스, 중지, 크기 조정, Aurora I/O-Optimized
+elasticache	Amazon ElastiCache	Amazon ElastiCache	데이터베이스	4.3	3.3	Valkey·Redis OSS·Memcached 선택, 세션
+cache-lazy-loading	지연 로딩 캐싱	Lazy loading (cache-aside)	데이터베이스	4.3	3.3	읽기 누락 때 적재, 오래된 데이터, TTL
+cache-write-through	라이트 스루 캐싱	Write-through caching	데이터베이스	4.3		쓰기 때 캐시도 갱신
+neptune	Amazon Neptune	Amazon Neptune	데이터베이스		3.3	그래프 관계 조회
+documentdb	Amazon DocumentDB	Amazon DocumentDB	데이터베이스		3.3	MongoDB 호환 문서 데이터베이스, 다른 목적별 DB(Keyspaces, Timestream)와 구분
+redshift	Amazon Redshift	Amazon Redshift	스트리밍·분석		3.5	데이터 웨어하우스, Spectrum, 분석 쿼리
+s3-lifecycle	S3 수명 주기 규칙	S3 Lifecycle	스토리지	1.3	4.1	전환·만료, 이전 버전·미완료 업로드 정리
+s3-multipart-upload	S3 멀티파트 업로드	S3 multipart upload	스토리지	1.3	3.1	큰 객체 병렬 업로드, 재시도
+s3-event-notifications	S3 이벤트 알림	S3 Event Notifications	스토리지	1.1	2.1	객체 생성 시 Lambda·SQS·SNS·EventBridge
+s3-prefix-performance	S3 접두사 병렬 처리	S3 prefix parallelism	스토리지		3.1	접두사별 요청 한도, 바이트 범위 가져오기, Express One Zone
+s3-transfer-acceleration	S3 Transfer Acceleration	S3 Transfer Acceleration	스토리지		3.1	먼 곳에서 엣지로 업로드
+s3-replication	S3 복제	S3 Replication	스토리지		2.2	CRR·SRR, 복제 시간 제어, 버전 관리 조건
+s3-intelligent-tiering	S3 Intelligent-Tiering	S3 Intelligent-Tiering	스토리지		4.1	접근 패턴을 모를 때 자동 계층화
+s3-infrequent-access	S3 Infrequent Access	S3 Standard-IA and One Zone-IA	스토리지		4.1	최소 기간, 검색 요금, 단일 AZ 위험
+s3-glacier	S3 Glacier 스토리지 클래스	S3 Glacier storage classes	스토리지		4.1	Instant·Flexible·Deep Archive 검색 시간
+s3-requester-pays	S3 요청자 지불	S3 Requester Pays	스토리지		4.1	내려받는 쪽이 요금 부담
+efs	Amazon EFS	Amazon EFS	스토리지	1.3	3.1	여러 AZ 공유 NFS, 처리량 모드, 수명 주기
+fsx-windows	FSx for Windows File Server	Amazon FSx for Windows File Server	스토리지		3.1	SMB, Active Directory
+fsx-lustre	FSx for Lustre	Amazon FSx for Lustre	스토리지		3.1	HPC·학습용 고속 파일 시스템, S3 연동
+ebs-volume-types	EBS 볼륨 유형	Amazon EBS volume types	스토리지		3.1	gp3·io2·st1·sc1 선택, IOPS와 처리량
+ebs-cost	EBS 비용 최적화	Amazon EBS cost optimization	스토리지		4.1	gp3 전환, 스냅샷 보관, 미사용 볼륨 정리
+instance-store	인스턴스 스토어	EC2 instance store	스토리지		3.1	임시 고속 로컬 디스크
+storage-gateway	AWS Storage Gateway	AWS Storage Gateway	데이터 이전·하이브리드		3.1	파일·볼륨·테이프 게이트웨이
+datasync	AWS DataSync	AWS DataSync	데이터 이전·하이브리드		3.5	온프레미스 파일 이전·동기화
+transfer-family	AWS Transfer Family	AWS Transfer Family	데이터 이전·하이브리드		3.5	SFTP·FTPS로 S3·EFS 수신
+snow-family	AWS Snow Family	AWS Snow Family	데이터 이전·하이브리드		3.5	장비로 대용량 오프라인 이전
+database-migration-service	AWS DMS	AWS Database Migration Service	데이터 이전·하이브리드		3.5	최소 중단 이전, CDC, 스키마 변환
+hybrid-edge-infrastructure	Outposts와 Wavelength	AWS Outposts and AWS Wavelength	데이터 이전·하이브리드		3.2	온프레미스에 둔 AWS 장비, 5G 통신망 안의 컴퓨팅, Local Zones
+glue	AWS Glue	AWS Glue	스트리밍·분석		3.5	서버리스 ETL, 데이터 카탈로그, 크롤러
+athena	Amazon Athena	Amazon Athena	스트리밍·분석	4.1	3.5	S3에 바로 SQL, 파티션·Parquet로 비용 절감
+lake-formation	AWS Lake Formation	AWS Lake Formation	스트리밍·분석		3.5	데이터 레이크의 열·행 권한
+managed-kafka	Amazon MSK	Amazon Managed Streaming for Apache Kafka	스트리밍·분석		3.5	Kafka 호환 관리형 스트리밍
+emr	Amazon EMR	Amazon EMR	스트리밍·분석		3.5	Spark·Hadoop 관리형 클러스터
+quick-sight	AWS Quick Sight	AWS Quick Sight	스트리밍·분석		3.5	BI 대시보드, SPICE. 서비스 이름은 공식 문서로 확인
+application-load-balancer	Application Load Balancer	Application Load Balancer (ALB)	컴퓨팅·컨테이너		2.1	경로·호스트 라우팅, 상태 검사, 고정 세션
+network-load-balancer	Network Load Balancer	Network Load Balancer (NLB)	컴퓨팅·컨테이너		3.4	TCP·UDP, 고정 IP, 초저지연
+auto-scaling-policy	EC2 Auto Scaling 조정 정책	EC2 Auto Scaling policies	컴퓨팅·컨테이너	4.3	3.2	대상 추적, 단계, 예약, 예측, 웜 풀
+auto-scaling-health	다중 AZ Auto Scaling 그룹	Multi-AZ Auto Scaling group	컴퓨팅·컨테이너	4.2	2.2	여러 가용 영역 분산으로 단일 장애 지점 제거, ELB 상태 검사, 비정상 인스턴스 교체, 정적 안정성
+ec2-instance-family	EC2 인스턴스 유형 선택	EC2 instance families	컴퓨팅·컨테이너		3.2	컴퓨팅·메모리·스토리지 최적화, 버스트, Graviton
+placement-group	EC2 배치 그룹	EC2 placement group	컴퓨팅·컨테이너		3.2	클러스터·분산·파티션
+fargate	AWS Fargate	AWS Fargate	컴퓨팅·컨테이너	3.3	3.2	서버 관리 없는 컨테이너
+ecs-service	Amazon ECS 서비스	Amazon ECS service	컴퓨팅·컨테이너	3.3	2.1	태스크 정의, 태스크 역할과 실행 역할, 서비스 확장
+eks	Amazon EKS	Amazon EKS	컴퓨팅·컨테이너	3.3	2.1	Kubernetes 호환, 파드 자격 증명, 배포
+aws-batch	AWS Batch	AWS Batch	컴퓨팅·컨테이너		3.2	배치 작업 대기열, Spot 활용
+elastic-beanstalk	AWS Elastic Beanstalk	AWS Elastic Beanstalk	컴퓨팅·컨테이너	3.3	2.1	관리형 웹 플랫폼, 배포 정책, .ebextensions
+container-health-check	컨테이너 상태 프로브	Container health checks and probes	컴퓨팅·컨테이너	4.2		liveness·readiness·startup, ECS healthCheck
+savings-plans	Savings Plans	AWS Savings Plans	비용 관리		4.2	Compute·EC2 Instance 약정 할인
+reserved-instances	예약 인스턴스	Reserved Instances	비용 관리		4.2	Standard·Convertible, 고정 사용량
+spot-instances	스팟 인스턴스	Spot Instances	비용 관리		4.2	중단 가능한 작업, 2분 알림
+compute-optimizer	AWS Compute Optimizer	AWS Compute Optimizer	비용 관리	4.3	4.2	크기 조정 권장
+cost-tools	비용 관리 도구	AWS Budgets and Cost Explorer	비용 관리		4.2	예산 알림, 비용 분석, 할당 태그, CUR
+consolidated-billing	Organizations 통합 결제	AWS Organizations consolidated billing	비용 관리		4.2	사용량 합산 할인, 예약 인스턴스·Savings Plans 할인 공유
+ec2-hibernation	EC2 최대 절전 모드	EC2 hibernation	비용 관리		4.2	메모리를 EBS에 저장, 중지 중 인스턴스 요금 없음, 빠른 재시작
+nat-gateway	NAT 게이트웨이	NAT gateway	네트워크		4.4	프라이빗 서브넷의 외부 접속, AZ별 배치, 처리 요금
+gateway-endpoint	게이트웨이 VPC 엔드포인트	Gateway VPC endpoint	네트워크		4.4	S3·DynamoDB 무료 비공개 경로
+interface-endpoint	인터페이스 VPC 엔드포인트	Interface VPC endpoint (PrivateLink)	네트워크	2.2	1.2	ENI 기반 비공개 접속, PrivateLink 서비스 제공
+data-transfer-cost	데이터 전송 비용	Data transfer cost	네트워크		4.4	AZ·리전·인터넷 간 요금, CloudFront로 절감
+vpc-subnet-design	VPC 서브넷 설계	VPC subnet design	네트워크		3.4	퍼블릭·프라이빗 계층, CIDR 계획, 라우팅 테이블
+vpc-peering	VPC 피어링	VPC peering	네트워크		4.4	두 VPC 연결, 전이 라우팅 불가
+transit-gateway	AWS Transit Gateway	AWS Transit Gateway	네트워크		3.4	많은 VPC와 온프레미스를 허브로 연결
+direct-connect	AWS Direct Connect	AWS Direct Connect	네트워크		3.4	전용선, 일정한 지연, VPN 백업
+site-to-site-vpn	Site-to-Site VPN	AWS Site-to-Site VPN	네트워크		3.4	인터넷 위 IPsec 터널, 빠른 구축
+global-accelerator	AWS Global Accelerator	AWS Global Accelerator	네트워크		3.4	고정 애니캐스트 IP, TCP·UDP, 빠른 리전 전환
+cloudfront-caching	CloudFront 캐시 정책	Amazon CloudFront cache policy	네트워크	4.3	3.4	캐시 키, TTL, 무효화, 버전 이름
+route53-failover	Route 53 장애 조치 라우팅	Route 53 failover routing	네트워크		2.2	상태 확인, 활성-대기
+route53-routing-policy	Route 53 라우팅 정책	Route 53 routing policies	네트워크		3.4	지연 시간·지리적 위치·가중치
+edge-functions	CloudFront Functions와 Lambda@Edge	CloudFront Functions and Lambda@Edge	네트워크		3.4	엣지에서 코드 실행, 가벼운 헤더·URL 처리와 무거운 처리 구분
+route53-alias	Route 53 별칭 레코드	Route 53 alias record	네트워크		4.4	도메인 최상위(zone apex) 지정, AWS 리소스 조회 무료, CNAME과 구분
+rpo-rto	RPO와 RTO	RPO and RTO	복원력 전략		2.2	허용 데이터 손실과 복구 시간
+dr-backup-restore	백업 및 복원 재해 복구	Backup and restore DR	복원력 전략		2.2	가장 저렴, 긴 복구 시간
+dr-pilot-light	파일럿 라이트	Pilot light DR	복원력 전략		2.2	데이터만 복제, 서버는 꺼 둠
+dr-warm-standby	웜 스탠바이	Warm standby DR	복원력 전략		2.2	축소 환경 상시 가동
+point-in-time-recovery	특정 시점 복구	Point-in-time recovery (PITR)	복원력 전략		2.2	RDS·DynamoDB 초 단위 복구
+service-quotas	Service Quotas	Service Quotas	복원력 전략		2.2	한도 확인과 증가 요청, 사용량 경보, 재해 복구 리전의 한도
+data-lifecycle-manager	Data Lifecycle Manager	Amazon Data Lifecycle Manager	복원력 전략		2.2	EBS 스냅샷과 AMI의 자동 생성·보관·삭제, AWS Backup과 구분
+elastic-disaster-recovery	Elastic Disaster Recovery	AWS Elastic Disaster Recovery	복원력 전략		2.2	블록 단위 연속 복제, 낮은 RPO, 온프레미스 서버 복구
+sam	AWS SAM	AWS Serverless Application Model	배포·테스트	3.1		서버리스 템플릿 축약, 빌드·배포, samconfig
+cloudformation	AWS CloudFormation	AWS CloudFormation	배포·테스트	3.3		스택, 변경 세트, 롤백, 중첩·교차 참조
+cdk	AWS CDK	AWS Cloud Development Kit	배포·테스트	3.2		코드로 인프라 정의, 합성, assertions 테스트
+codeartifact	AWS CodeArtifact	AWS CodeArtifact	배포·테스트	3.1		패키지 저장소, 외부 연결, 업스트림
+ecr	Amazon ECR	Amazon ECR	배포·테스트	3.1	1.2	이미지 저장소, 불변 태그, 수명 주기, 스캔
+container-image-build	컨테이너 이미지 빌드	Container image build	배포·테스트	3.1		다단계 빌드, Lambda 이미지, 권한 모드
+appconfig	AWS AppConfig	AWS AppConfig	배포·테스트	3.1		기능 플래그, 점진 배포, 검증기, 자동 롤백
+api-gateway-stage	API Gateway 스테이지	API Gateway stage	배포·테스트	3.1		스테이지 변수, 사용자 지정 도메인, 카나리
+sam-local-testing	SAM CLI 로컬 테스트	AWS SAM CLI local testing	배포·테스트	3.2		sam local invoke, generate-event, start-api
+api-mock-integration	API Gateway 모의 통합	API Gateway mock integration	배포·테스트	3.2		백엔드 없이 고정 응답
+integration-testing	통합 테스트 환경	Integration testing environments	배포·테스트	3.2		테스트용 별칭·스택, 테스트 이벤트, 외부 의존성 대체
+amplify	AWS Amplify	AWS Amplify	배포·테스트	3.2		브랜치별 배포, 풀 요청 미리 보기
+codepipeline	AWS CodePipeline	AWS CodePipeline	배포·테스트	3.3		단계·승인·트리거, 소스 연결
+codebuild	AWS CodeBuild	AWS CodeBuild	배포·테스트	3.3		buildspec 단계, 캐시, 환경 변수, 보고서
+codedeploy	AWS CodeDeploy	AWS CodeDeploy	배포·테스트	3.3		AppSpec, 수명 주기 훅, 배포 구성
+blue-green-deployment	블루/그린 배포	Blue/green deployment	배포·테스트	3.3		새 환경으로 전환, 빠른 되돌리기
+canary-deployment	카나리 배포	Canary and linear deployment	배포·테스트	3.3		일부 트래픽 먼저, 선형 증가
+rolling-deployment	롤링 배포	Rolling and immutable deployment	배포·테스트	3.3		기존 서버를 묶음별 교체, 용량 감소
+automatic-rollback	자동 롤백	Automatic rollback	배포·테스트	3.3		경보 기반 배포 중단과 복구
+logs-insights	CloudWatch Logs Insights	Amazon CloudWatch Logs Insights	관측·문제 해결	4.1		filter·stats·parse 쿼리
+structured-logging	구조화된 로깅	Structured logging	관측·문제 해결	4.2		JSON 로그, 상관관계 ID, 로그 수준
+xray-tracing	AWS X-Ray 추적	AWS X-Ray tracing	관측·문제 해결	4.1	2.2	서비스 맵, 세그먼트, 병목 찾기
+xray-annotations	X-Ray 주석과 메타데이터	X-Ray annotations and metadata	관측·문제 해결	4.2		검색되는 주석, 샘플링 규칙
+embedded-metric-format	임베디드 지표 형식	Embedded metric format (EMF)	관측·문제 해결	4.2		로그로 지표 만들기
+custom-metrics	CloudWatch 사용자 지정 지표	CloudWatch custom metrics	관측·문제 해결	4.2		PutMetricData, 차원, 고해상도, 지표 필터
+cloudwatch-alarm	CloudWatch 경보	Amazon CloudWatch alarm	관측·문제 해결	4.2	2.2	복합 경보, 누락 데이터 처리, 알림
+http-error-diagnosis	HTTP 오류 코드 진단	HTTP error code diagnosis	관측·문제 해결	4.1		403·429·502·503·504의 원인, CORS
+permission-error-diagnosis	권한 오류 진단	AccessDenied troubleshooting	관측·문제 해결	4.1		KMS·인덱스 ARN·태스크 실행 역할 누락
+deployment-failure-diagnosis	배포 실패 진단	Deployment failure troubleshooting	관측·문제 해결	4.1		스택 이벤트, 롤백 실패, 에이전트 로그
+ai-operations	AI 운영 도구	AI-assisted operations	관측·문제 해결	4.1		CloudWatch 조사, 자연어 쿼리, 운영 에이전트
+performance-profiling	성능 분석 도구	Performance analysis tools	관측·문제 해결	4.3		Lambda Insights, Contributor Insights, 병목 확인
+api-gateway-caching	API Gateway 캐싱	API Gateway caching	서버리스	4.3		스테이지 캐시, 캐시 키, TTL
+bedrock-guardrails	Bedrock 가드레일	Amazon Bedrock Guardrails	AI 보안·개발	2.3		콘텐츠 필터, 거부 주제, ApplyGuardrail
+prompt-injection	프롬프트 주입	Prompt injection	AI 보안·개발	2.3		프롬프트 공격 필터, 입력 태그, 간접 주입
+sensitive-info-filter	민감 정보 필터	Guardrails sensitive information filter	AI 보안·개발	2.3		PII 마스킹·차단
+agent-tool-policy	에이전트 도구 권한 정책	AgentCore Policy (Cedar)	AI 보안·개발	2.3		도구 호출 허용·금지, 최소 권한, 사람 승인
+agentcore-identity	AgentCore Identity	Amazon Bedrock AgentCore Identity	AI 보안·개발	2.3		에이전트 인증, OAuth 토큰, 세션 분리
+bedrock-model-access	Bedrock 모델 접근 제어	Amazon Bedrock model access control	AI 보안·개발	2.3		모델 ARN 권한, 추론 프로파일, API 키 제한
+bedrock-private-access	Bedrock 비공개 연결	Private access to Amazon Bedrock	AI 보안·개발	2.3		인터페이스 엔드포인트, 엔드포인트 정책, 데이터 보존
+bedrock-invocation-logging	Bedrock 모델 호출 로깅	Model invocation logging	AI 보안·개발	2.3		프롬프트·응답 기록과 기록 보호
+bedrock-inference-api	Bedrock 추론 API	Amazon Bedrock inference APIs	AI 보안·개발	1.1		Converse, InvokeModel, 스트리밍, 도구 사용
+agentcore-gateway	AgentCore Gateway	Amazon Bedrock AgentCore Gateway	AI 보안·개발	1.1		기존 Lambda 함수·API를 MCP 도구로 노출, 인바운드·아웃바운드 인증
+ai-coding-assistant	AI 코딩 도구	Kiro (steering, specs, hooks)	AI 보안·개발	1.1		스티어링, 스펙, 훅, MCP

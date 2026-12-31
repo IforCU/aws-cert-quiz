@@ -1,0 +1,554 @@
+{
+  "concepts": [
+    {
+      "id": "envelope-encryption",
+      "definition": "데이터는 데이터 키로 암호화하고, 그 데이터 키는 다시 KMS 키로 암호화해 암호문과 함께 보관하는 방식이다.",
+      "detail": "KMS의 Encrypt는 4KB까지만 받으므로 큰 데이터는 GenerateDataKey로 평문 키와 암호화된 키를 받아 로컬에서 암호화하고 평문 키는 버린다. 암호화 컨텍스트를 넘기면 복호화할 때도 같은 값이 있어야 한다.",
+      "clue": "큰 파일은 일회용 데이터 키로 로컬에서 암호화하고, 그 키만 KMS로 감싸 암호문 옆에 두는 방식이다. 키를 받을 때 GenerateDataKey를 호출하고 평문 키는 바로 버린다.",
+      "answers": [["봉투 암호화", "Envelope encryption"]],
+      "cloze": ["GenerateDataKey"],
+      "keywords": [["데이터 키"], ["KMS", "마스터", "상위 키"], ["4KB", "큰 데이터", "로컬", "감싸"]],
+      "ox": {
+        "true": "복호화할 때는 암호화된 데이터 키를 KMS로 풀어 평문 키를 얻은 뒤 데이터를 복호화한다.",
+        "false": "GenerateDataKey를 호출하면 KMS가 데이터 키를 저장해 두고 나중에 키 ID로 다시 돌려준다."
+      },
+      "example": "애플리케이션이 수백 MB짜리 영상 파일을 저장하기 전에 암호화하려는데, KMS의 Encrypt 호출은 크기 제한 때문에 실패한다. 파일은 서버에서 암호화하고 키만 KMS가 보호하게 하려 한다.",
+      "transfer": "보험사가 청구 서류 하나마다 다른 키를 쓰면서, 키 자체도 안전하게 서류 옆에 보관하려 한다. 저장된 키는 중앙 키 없이는 풀 수 없어야 한다.",
+      "distractors": ["s3-server-side-encryption", "encryption-in-transit", "kms-key-rotation", "client-side-encryption"],
+      "exclude": ["client-side-encryption"],
+      "related": ["kms-key-policy", "client-side-encryption", "s3-server-side-encryption"],
+      "ref": "https://docs.aws.amazon.com/kms/latest/developerguide/kms-cryptography.html"
+    },
+    {
+      "id": "kms-key-policy",
+      "definition": "KMS 키에 붙여 누가 그 키를 관리하고 사용할 수 있는지 정하는, 모든 키에 반드시 있는 리소스 정책이다.",
+      "detail": "IAM 정책만으로는 부족하며 키 정책이 직접 허용하거나 계정에 IAM 위임을 열어 두어야 한다. 다른 계정이 kms:Decrypt를 하려면 키 정책과 상대 계정의 IAM 정책이 모두 허용해야 하고, 서비스에 임시로 맡길 때는 권한 부여(grant)를 쓴다.",
+      "clue": "암호화 키마다 반드시 하나씩 붙어, 누가 그것을 관리하고 쓸 수 있는지 정하는 문서이다. IAM에서 허용해도 여기서 길을 열어 두지 않으면 소용이 없다.",
+      "answers": [["KMS 키 정책", "AWS KMS key policy", "KMS key policy", "키 정책", "key policy"]],
+      "cloze": ["리소스 정책"],
+      "keywords": [["누가", "사용", "관리"], ["IAM만", "IAM 정책만", "반드시"], ["교차 계정", "다른 계정", "grant", "권한 부여"]],
+      "ox": {
+        "true": "다른 계정의 역할이 암호화된 객체를 읽으려면 키를 가진 계정에서 그 키의 사용도 허용해야 한다.",
+        "false": "IAM 정책에서 kms:Decrypt를 허용하면 키 쪽 설정과 상관없이 어떤 KMS 키든 사용할 수 있다."
+      },
+      "example": "운영 계정에서 만든 암호화된 스냅샷을 분석 계정에 넘겼는데 복원이 접근 거부로 실패한다. 분석 계정의 IAM에는 복호화 허용이 있으니 키를 가진 쪽의 설정을 손봐야 한다.",
+      "transfer": "연구소의 키 관리 담당자는 키를 삭제하거나 설정할 수 있지만 데이터를 복호화해서는 안 된다. 관리용 작업과 암호 작업을 키에 붙은 문서에서 서로 다른 역할에 나눠 준다.",
+      "distractors": ["resource-based-policy", "kms-key-rotation", "iam-policy-evaluation", "envelope-encryption"],
+      "exclude": ["resource-based-policy"],
+      "related": ["kms-key-rotation", "resource-based-policy", "envelope-encryption"],
+      "ref": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html"
+    },
+    {
+      "id": "kms-key-rotation",
+      "definition": "KMS 키의 ID와 별칭은 그대로 둔 채 암호화에 쓰는 내부 키 구성요소를 새것으로 바꾸는 기능이다.",
+      "detail": "자동 교체는 KMS가 만든 구성요소를 가진 대칭 고객 관리형 키에서 켤 수 있고 주기를 정할 수 있으며, 이전 구성요소가 남아 기존 암호문도 그대로 풀린다. 다중 리전 키는 여러 리전에 같은 구성요소를 두어 다른 리전에서 다시 암호화하지 않고 복호화한다.",
+      "clue": "키 ID와 별칭은 바꾸지 않고 속의 암호 재료만 새로 만드는 기능이다. 옛 재료가 남아 있어 기존 데이터를 다시 암호화할 필요가 없다.",
+      "answers": [["KMS 키 교체", "AWS KMS key rotation", "KMS key rotation", "키 교체", "key rotation", "KMS 키 로테이션", "키 로테이션"]],
+      "cloze": ["구성요소"],
+      "keywords": [["자동", "주기", "새것", "새로"], ["ID", "별칭", "ARN", "그대로"], ["기존", "이전", "옛"]],
+      "ox": {
+        "true": "자동 교체가 일어난 뒤에도 교체 전에 암호화한 데이터는 같은 KMS 키로 복호화된다.",
+        "false": "자동 교체가 일어나면 KMS 키 ID가 바뀌므로 애플리케이션 설정을 새 ID로 고쳐야 한다."
+      },
+      "example": "보안 규정이 암호 재료를 매년 새로 바꾸라고 요구한다. 애플리케이션 설정과 저장된 데이터는 손대지 않고 이를 충족하려 한다.",
+      "transfer": "카드사가 감사에 대비해 고객 관리형 키의 재료를 정한 주기마다 자동으로 새로 만들게 켜 두었다. 코드는 여전히 같은 별칭을 부른다.",
+      "distractors": ["kms-key-policy", "envelope-encryption", "cloudhsm", "secrets-manager"],
+      "exclude": [],
+      "related": ["kms-key-policy", "envelope-encryption"],
+      "ref": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html"
+    },
+    {
+      "id": "s3-server-side-encryption",
+      "definition": "S3가 객체를 저장할 때 암호화하고 읽을 때 복호화해 주는 기능이다.",
+      "detail": "기본은 S3가 키를 관리하는 SSE-S3이다. 키 사용 감사와 접근 통제가 필요하면 SSE-KMS, 키를 요청마다 직접 보내며 AWS에 보관하지 않으려면 SSE-C를 쓴다. SSE-KMS의 요청 비용과 호출 제한은 S3 버킷 키로 줄인다.",
+      "clue": "객체를 저장할 때 저장소가 알아서 암호화하고 읽을 때 풀어 주는 방식이다. 키를 저장소가 관리할지, KMS로 관리할지, 요청마다 직접 보낼지를 고른다.",
+      "answers": [["S3 서버 측 암호화", "S3 server-side encryption", "서버 측 암호화", "server-side encryption", "SSE", "서버 사이드 암호화"]],
+      "cloze": ["SSE-S3"],
+      "keywords": [["저장할 때", "저장 시", "저장"], ["SSE-KMS", "SSE-C", "SSE-S3"], ["감사", "버킷 키", "키를 관리"]],
+      "ox": {
+        "true": "SSE-KMS로 암호화한 객체를 읽으려면 객체 읽기 권한과 KMS 키의 복호화 권한이 필요하다.",
+        "false": "SSE-C를 쓰면 AWS가 고객의 키를 저장해 두므로 내려받을 때는 키를 보낼 필요가 없다."
+      },
+      "example": "감사팀이 버킷에 저장된 파일을 누가 언제 복호화했는지 키 사용 기록으로 확인하려 한다. 애플리케이션은 평소처럼 객체를 올리고 읽기만 해야 한다.",
+      "transfer": "로그를 대량으로 올리는 게임 백엔드에서 암호화 키 호출 비용이 크게 늘었다. 업로드 코드는 그대로 두고 버킷 수준의 키를 써서 호출을 줄이려 한다.",
+      "distractors": ["client-side-encryption", "encryption-in-transit", "s3-object-lock", "s3-block-public-access"],
+      "exclude": [],
+      "related": ["client-side-encryption", "kms-key-policy", "encryption-in-transit"],
+      "ref": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/serv-side-encryption.html"
+    },
+    {
+      "id": "client-side-encryption",
+      "definition": "데이터를 AWS로 보내기 전에 애플리케이션이 직접 암호화하고, 받아 온 뒤 직접 복호화하는 방식이다.",
+      "detail": "AWS 서비스는 평문을 보지 못하며 AWS Encryption SDK로 구현할 수 있다. 신용카드 번호처럼 특정 항목만 처음부터 끝까지 가리려면 필드 수준 암호화를 쓴다.",
+      "clue": "데이터가 내 프로그램을 떠나기 전에 직접 암호문으로 바꾸고, 돌려받은 뒤 직접 푸는 방식이다. 저장하는 쪽은 원문을 볼 수 없다.",
+      "answers": [["클라이언트 측 암호화", "Client-side encryption", "클라이언트 사이드 암호화", "CSE", "클라이언트 암호화"]],
+      "cloze": ["평문"],
+      "keywords": [["보내기 전", "떠나기 전", "업로드 전"], ["직접", "애플리케이션", "내 프로그램"], ["평문", "원문", "필드"]],
+      "ox": {
+        "true": "이 방식으로 올린 객체는 저장소 관리 권한만 있고 키가 없는 사람에게는 암호문으로만 보인다.",
+        "false": "이 방식은 S3가 객체를 받은 다음 디스크에 쓰기 직전에 암호화한다."
+      },
+      "example": "의료 기업의 규정상 환자 정보의 원문이 AWS 서비스 어디에도 닿으면 안 된다. 업로드 프로그램에 암호화 SDK를 넣으려 한다.",
+      "transfer": "결제 서비스가 DynamoDB에 주문을 저장할 때 카드 번호 항목만 애플리케이션에서 먼저 암호문으로 바꾼다. 테이블 관리자는 그 값을 읽을 수 없어야 한다.",
+      "distractors": ["s3-server-side-encryption", "encryption-in-transit", "log-data-protection", "cloudhsm"],
+      "exclude": ["envelope-encryption"],
+      "related": ["envelope-encryption", "s3-server-side-encryption"],
+      "ref": "https://docs.aws.amazon.com/encryption-sdk/latest/developer-guide/introduction.html"
+    },
+    {
+      "id": "encryption-in-transit",
+      "definition": "네트워크를 오가는 데이터를 TLS로 암호화해 중간에서 엿보거나 바꾸지 못하게 하는 보호 방식이다.",
+      "detail": "S3는 버킷 정책에서 aws:SecureTransport가 false인 요청을 거부해 HTTPS를 강제한다. 디스크에 저장한 데이터를 보호하는 저장 시 암호화와는 별개이므로 둘 다 필요할 수 있다.",
+      "clue": "네트워크를 지나는 동안 데이터를 TLS로 보호해 도청과 변조를 막는 것이다. 평문 HTTP 요청은 정책 조건으로 거부한다.",
+      "answers": [["전송 중 암호화", "Encryption in transit", "전송 중 데이터 암호화", "전송 구간 암호화", "in-transit encryption"]],
+      "cloze": ["TLS"],
+      "keywords": [["TLS", "HTTPS", "SSL"], ["전송", "네트워크", "오가", "지나"], ["SecureTransport", "강제", "거부", "엿보", "도청"]],
+      "ox": {
+        "true": "버킷 정책의 aws:SecureTransport 조건으로 HTTP 요청을 거부할 수 있다.",
+        "false": "S3 객체에 SSE-KMS를 설정하면 HTTP로 보낸 요청의 본문도 네트워크에서 암호화된다."
+      },
+      "example": "보안 점검에서 일부 내부 프로그램이 HTTP로 버킷에 파일을 올리는 것이 발견됐다. 암호화되지 않은 연결로 온 요청은 모두 거절해야 한다.",
+      "transfer": "원격 진료 앱과 서버 사이에서 환자의 메시지를 같은 와이파이의 누군가가 가로채 읽지 못하게 해야 한다. 로드 밸런서에 HTTPS 리스너만 두었다.",
+      "distractors": ["s3-server-side-encryption", "client-side-encryption", "envelope-encryption", "certificate-manager"],
+      "exclude": ["certificate-manager"],
+      "related": ["certificate-manager", "s3-server-side-encryption"],
+      "ref": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryptionInTransit.html"
+    },
+    {
+      "id": "secrets-manager",
+      "definition": "데이터베이스 암호나 API 키 같은 비밀 값을 암호화해 보관하고, 일정에 따라 자동으로 교체해 주는 서비스이다.",
+      "detail": "자동 교체와 RDS 연동, 리소스 정책을 통한 교차 계정 공유가 필요하면 고른다. 비밀마다 요금이 붙으므로 호출 비용과 지연은 클라이언트 캐싱으로 줄인다.",
+      "clue": "DB 암호나 API 키를 암호화해 두고 정한 주기마다 값을 알아서 바꿔 주는 보관 서비스이다. 코드는 실행 중에 꺼내 쓴다.",
+      "answers": [["AWS Secrets Manager", "Secrets Manager", "시크릿 매니저", "시크릿 관리자"]],
+      "cloze": ["자동으로 교체"],
+      "keywords": [["비밀", "암호", "자격 증명", "API 키"], ["교체", "로테이션", "바꿔", "바꾼"], ["암호화", "교차 계정", "캐싱"]],
+      "ox": {
+        "true": "교체 함수를 이용해 RDS 데이터베이스의 암호를 정해진 주기로 자동 변경할 수 있다.",
+        "false": "값을 읽은 애플리케이션은 교체 뒤에도 예전 값을 계속 캐시해 두는 것이 권장된다."
+      },
+      "example": "코드에 적힌 운영 DB 암호를 없애고, 30일마다 암호가 바뀌어도 애플리케이션을 다시 배포하지 않게 하려 한다.",
+      "transfer": "물류 회사가 외부 배송 업체의 API 토큰을 한 계정에 두고 다른 계정의 함수도 읽게 하면서, 주기적으로 새 토큰으로 갱신하려 한다.",
+      "distractors": ["parameter-store", "kms-key-rotation", "appconfig", "lambda-environment"],
+      "exclude": [],
+      "related": ["parameter-store", "rds-proxy", "kms-key-policy"],
+      "ref": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html"
+    },
+    {
+      "id": "parameter-store",
+      "definition": "설정 값과 비밀 값을 /앱/환경/이름 같은 계층 경로로 저장하는 Systems Manager의 기능이다.",
+      "detail": "SecureString 유형은 KMS로 암호화하고 변경할 때마다 버전이 쌓이며, 표준 파라미터는 추가 요금이 없다. 내장 자동 교체가 없으므로 교체가 핵심 요구이면 Secrets Manager를 고른다.",
+      "clue": "환경별 설정 값을 /앱/환경/이름 같은 경로로 모아 두는 Systems Manager의 저장 기능이다. 민감한 값은 SecureString으로 암호화하고 버전을 남긴다.",
+      "answers": [["Parameter Store", "Systems Manager Parameter Store", "SSM Parameter Store", "파라미터 스토어", "파라미터 저장소"]],
+      "cloze": ["SecureString"],
+      "keywords": [["설정", "파라미터", "값"], ["계층", "경로"], ["securestring", "KMS", "버전", "요금", "무료"]],
+      "ox": {
+        "true": "GetParametersByPath를 쓰면 특정 경로 아래의 값을 한 번에 가져올 수 있다.",
+        "false": "SecureString으로 저장한 값은 서비스의 내장 일정에 따라 새 값으로 자동 교체된다."
+      },
+      "example": "개발, 검증, 운영 환경마다 다른 외부 주소와 기능 설정을 추가 비용 없이 한곳에 모아 두려 한다. 앱은 자기 환경의 경로만 읽는다.",
+      "transfer": "학원 관리 시스템의 함수들이 거의 바뀌지 않는 라이선스 키를 암호화해 저장해야 한다. 자동 갱신은 필요 없고 비용은 가장 낮아야 한다.",
+      "distractors": ["secrets-manager", "appconfig", "lambda-environment", "kms-key-policy"],
+      "exclude": [],
+      "related": ["secrets-manager", "appconfig"],
+      "ref": "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html"
+    },
+    {
+      "id": "certificate-manager",
+      "definition": "TLS 인증서를 발급하고 로드 밸런서, CloudFront, API Gateway 같은 AWS 서비스에 배포하며 갱신까지 관리하는 서비스이다.",
+      "detail": "공인 인증서는 도메인 검증을 유지하면 자동 갱신되지만, 가져온 외부 인증서는 자동 갱신되지 않는다. CloudFront용은 us-east-1에 있어야 하고, 내부 시스템이나 상호 TLS의 클라이언트 인증서에는 AWS Private CA를 쓴다.",
+      "clue": "HTTPS에 쓰는 증서를 발급해 로드 밸런서나 CDN에 붙이고 만료 전에 새로 갱신해 주는 서비스이다. CDN에 붙일 것은 us-east-1에서 받아야 한다.",
+      "answers": [["AWS Certificate Manager", "Certificate Manager", "ACM", "인증서 관리자"]],
+      "cloze": ["자동 갱신"],
+      "keywords": [["인증서"], ["갱신", "발급"], ["us-east-1", "TLS", "로드 밸런서", "private ca"]],
+      "ox": {
+        "true": "CloudFront에 사용자 도메인의 HTTPS를 적용할 인증서는 us-east-1 리전에서 요청하거나 가져와야 한다.",
+        "false": "외부 업체에서 사서 가져온 인증서도 만료 전에 AWS가 알아서 갱신해 준다."
+      },
+      "example": "웹 서비스 운영팀이 HTTPS 증서 만료를 놓쳐 장애를 겪었다. 도메인 소유만 확인해 두면 로드 밸런서의 증서가 알아서 새로 바뀌기를 원한다.",
+      "transfer": "여행사가 새 도메인을 CDN에 연결하는데, 서울 리전에서 만든 증서가 선택 목록에 나타나지 않는다. 버지니아 북부에서 다시 받아야 한다.",
+      "distractors": ["secrets-manager", "cloudhsm", "kms-key-rotation", "parameter-store"],
+      "exclude": [],
+      "related": ["encryption-in-transit", "cloudfront-caching", "application-load-balancer"],
+      "ref": "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html"
+    },
+    {
+      "id": "cloudhsm",
+      "definition": "내 VPC에 전용 하드웨어 보안 모듈을 두고 암호화 키를 고객이 단독으로 관리하는 서비스이다.",
+      "detail": "AWS는 장비를 운영할 뿐 키에 접근할 수 없고, PKCS #11·JCE·CNG 같은 표준 인터페이스로 쓴다. 전용 장비나 키의 독점 관리를 요구하지 않으면 운영이 간단한 AWS KMS를 고른다.",
+      "clue": "나만 쓰는 암호 처리 장비를 VPC에 두고 키를 내가 전부 관리하는 서비스이다. 제공 업체도 키를 볼 수 없으며 PKCS #11 같은 표준 방식으로 연결한다.",
+      "answers": [["AWS CloudHSM", "CloudHSM", "클라우드 HSM"]],
+      "cloze": ["PKCS #11"],
+      "keywords": [["전용", "하드웨어", "장비"], ["단독", "독점", "고객", "내가"], ["PKCS", "표준", "HSM"]],
+      "ox": {
+        "true": "HSM의 사용자 자격 증명을 모두 잃으면 AWS가 대신 키를 꺼내 줄 수 없다.",
+        "false": "CloudHSM은 여러 고객이 함께 쓰는 장비에서 AWS 직원이 키를 대신 관리해 주는 서비스이다."
+      },
+      "example": "은행 감독 규정이 다른 고객과 공유하지 않는 암호 장비에 키를 두고, AWS도 접근할 수 없어야 한다고 요구한다.",
+      "transfer": "전자 서명 업체가 기존에 PKCS #11 라이브러리로 사내 장비를 부르던 프로그램을 거의 그대로 AWS로 옮기려 한다. 서명 키는 직접 통제해야 한다.",
+      "distractors": ["kms-key-policy", "secrets-manager", "certificate-manager", "client-side-encryption"],
+      "exclude": [],
+      "related": ["envelope-encryption", "kms-key-rotation"],
+      "ref": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html"
+    },
+    {
+      "id": "log-data-protection",
+      "definition": "CloudWatch Logs에 들어오는 로그에서 이메일, 카드 번호 같은 민감한 값을 찾아 가려서 보여 주는 정책이다.",
+      "detail": "로그 그룹이나 계정 단위로 걸며, logs:Unmask 권한이 있는 사람만 원문을 볼 수 있다. 정책을 건 뒤에 수집한 로그에만 적용된다.",
+      "clue": "수집되는 애플리케이션 기록 속의 이메일이나 카드 번호를 알아채 별표로 가려 주는 설정이다. 특별한 권한이 있는 사람만 원문을 본다.",
+      "answers": [["로그 데이터 보호 정책", "CloudWatch Logs data protection policy", "CloudWatch Logs 데이터 보호", "로그 데이터 보호", "data protection policy", "데이터 보호 정책"]],
+      "cloze": ["logs:Unmask"],
+      "keywords": [["로그", "기록"], ["가려", "가리", "마스킹"], ["민감", "개인", "카드", "unmask"]],
+      "ox": {
+        "true": "가려진 값의 원문을 보려면 해당 로그를 읽는 권한 외에 가림을 해제하는 권한이 필요하다.",
+        "false": "이 설정을 켜면 이미 저장돼 있던 과거 로그의 민감한 값도 소급해서 가려진다."
+      },
+      "example": "함수가 오류를 남기면서 고객 이메일을 그대로 출력한다. 코드를 고치기 전에도 앞으로 쌓이는 기록에서 운영자가 그 값을 보지 못하게 하려 한다.",
+      "transfer": "콜센터 시스템의 진단 기록에 카드 번호가 섞인다. 사고 조사 담당자 몇 명만 원문을 확인하고 나머지 개발자에게는 가려진 값이 보여야 한다.",
+      "distractors": ["macie", "client-side-encryption", "structured-logging", "sensitive-info-filter"],
+      "exclude": [],
+      "related": ["macie", "structured-logging"],
+      "ref": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/mask-sensitive-log-data.html"
+    },
+    {
+      "id": "macie",
+      "definition": "머신 러닝과 패턴 일치로 S3에 저장된 개인정보 같은 민감 데이터를 찾아 알려 주는 서비스이다.",
+      "detail": "공개되었거나 외부 계정과 공유된 버킷 같은 보안 상태도 함께 알려 준다. 대상은 S3이며, 로그 속 값을 가리거나 위협 활동을 탐지하는 일은 다른 서비스가 맡는다.",
+      "clue": "버킷에 쌓인 파일을 훑어 주민번호나 신용카드 번호 같은 개인정보가 어디 있는지 찾아 주는 서비스이다.",
+      "answers": [["Amazon Macie", "Macie", "메이시"]],
+      "cloze": ["S3"],
+      "keywords": [["S3", "버킷"], ["개인정보", "민감", "PII"], ["찾", "탐지", "식별", "분류"]],
+      "ox": {
+        "true": "Macie의 탐지 결과를 EventBridge로 받아 후속 조치를 자동화할 수 있다.",
+        "false": "Macie는 EC2 인스턴스의 운영체제 패키지 취약점을 검사해 등급을 매긴다."
+      },
+      "example": "회사가 수년간 쌓은 파일 수백만 개 중 어디에 여권 번호가 들어 있는지 모른다. 버킷을 훑어 위치를 보고해 주기를 원한다.",
+      "transfer": "대학이 연구 자료 저장소를 외부와 공유하기 전에, 올라간 객체에 학생의 개인정보가 섞여 있는지 자동으로 확인하려 한다.",
+      "distractors": ["guardduty", "inspector", "log-data-protection", "aws-config"],
+      "exclude": [],
+      "related": ["s3-block-public-access", "log-data-protection", "guardduty"],
+      "ref": "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html"
+    },
+    {
+      "id": "s3-block-public-access",
+      "definition": "버킷 정책이나 ACL이 어떻게 되어 있든 S3 데이터가 인터넷에 공개되지 않도록 막는 설정이다.",
+      "detail": "계정 전체나 버킷 단위로 켜며 새 버킷은 기본으로 켜져 있다. 누가 실수로 공개 정책을 붙여도 뚫리지 않게 하는 안전장치로, 특정 사용자의 권한을 나누는 정책과는 다르다.",
+      "clue": "누가 실수로 모두에게 읽기를 열어도 외부 공개를 무효로 만드는 안전장치이다. 계정 전체나 저장소 하나 단위로 켠다.",
+      "answers": [["S3 퍼블릭 액세스 차단", "S3 Block Public Access", "퍼블릭 액세스 차단", "Block Public Access", "BPA", "퍼블릭 액세스 블록"]],
+      "cloze": ["공개", "인터넷에 공개"],
+      "keywords": [["공개", "퍼블릭"], ["차단", "막", "무효"], ["계정", "버킷", "ACL", "실수"]],
+      "ox": {
+        "true": "계정 수준에서 켜면 버킷마다 따로 설정하지 않아도 그 계정의 버킷에 적용된다.",
+        "false": "이 설정을 켜면 같은 계정의 IAM 역할도 객체를 읽을 수 없게 된다."
+      },
+      "example": "개발자가 시험하다가 버킷을 모두에게 열어 고객 파일이 노출된 적이 있다. 앞으로는 어느 누가 그런 문장을 써도 계정 안에서 외부 공개가 되지 않게 하려 한다.",
+      "transfer": "시청의 문서 보관 저장소는 절대 익명 접근이 없어야 한다. 오래된 객체 ACL에 전체 읽기가 남아 있어도 효력이 없도록 한 번에 막는다.",
+      "distractors": ["origin-access-control", "s3-object-lock", "resource-based-policy", "macie"],
+      "exclude": [],
+      "related": ["origin-access-control", "resource-based-policy", "macie"],
+      "ref": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html"
+    },
+    {
+      "id": "s3-object-lock",
+      "definition": "정한 보존 기간 동안 객체 버전을 삭제하거나 덮어쓰지 못하게 하는 WORM 방식의 S3 기능이다.",
+      "detail": "규정 준수 모드는 루트 사용자도 기간을 줄이거나 지울 수 없고, 거버넌스 모드는 특별 권한이 있으면 해제할 수 있다. 법적 보존은 기간 없이 해제할 때까지 유지되며, 버전 관리가 켜져 있어야 한다.",
+      "clue": "정해 둔 기간에는 저장한 파일 버전을 지우거나 바꿀 수 없게 하는 WORM 기능이다. 엄격한 모드와 예외 권한을 허용하는 모드가 있다.",
+      "answers": [["S3 객체 잠금", "S3 Object Lock", "객체 잠금", "Object Lock", "오브젝트 락"]],
+      "cloze": ["WORM"],
+      "keywords": [["삭제", "덮어쓰", "지우", "바꿀"], ["보존", "기간", "WORM"], ["규정 준수", "거버넌스", "법적 보존", "compliance"]],
+      "ox": {
+        "true": "거버넌스 모드로 잠근 객체 버전은 우회 권한을 가진 사용자가 삭제할 수 있다.",
+        "false": "규정 준수 모드의 보존 기간은 계정의 루트 사용자라면 줄일 수 있다."
+      },
+      "example": "증권사의 거래 기록은 7년 동안 관리자 누구도 지우거나 고칠 수 없어야 한다. 파일은 S3에 저장한다.",
+      "transfer": "소송이 진행 중인 회사가 관련 이메일 보관 파일을 언제 끝날지 모르는 동안 삭제되지 않게 묶어 두려 한다. 사건이 끝나면 담당자가 푼다.",
+      "distractors": ["s3-versioning", "s3-lifecycle", "aws-backup", "s3-block-public-access"],
+      "exclude": [],
+      "related": ["s3-versioning", "aws-backup"],
+      "ref": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html"
+    },
+    {
+      "id": "s3-versioning",
+      "definition": "같은 키의 객체를 덮어쓰거나 삭제해도 이전 버전을 남겨 두는 버킷 설정이다.",
+      "detail": "버전 ID 없이 삭제하면 삭제 마커만 생기므로 마커를 지우면 되살아난다. MFA Delete를 켜면 버전을 영구 삭제할 때 추가 인증을 요구하며, 쌓인 옛 버전은 수명 주기 규칙으로 정리한다.",
+      "clue": "같은 이름으로 다시 올리거나 지워도 옛 내용을 남겨 두는 버킷 설정이다. 삭제하면 표시만 붙으므로 표시를 없애면 파일이 되살아난다.",
+      "answers": [["S3 버전 관리", "S3 Versioning", "버전 관리", "versioning", "S3 버저닝", "버저닝"]],
+      "cloze": ["삭제 마커"],
+      "keywords": [["이전 버전", "옛", "버전"], ["덮어", "삭제", "지"], ["마커", "표시", "복구", "되살"]],
+      "ox": {
+        "true": "한 번 켠 버전 기능은 끌 수는 없고 일시 중지만 할 수 있다.",
+        "false": "버전 ID 없이 객체를 삭제하면 모든 버전이 영구히 지워진다."
+      },
+      "example": "직원이 공유 저장소의 견적서를 잘못된 파일로 덮어써 원래 내용이 사라졌다. 앞으로는 이런 실수를 바로 되돌릴 수 있어야 한다.",
+      "transfer": "블로그 운영자가 배치 작업의 버그로 이미지가 삭제되는 일에 대비하려 한다. 지워진 것처럼 보여도 표시 하나를 제거하면 돌아오기를 원한다.",
+      "distractors": ["s3-object-lock", "s3-replication", "s3-lifecycle", "point-in-time-recovery"],
+      "exclude": [],
+      "related": ["s3-object-lock", "s3-lifecycle", "s3-replication"],
+      "ref": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html"
+    },
+    {
+      "id": "aws-backup",
+      "definition": "EBS, RDS, DynamoDB, EFS 등 여러 AWS 서비스의 백업을 한곳에서 일정과 보존 규칙으로 관리하는 서비스이다.",
+      "detail": "백업 계획을 태그로 대상에 적용하고 다른 리전·계정으로 복사할 수 있다. 볼트 잠금을 걸면 보존 기간 안에 복구 지점을 지우지 못하게 할 수 있다.",
+      "clue": "디스크, 데이터베이스, 파일 시스템의 사본 만들기를 한 계획으로 모아 일정과 보존 기간을 관리하는 서비스이다. 다른 리전이나 계정으로도 복사한다.",
+      "answers": [["AWS Backup", "AWS 백업"]],
+      "cloze": ["볼트 잠금"],
+      "keywords": [["여러", "한곳", "중앙"], ["일정", "계획", "보존"], ["복사", "볼트", "태그"]],
+      "ox": {
+        "true": "백업 계획에서 태그로 대상을 지정하면 같은 태그를 단 새 리소스도 백업 대상이 된다.",
+        "false": "AWS Backup은 EC2에 붙은 디스크만 백업할 수 있고 데이터베이스는 다룰 수 없다."
+      },
+      "example": "서비스마다 따로 짠 스냅샷 스크립트를 없애고, 태그가 붙은 모든 리소스를 매일 보관해 90일 유지하는 규칙 하나로 통일하려 한다.",
+      "transfer": "랜섬웨어에 대비하는 병원이 EFS와 RDS의 사본을 별도 계정에 보내고, 관리자도 보존 기간 전에는 지우지 못하게 잠그려 한다.",
+      "distractors": ["dr-backup-restore", "s3-object-lock", "s3-versioning", "point-in-time-recovery"],
+      "exclude": ["dr-backup-restore"],
+      "related": ["dr-backup-restore", "point-in-time-recovery", "s3-object-lock"],
+      "ref": "https://docs.aws.amazon.com/aws-backup/latest/devguide/whatisbackup.html"
+    },
+    {
+      "id": "security-group",
+      "definition": "인스턴스의 네트워크 인터페이스에 붙어 들어오고 나가는 트래픽을 허용 규칙으로 통제하는 상태 저장 가상 방화벽이다.",
+      "detail": "허용 규칙만 있고 거부 규칙은 없으며, 들어온 요청의 응답은 나가는 규칙과 상관없이 통과한다. IP 대신 다른 그룹을 출발지로 지정해 계층 사이만 열 수 있다.",
+      "clue": "서버의 네트워크 카드에 붙는 가상 방화벽으로, 허용할 것만 적고 응답은 자동으로 통과시킨다. 다른 묶음을 출발지로 참조할 수 있다.",
+      "answers": [["보안 그룹", "Security group", "SG", "시큐리티 그룹"]],
+      "cloze": ["허용 규칙만", "상태 저장"],
+      "keywords": [["인스턴스", "인터페이스", "서버"], ["상태 저장", "응답"], ["허용", "참조"]],
+      "ox": {
+        "true": "인바운드로 443을 허용하면 그 연결의 응답은 아웃바운드 규칙이 없어도 나간다.",
+        "false": "특정 IP 주소를 막으려면 이 방화벽에 거부 규칙을 추가하면 된다."
+      },
+      "example": "DB 서버는 오직 웹 서버들에서 오는 3306 포트만 받아야 한다. 웹 서버는 자동 확장으로 IP가 계속 바뀐다.",
+      "transfer": "사내 도구를 돌리는 EC2 한 대에 사무실 주소에서 오는 SSH만 열고 싶다. 돌아가는 패킷용 규칙은 따로 쓰고 싶지 않다.",
+      "distractors": ["network-acl", "aws-waf", "network-firewall", "vpc-subnet-design"],
+      "exclude": [],
+      "related": ["network-acl", "vpc-subnet-design"],
+      "ref": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"
+    },
+    {
+      "id": "network-acl",
+      "definition": "서브넷 경계에서 들어오고 나가는 트래픽을 번호 순서의 허용·거부 규칙으로 거르는 상태 비저장 방화벽이다.",
+      "detail": "상태를 기억하지 않으므로 응답이 나갈 임시 포트까지 따로 허용해야 한다. 특정 IP 대역을 서브넷 전체에서 명시적으로 차단할 때 쓴다.",
+      "clue": "서브넷 입구에서 번호가 낮은 규칙부터 적용해 허용하거나 거부하는 필터이다. 연결을 기억하지 않아 돌아가는 방향도 따로 열어야 한다.",
+      "answers": [["네트워크 ACL", "Network ACL", "NACL", "네트워크 액세스 제어 목록", "network access control list"]],
+      "cloze": ["서브넷"],
+      "keywords": [["서브넷"], ["상태 비저장", "기억하지", "임시 포트"], ["거부", "차단", "번호"]],
+      "ox": {
+        "true": "낮은 번호의 거부 규칙에 걸린 트래픽은 뒤의 허용 규칙이 있어도 차단된다.",
+        "false": "인바운드를 허용한 연결의 응답은 아웃바운드 규칙 없이도 자동으로 허용된다."
+      },
+      "example": "공격이 들어오는 IP 대역 하나를 퍼블릭 서브넷의 모든 서버에서 당장 막아야 한다. 서버별 허용 목록으로는 거부를 적을 수 없다.",
+      "transfer": "교육 기업이 규칙을 추가한 뒤 웹 요청은 들어오는데 응답이 나가지 못한다. 서브넷 단위 필터에 높은 번호대 포트의 아웃바운드 허용이 빠져 있었다.",
+      "distractors": ["security-group", "aws-waf", "network-firewall", "vpc-subnet-design"],
+      "exclude": [],
+      "related": ["security-group", "vpc-subnet-design"],
+      "ref": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html"
+    },
+    {
+      "id": "aws-waf",
+      "definition": "HTTP 요청의 내용을 규칙으로 검사해 SQL 주입, 크로스 사이트 스크립팅 같은 웹 공격을 막는 웹 애플리케이션 방화벽이다.",
+      "detail": "CloudFront, Application Load Balancer, API Gateway 같은 리소스에 연결하며, 속도 기반 규칙으로 한 IP의 과도한 요청을 제한한다. 조직의 여러 계정에 같은 규칙을 배포하려면 Firewall Manager를 쓴다.",
+      "clue": "웹 요청의 주소, 헤더, 본문을 살펴 주입 공격을 걸러 내고 한 곳에서 몰아치는 호출을 제한하는 7계층 필터이다.",
+      "answers": [["AWS WAF", "WAF", "웹 애플리케이션 방화벽", "web application firewall"]],
+      "cloze": ["속도 기반 규칙"],
+      "keywords": [["HTTP", "웹", "요청"], ["SQL", "주입", "XSS", "스크립팅"], ["속도", "제한", "cloudfront", "ALB", "load balancer"]],
+      "ox": {
+        "true": "속도 기반 규칙으로 짧은 시간에 요청을 지나치게 많이 보내는 IP를 차단할 수 있다.",
+        "false": "WAF의 웹 ACL은 Network Load Balancer에 직접 연결해 TCP 트래픽을 검사할 수 있다."
+      },
+      "example": "로그인 화면에 한 IP에서 분당 수천 번 비밀번호를 대입하고, 검색 창에는 데이터베이스 명령이 섞인 입력이 들어온다. 로드 밸런서 앞에서 걸러야 한다.",
+      "transfer": "티켓 예매 사이트가 특정 국가의 요청을 막고 악성 스크립트가 담긴 게시글 전송을 차단하려 한다. 서버 코드는 바꾸지 않는다.",
+      "distractors": ["aws-shield", "security-group", "network-firewall", "network-acl"],
+      "exclude": [],
+      "related": ["aws-shield", "application-load-balancer"],
+      "ref": "https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html"
+    },
+    {
+      "id": "aws-shield",
+      "definition": "분산 서비스 거부(DDoS) 공격으로부터 AWS 리소스를 보호하는 서비스이다.",
+      "detail": "Standard는 추가 비용 없이 흔한 네트워크·전송 계층 공격을 막는다. Advanced는 유료이며 Shield 대응 팀(SRT) 지원, 상세한 가시성, 공격으로 늘어난 확장 비용의 보호를 제공한다.",
+      "clue": "엄청난 양의 트래픽으로 서비스를 마비시키려는 공격을 막아 준다. 유료 등급은 전문가 대응 팀과 늘어난 요금의 보전을 제공한다.",
+      "answers": [["AWS Shield", "Shield", "실드", "Shield Advanced"]],
+      "cloze": ["DDoS"],
+      "keywords": [["DDoS", "서비스 거부", "마비"], ["advanced", "유료", "standard"], ["대응 팀", "SRT", "비용"]],
+      "ox": {
+        "true": "Shield Standard는 별도 신청이나 추가 요금 없이 AWS 고객에게 적용된다.",
+        "false": "Shield Standard에 가입하면 공격 중에 Shield 대응 팀의 직접 지원을 받을 수 있다."
+      },
+      "example": "게임 출시 때마다 대량의 패킷 공격을 받은 회사가, 공격 중 AWS 전문가의 도움을 받고 그로 인해 늘어난 요금도 돌려받기를 원한다.",
+      "transfer": "선거 결과를 보도하는 방송사가 SYN 플러드 같은 용량 공격에도 사이트가 버티기를 원한다. 전담 대응 인력까지 계약하려 한다.",
+      "distractors": ["aws-waf", "guardduty", "network-firewall", "inspector"],
+      "exclude": [],
+      "related": ["aws-waf", "global-accelerator"],
+      "ref": "https://docs.aws.amazon.com/waf/latest/developerguide/shield-chapter.html"
+    },
+    {
+      "id": "network-firewall",
+      "definition": "VPC를 드나드는 트래픽을 상태 기반 규칙과 침입 방지 규칙으로 검사하는 관리형 네트워크 방화벽 서비스이다.",
+      "detail": "방화벽 엔드포인트를 거치도록 라우팅해 도메인 이름 필터링과 Suricata 호환 규칙을 적용한다. Gateway Load Balancer는 타사 방화벽 장비를 직접 운영해 끼워 넣을 때 쓴다.",
+      "clue": "VPC 전체의 드나드는 길목에 두는 관리형 검사 장치로, 허용할 도메인 목록과 Suricata 호환 규칙을 적용한다. 장비를 직접 운영하지 않는다.",
+      "answers": [["AWS Network Firewall", "Network Firewall", "네트워크 방화벽"]],
+      "cloze": ["Suricata"],
+      "keywords": [["VPC"], ["검사", "필터", "차단"], ["도메인", "suricata", "침입", "관리형"]],
+      "ox": {
+        "true": "라우팅 테이블을 조정해 아웃바운드 트래픽이 방화벽 엔드포인트를 지나게 해야 검사가 이루어진다.",
+        "false": "AWS Network Firewall은 타사 가상 방화벽 장비를 설치해야만 동작한다."
+      },
+      "example": "프라이빗 서브넷의 서버들이 인터넷으로 나갈 때 승인한 도메인만 접속하게 해야 한다. 방화벽 장비를 직접 관리하고 싶지는 않다.",
+      "transfer": "에너지 회사가 VPC 경계에서 패킷 내용을 살펴 알려진 침입 패턴을 차단하려 한다. 기존 오픈 소스 형식의 탐지 규칙을 그대로 가져와 쓰고 싶다.",
+      "distractors": ["security-group", "network-acl", "aws-waf", "nat-gateway"],
+      "exclude": [],
+      "related": ["network-acl", "aws-waf", "transit-gateway"],
+      "ref": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html"
+    },
+    {
+      "id": "guardduty",
+      "definition": "CloudTrail 이벤트, VPC 흐름 로그, DNS 로그 등을 분석해 계정과 워크로드의 의심스러운 활동을 탐지하는 위협 탐지 서비스이다.",
+      "detail": "에이전트나 로그 파이프라인을 직접 만들지 않고 켜기만 하면 된다. 탐지가 일이며 차단하지는 않으므로 EventBridge로 결과를 받아 대응을 자동화한다.",
+      "clue": "계정의 API 기록과 네트워크·도메인 질의 기록을 계속 분석해 탈취된 키나 채굴 같은 수상한 행동을 알려 주는 서비스이다.",
+      "answers": [["Amazon GuardDuty", "GuardDuty", "가드듀티"]],
+      "cloze": ["DNS 로그"],
+      "keywords": [["로그", "cloudtrail", "흐름"], ["위협", "의심", "이상", "악성"], ["탐지", "알려", "eventbridge"]],
+      "ox": {
+        "true": "VPC 흐름 로그를 따로 켜 두지 않아도 GuardDuty는 흐름 데이터를 분석할 수 있다.",
+        "false": "GuardDuty는 악성 IP로 향하는 연결을 보안 그룹 설정 없이 스스로 차단한다."
+      },
+      "example": "평소 쓰지 않는 나라에서 액세스 키가 사용되고, 한 서버가 가상화폐 채굴 도메인과 통신하는 것을 자동으로 알아차리고 싶다.",
+      "transfer": "보안 인력이 적은 협동조합이 별도 장비 없이 계정 전반의 비정상 행위를 계속 감시하고, 발견되면 담당자에게 알림을 보내려 한다.",
+      "distractors": ["inspector", "macie", "aws-config", "cloudtrail"],
+      "exclude": [],
+      "related": ["inspector", "macie", "eventbridge-rule"],
+      "ref": "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html"
+    },
+    {
+      "id": "inspector",
+      "definition": "EC2 인스턴스, ECR 컨테이너 이미지, Lambda 함수의 소프트웨어 취약점을 자동으로 검사하는 서비스이다.",
+      "detail": "알려진 CVE와 EC2의 의도치 않은 네트워크 노출을 찾아 위험 점수를 매기고, 새 취약점이 공개되면 다시 검사한다. 실제로 벌어지는 공격 행위를 탐지하는 GuardDuty와 구분한다.",
+      "clue": "서버, 컨테이너 이미지, 함수에 설치된 패키지에 알려진 CVE가 있는지 계속 점검해 위험도 순으로 보여 주는 서비스이다.",
+      "answers": [["Amazon Inspector", "Inspector", "인스펙터"]],
+      "cloze": ["취약점"],
+      "keywords": [["취약점", "CVE"], ["EC2", "ECR", "Lambda", "이미지"], ["검사", "점검", "스캔"]],
+      "ox": {
+        "true": "ECR에 올린 이미지는 새 CVE가 공개되면 다시 검사되도록 설정할 수 있다.",
+        "false": "Inspector는 S3 객체 안의 신용카드 번호를 찾아 분류한다."
+      },
+      "example": "배포 전에 올린 컨테이너 이미지에 알려진 보안 결함이 있는 라이브러리가 들었는지 자동으로 확인하려 한다.",
+      "transfer": "유통 회사가 서버 수백 대의 운영체제 패키지 중 패치가 필요한 CVE를 우선순위대로 뽑고 싶다. 사람이 일일이 접속하지 않는다.",
+      "distractors": ["guardduty", "macie", "aws-shield", "compute-optimizer"],
+      "exclude": [],
+      "related": ["guardduty", "ecr"],
+      "ref": "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html"
+    },
+    {
+      "id": "session-manager",
+      "definition": "인바운드 포트를 열거나 SSH 키를 배포하지 않고 브라우저나 CLI로 인스턴스 셸에 접속하게 하는 Systems Manager 기능이다.",
+      "detail": "SSM Agent와 인스턴스 역할이 필요하며 접속 권한은 IAM으로 통제하고 세션 내용을 로그로 남길 수 있다. 배스천 호스트를 대체하며, 프라이빗 서브넷은 VPC 엔드포인트로 연결할 수 있다.",
+      "clue": "22번 포트와 키 파일 없이 서버의 명령 창을 여는 방식이다. 누가 접속할지는 IAM으로 정하고 입력한 명령을 기록한다.",
+      "answers": [["Session Manager", "Systems Manager Session Manager", "SSM Session Manager", "세션 관리자", "세션 매니저"]],
+      "cloze": ["배스천 호스트"],
+      "keywords": [["포트", "SSH 키", "키 없"], ["IAM", "로그", "감사", "기록"], ["배스천", "접속", "셸"]],
+      "ox": {
+        "true": "퍼블릭 IP가 없는 인스턴스도 Systems Manager에 연결되면 접속할 수 있다.",
+        "false": "이 기능을 쓰려면 보안 그룹에서 22번 포트 인바운드를 열어야 한다."
+      },
+      "example": "감사 지적에 따라 점프 서버를 없애야 한다. 운영자는 여전히 프라이빗 서버에서 명령을 실행해야 하고, 누가 무엇을 쳤는지 남아야 한다.",
+      "transfer": "원격 근무하는 개발자들에게 키 파일을 나눠 주던 팀이, 퇴사자가 생겨도 IAM 권한만 거두면 서버 접속이 끊기게 하려 한다.",
+      "distractors": ["security-group", "site-to-site-vpn", "iam-identity-center", "interface-endpoint"],
+      "exclude": [],
+      "related": ["security-group", "interface-endpoint", "iam-role"],
+      "ref": "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "cmp-protection-secrets",
+      "terms": ["secrets-manager", "parameter-store"],
+      "a": "Secrets Manager",
+      "b": "Parameter Store",
+      "rows": [
+        ["값 자동 교체", "기본 기능으로 제공한다", "내장 기능이 없어 직접 만든다"],
+        ["요금", "저장하는 값마다 과금한다", "표준 등급은 추가 요금이 없다"],
+        ["알맞은 상황", "DB 암호를 주기적으로 바꿔야 할 때", "설정 값을 싸게 모아 둘 때"]
+      ],
+      "answer": "Secrets Manager는 자동 교체를 내장하고 비밀마다 요금이 있으며, Parameter Store는 설정 값을 저비용으로 보관하지만 자동 교체가 없다.",
+      "keywords": [["교체"], ["요금", "비용", "저비용", "설정"]]
+    },
+    {
+      "id": "cmp-protection-firewalls",
+      "terms": ["security-group", "network-acl"],
+      "a": "보안 그룹",
+      "b": "네트워크 ACL",
+      "rows": [
+        ["적용 위치", "네트워크 인터페이스", "서브넷"],
+        ["연결 상태", "기억해 응답을 자동 허용한다", "기억하지 않아 응답도 따로 허용한다"],
+        ["규칙 종류", "허용만 있다", "허용과 거부를 번호 순으로 평가한다"]
+      ],
+      "answer": "보안 그룹은 인터페이스에 적용되는 상태 저장 허용 전용 방화벽이고, 네트워크 ACL은 서브넷에 적용되는 상태 비저장 방화벽으로 거부 규칙을 쓸 수 있다.",
+      "keywords": [["인터페이스", "상태 저장", "허용"], ["서브넷", "상태 비저장", "거부"]]
+    },
+    {
+      "id": "cmp-protection-web-ddos",
+      "terms": ["aws-waf", "aws-shield"],
+      "a": "AWS WAF",
+      "b": "AWS Shield",
+      "rows": [
+        ["주로 막는 것", "SQL 주입 같은 요청 내용의 공격", "대량 트래픽으로 마비시키는 공격"],
+        ["동작 방식", "내가 만든 규칙으로 HTTP 요청을 검사한다", "네트워크·전송 계층을 자동으로 방어한다"],
+        ["알맞은 상황", "특정 패턴이나 IP의 요청을 골라 막을 때", "DDoS 대응 전문가의 지원이 필요할 때"]
+      ],
+      "answer": "WAF는 HTTP 요청 내용을 규칙으로 걸러 웹 공격을 막고, Shield는 DDoS 공격을 방어한다.",
+      "keywords": [["HTTP", "요청", "웹", "규칙"], ["DDoS"]]
+    },
+    {
+      "id": "cmp-protection-detect",
+      "terms": ["guardduty", "inspector"],
+      "a": "Amazon GuardDuty",
+      "b": "Amazon Inspector",
+      "rows": [
+        ["찾는 것", "지금 벌어지는 의심스러운 활동", "공격에 악용될 수 있는 소프트웨어 결함"],
+        ["보는 자료", "API 기록, 흐름 기록, DNS 질의", "설치된 패키지와 이미지, 함수 코드"],
+        ["알맞은 상황", "키가 도난당해 쓰이는지 알고 싶을 때", "패치가 필요한 CVE를 알고 싶을 때"]
+      ],
+      "answer": "GuardDuty는 로그를 분석해 위협 활동을 탐지하고, Inspector는 EC2·ECR·Lambda의 취약점을 검사한다.",
+      "keywords": [["위협", "활동", "로그"], ["취약점", "CVE"]]
+    },
+    {
+      "id": "cmp-protection-where-encrypt",
+      "terms": ["client-side-encryption", "s3-server-side-encryption"],
+      "a": "클라이언트 측 암호화",
+      "b": "S3 서버 측 암호화",
+      "rows": [
+        ["암호화하는 시점", "보내기 전에 앱에서", "받은 뒤 저장할 때"],
+        ["AWS가 원문을 보는가", "보지 못한다", "처리 과정에서 받는다"],
+        ["구현 부담", "SDK와 키 사용 코드가 필요하다", "버킷이나 요청 설정만으로 된다"]
+      ],
+      "answer": "클라이언트 측은 보내기 전에 앱이 암호화해 AWS가 원문을 보지 못하고, 서버 측은 S3가 받은 뒤 저장하면서 암호화한다.",
+      "keywords": [["보내기 전", "앱", "원문"], ["저장", "S3", "받은 뒤"]]
+    }
+  ],
+  "relations": [
+    {
+      "id": "rel-protection-defense",
+      "title": "보안 요구와 알맞은 서비스를 연결하세요",
+      "left": "서비스",
+      "right": "요구",
+      "pairs": [
+        { "left": "AWS WAF", "right": "웹 요청에 섞인 SQL 주입을 걸러 낸다", "term": "aws-waf" },
+        { "left": "AWS Shield Advanced", "right": "DDoS 때 대응 팀의 지원과 요금 보호를 받는다", "term": "aws-shield" },
+        { "left": "Amazon GuardDuty", "right": "탈취된 키의 수상한 사용을 로그에서 알아챈다", "term": "guardduty" },
+        { "left": "Amazon Inspector", "right": "컨테이너 이미지의 알려진 CVE를 찾는다", "term": "inspector" },
+        { "left": "Amazon Macie", "right": "버킷 파일 속 개인정보의 위치를 찾는다", "term": "macie" }
+      ]
+    },
+    {
+      "id": "rel-protection-s3",
+      "title": "S3 데이터 보호 기능과 목적을 연결하세요",
+      "left": "기능",
+      "right": "목적",
+      "pairs": [
+        { "left": "버전 관리", "right": "덮어쓴 파일의 이전 내용을 되찾는다", "term": "s3-versioning" },
+        { "left": "객체 잠금", "right": "정한 기간에는 누구도 지우지 못하게 보존한다", "term": "s3-object-lock" },
+        { "left": "퍼블릭 액세스 차단", "right": "실수로 인터넷에 공개되는 일을 막는다", "term": "s3-block-public-access" },
+        { "left": "서버 측 암호화", "right": "디스크에 기록할 때 알아서 읽을 수 없게 만든다", "term": "s3-server-side-encryption" }
+      ]
+    }
+  ]
+}
