@@ -1,0 +1,538 @@
+[
+ {
+  "id": "ld-d2-001",
+  "hash": "af9b85bbffc0",
+  "task": "2.1",
+  "level": 4,
+  "concepts": [
+   "sts-assume-role",
+   "iam-role"
+  ],
+  "q": "계정 111122223333의 Lambda 함수가 실행 역할 `sync-inventory-role`을 사용합니다. 이 함수는 다른 계정(444455556666)에 있는 역할 `catalog-read`의 자격 증명을 얻으려고 `AssumeRole`을 호출합니다. 호출은 `AccessDenied`로 실패하며, 실행 역할 세션이 해당 리소스에 `sts:AssumeRole`을 수행할 권한이 없다는 메시지가 나옵니다. `catalog-read`의 신뢰 정책은 아래와 같습니다.\n\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Principal\": { \"AWS\": \"arn:aws:iam::111122223333:root\" },\n      \"Action\": \"sts:AssumeRole\"\n    }\n  ]\n}\n```\n\n오류의 가장 가능성 높은 원인은 무엇입니까?",
+  "o": [
+   "신뢰 정책에 `:root`가 지정되어 있어 계정 111122223333의 루트 사용자만 역할을 맡을 수 있습니다.",
+   "`sync-inventory-role`에 `catalog-read`의 `sts:AssumeRole`을 허용하는 자격 증명 기반 정책이 없습니다.",
+   "호출하는 쪽이 Lambda 함수이므로 신뢰 정책의 보안 주체를 `lambda.amazonaws.com` 서비스로 지정해야 합니다.",
+   "`catalog-read` 역할에 대상 계정의 카탈로그 데이터 읽기를 허용하는 권한 정책이 없습니다."
+  ],
+  "why": [
+   "`:root`로 끝나는 ARN은 루트 사용자가 아니라 계정 전체를 뜻합니다. 계정 444455556666은 계정 111122223333을 신뢰하고, 어떤 보안 주체가 역할을 맡을지는 그 계정이 정하게 둡니다. 신뢰 설정은 맞고, 빠진 것은 호출하는 쪽의 권한입니다.",
+   "신뢰 정책에 계정을 지정하면 권한을 그 계정에 위임할 뿐입니다. 호출하는 보안 주체에게는 `Resource`에 대상 역할 ARN을 넣어 `sts:AssumeRole`을 허용하는 자격 증명 기반 정책이 따로 있어야 합니다. 이 정책이 없으면 신뢰 설정이 올바라도 STS가 호출을 거부합니다.",
+   "`lambda.amazonaws.com` 서비스 보안 주체는 Lambda 서비스가 실행 역할을 맡도록 그 역할의 신뢰 정책에 넣는 것입니다. 여기서 STS를 호출하는 것은 `sync-inventory-role` 세션이며, 이는 신뢰 정책이 이미 포함하는 계정 111122223333의 보안 주체입니다.",
+   "대상 역할의 권한은 역할을 맡은 뒤 임시 자격 증명으로 호출할 때 평가됩니다. 이 상황의 오류는 그보다 앞선 `AssumeRole` 호출 자체에서 발생합니다."
+  ],
+  "oc": [
+   null,
+   null,
+   "iam-role",
+   null
+  ],
+  "en": {
+   "q": "A Lambda function in account 111122223333 uses the execution role `sync-inventory-role`. The function calls `AssumeRole` to get credentials for the role `catalog-read`, which is in another account (444455556666). The call fails with `AccessDenied`, stating that the execution role session is not authorized to perform `sts:AssumeRole` on that resource. The trust policy of `catalog-read` is shown below.\n\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Principal\": { \"AWS\": \"arn:aws:iam::111122223333:root\" },\n      \"Action\": \"sts:AssumeRole\"\n    }\n  ]\n}\n```\n\nWhat is the MOST likely cause of the error?",
+   "o": [
+    "The trust policy specifies `:root`, which allows only the root user of account 111122223333 to assume the role.",
+    "The `sync-inventory-role` role has no identity-based policy that allows `sts:AssumeRole` on the `catalog-read` role.",
+    "The trust policy should name the `lambda.amazonaws.com` service as the principal, because the caller is a Lambda function.",
+    "The `catalog-read` role has no permissions policy that allows reading the catalog data in the destination account."
+   ],
+   "why": [
+    "An ARN that ends in `:root` represents the whole account, not the root user. Account 444455556666 trusts account 111122223333 and lets that account decide which principals can assume the role. The trust is correct; what is missing is permission on the caller's side.",
+    "When a trust policy names an account, it only delegates. The calling principal still needs an identity-based policy that allows `sts:AssumeRole` with the target role ARN in `Resource`. Without it, STS denies the call even though the trust is configured correctly.",
+    "The `lambda.amazonaws.com` service principal belongs in the trust policy of an execution role so that the Lambda service can assume it. Here the STS caller is the `sync-inventory-role` session, a principal of account 111122223333 that the trust policy already covers.",
+    "The permissions of the target role are evaluated only after the role is assumed, for calls made with the temporary credentials. The error in this scenario happens earlier, on the `AssumeRole` call itself."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-002",
+  "hash": "19b7eeef4de1",
+  "task": "2.1",
+  "level": 3,
+  "concepts": [
+   "resource-based-policy",
+   "s3-event-notifications"
+  ],
+  "q": "팀이 AWS CLI로 `invoice-uploads` 버킷에 이벤트 알림을 설정해, 객체가 생성될 때마다 `process-invoice` Lambda 함수를 호출하려고 합니다. 버킷과 함수는 같은 계정에 있고, Amazon S3에는 아직 함수를 호출할 권한이 없습니다.\n\n최소 권한으로 이 권한을 부여하는 변경은 무엇입니까?",
+  "o": [
+   "함수의 실행 역할에 `process-invoice` 함수 ARN에 대한 `lambda:InvokeFunction`을 허용하는 자격 증명 기반 정책을 만들어 연결합니다.",
+   "버킷 정책에 서비스 보안 주체 `lambda.amazonaws.com`의 `lambda:InvokeFunction`을 허용하는 문을 추가합니다.",
+   "`s3.amazonaws.com`을 신뢰하고 `lambda:InvokeFunction` 권한이 있는 IAM 역할을 만든 뒤 알림 구성에 지정합니다.",
+   "함수 리소스 기반 정책으로 `s3.amazonaws.com`에 `lambda:InvokeFunction`을 주고 `aws:SourceArn`, `aws:SourceAccount`를 겁니다."
+  ],
+  "why": [
+   "실행 역할은 함수 코드가 실행된 뒤 다른 서비스에서 할 수 있는 일을 정합니다. 누가 함수를 호출할 수 있는지는 정하지 않으므로 S3에는 여전히 권한이 없습니다.",
+   "버킷 정책은 S3 작업으로 버킷과 객체에 대한 접근을 제어합니다. 함수 호출 권한은 함수 쪽에 설정하며, 그 권한이 필요한 보안 주체는 Lambda가 아니라 S3입니다.",
+   "Lambda용 S3 알림 구성에는 함수 ARN, 이벤트, 필터를 지정할 뿐 IAM 역할을 넣는 항목이 없습니다. S3는 함수의 리소스 기반 정책을 근거로 함수를 호출합니다.",
+   "AWS 서비스가 함수를 호출하려면 함수의 리소스 기반 정책에 권한이 있어야 합니다(예: `add-permission`으로 추가). `aws:SourceArn`은 권한을 `invoice-uploads` 버킷으로 좁힙니다. 버킷 ARN에는 계정 ID가 없으므로 `aws:SourceAccount`로 팀 계정의 버킷인지 확인합니다."
+  ],
+  "oc": [
+   "iam-role",
+   null,
+   "iam-role",
+   null
+  ],
+  "en": {
+   "q": "A team is using the AWS CLI to configure an event notification on the `invoice-uploads` bucket that invokes the `process-invoice` Lambda function whenever an object is created. The bucket and the function are in the same account, and Amazon S3 does not yet have permission to invoke the function.\n\nWhich change grants this permission with least privilege?",
+   "o": [
+    "Attach to the function's execution role an identity-based policy that allows `lambda:InvokeFunction` on the ARN of the `process-invoice` function.",
+    "Add a statement to the bucket policy that allows `lambda:InvokeFunction` for the service principal `lambda.amazonaws.com`.",
+    "Create an IAM role that trusts `s3.amazonaws.com` and has `lambda:InvokeFunction`, and specify the role in the notification configuration.",
+    "Grant `lambda:InvokeFunction` to `s3.amazonaws.com` in the function's resource-based policy, with `aws:SourceArn` and `aws:SourceAccount`."
+   ],
+   "why": [
+    "The execution role defines what the function code can do in other services after it starts. It does not control who can invoke the function, so S3 would still lack permission.",
+    "A bucket policy controls access to the bucket and its objects with S3 actions. Permission to invoke the function is set on the function, and the principal that needs it is S3, not Lambda.",
+    "An S3 notification configuration for Lambda takes the function ARN, the events, and filters; it has no field for an IAM role. S3 invokes the function based on the function's resource-based policy.",
+    "An AWS service that invokes a function needs permission in the function's resource-based policy (for example, added with `add-permission`). `aws:SourceArn` limits the permission to the `invoice-uploads` bucket, and `aws:SourceAccount` ensures that the bucket belongs to the team's account, because a bucket ARN does not include an account ID."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-003",
+  "hash": "d75bc35ec7a3",
+  "task": "2.1",
+  "level": 3,
+  "concepts": [
+   "credential-chain",
+   "sts-assume-role"
+  ],
+  "q": "배포 스크립트가 인스턴스 프로파일이 연결된 Amazon EC2 인스턴스에서 AWS CLI를 사용합니다. `--profile prod`로 실행하는 명령은 다른 계정에서 `deploy-prod` 역할로 실행되어야 하며, 팀은 인스턴스에 액세스 키를 저장해서는 안 됩니다. `~/.aws/config` 파일에는 다음 부분이 있습니다.\n\n```text\n[profile prod]\nrole_arn = arn:aws:iam::444455556666:role/deploy-prod\nregion = sa-east-1\n<missing line>\n```\n\n빠진 줄에 들어갈 설정은 무엇입니까?",
+  "o": [
+   "`source_profile = default`",
+   "`mfa_serial = arn:aws:iam::111122223333:mfa/deploy`",
+   "`credential_source = Ec2InstanceMetadata`",
+   "`web_identity_token_file = /var/run/secrets/token`"
+  ],
+  "why": [
+   "`source_profile`은 자체 자격 증명이 들어 있는 다른 명명된 프로파일을 가리킵니다. 결국 인스턴스에 장기 액세스 키를 저장해야 하므로 조건에 어긋납니다.",
+   "`mfa_serial`은 역할을 맡는 호출에 MFA 코드를 더하는 설정이라 사람이 직접 입력해야 합니다. 원본 자격 증명을 어디서 가져올지는 알려 주지 않으며, 자동화 스크립트가 멈추게 됩니다.",
+   "`credential_source = Ec2InstanceMetadata`를 지정하면 CLI가 인스턴스 프로파일 역할의 임시 자격 증명으로 `role_arn`에 `sts:AssumeRole`을 호출합니다. 맡은 역할의 자격 증명은 캐시하고 갱신하며, 디스크에 액세스 키를 둘 필요가 없습니다.",
+   "`web_identity_token_file`은 OIDC 공급자의 토큰으로 역할을 맡을 때(`AssumeRoleWithWebIdentity`) 씁니다. 인스턴스 프로파일을 쓰는 EC2 인스턴스는 이런 토큰을 받지 않으므로 STS에 제시할 것이 없습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   "sts-assume-role"
+  ],
+  "en": {
+   "q": "A deployment script uses the AWS CLI on an Amazon EC2 instance that has an instance profile attached. Commands that run with `--profile prod` must run in another account with the `deploy-prod` role, and the team must not store access keys on the instance. The `~/.aws/config` file contains the following section.\n\n```text\n[profile prod]\nrole_arn = arn:aws:iam::444455556666:role/deploy-prod\nregion = sa-east-1\n<missing line>\n```\n\nWhich setting should replace the missing line?",
+   "o": [
+    "`source_profile = default`",
+    "`mfa_serial = arn:aws:iam::111122223333:mfa/deploy`",
+    "`credential_source = Ec2InstanceMetadata`",
+    "`web_identity_token_file = /var/run/secrets/token`"
+   ],
+   "why": [
+    "`source_profile` points to another named profile that must contain its own credentials. In practice, the team would have to store long-term access keys on the instance, which the scenario prohibits.",
+    "`mfa_serial` adds an MFA code to the call that assumes the role and requires interactive input. It does not say where the source credentials come from, and it would stall an automated script.",
+    "With `credential_source = Ec2InstanceMetadata`, the CLI uses the temporary credentials of the instance profile role to call `sts:AssumeRole` on `role_arn`. It caches and refreshes the assumed role credentials without any access keys on disk.",
+    "`web_identity_token_file` is used to assume a role with a token from an OIDC provider (`AssumeRoleWithWebIdentity`). An EC2 instance with an instance profile does not receive such a token, so there is nothing to present to STS."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-004",
+  "hash": "8d404f301d52",
+  "task": "2.3",
+  "level": 4,
+  "concepts": [
+   "bedrock-model-access"
+  ],
+  "q": "새로 만든 AWS 계정에서 Lambda 함수가 AWS Marketplace 제품 ID가 있는 서드 파티 Amazon Bedrock 모델에 `Converse`를 호출합니다. 이 모델은 해당 계정에서 사용한 적이 없습니다. 실행 역할은 필요한 리소스에 `bedrock:InvokeModel`을 이미 허용하지만 호출은 `AccessDeniedException`을 반환합니다. 보안 팀은 프로덕션 역할에 구독 권한을 주지 말라고 요구합니다.\n\n최소 권한으로 이 모델을 사용할 수 있게 하는 조치는 무엇입니까?",
+  "o": [
+   "`aws-marketplace:Subscribe`, `aws-marketplace:Unsubscribe`, `aws-marketplace:ViewSubscriptions` 권한 보유자가 모델을 한 번 호출합니다.",
+   "서드 파티 모델의 `Converse` 작업에는 두 호출 작업이 모두 필요하므로 실행 역할에 `bedrock:InvokeModelWithResponseStream`을 추가합니다.",
+   "함수의 실행 역할에 `Resource`가 `*`인 `aws-marketplace:Subscribe` 권한을 연결하고, 이후의 모델 호출에도 쓸 수 있도록 그 권한을 계속 그대로 유지합니다.",
+   "`bedrock-runtime`용 인터페이스 VPC 엔드포인트를 만들고 함수를 VPC에 연결한 뒤 엔드포인트 정책에서 모델 호출을 허용합니다."
+  ],
+  "why": [
+   "제품 ID가 있는 서버리스 모델을 처음 호출하면 Bedrock이 자동으로 활성화를 시도하며, 이때 호출자에게 AWS Marketplace 권한이 필요합니다. 계정마다 한 번만 하면 됩니다. 활성화한 뒤에는 `bedrock:InvokeModel`만으로 호출할 수 있어 프로덕션 역할에 구독 권한이 필요 없습니다.",
+   "`Converse`에는 `bedrock:InvokeModel`이 필요하고, `bedrock:InvokeModelWithResponseStream`은 `ConverseStream`이 쓰는 작업입니다. 이를 추가해도 이 계정에 빠져 있는 모델 활성화는 이루어지지 않습니다.",
+   "자동 활성화는 되겠지만, 계정에서 모델을 처음 쓸 때만 필요한 구독 권한이 프로덕션 역할에 남습니다. 보안 팀이 금지한 바로 그 상태입니다.",
+   "인터페이스 엔드포인트는 Bedrock까지의 네트워크 경로를 바꾸고, 엔드포인트 정책은 그 경로를 지나는 요청을 제한할 뿐입니다. 둘 다 계정에서 모델을 활성화하지 않으므로 `AccessDeniedException`의 원인이 남습니다."
+  ],
+  "oc": [
+   null,
+   "bedrock-inference-api",
+   null,
+   "bedrock-private-access"
+  ],
+  "en": {
+   "q": "In a newly created AWS account, a Lambda function calls `Converse` on a third-party Amazon Bedrock model that has an AWS Marketplace product ID and has never been used in the account. The execution role already allows `bedrock:InvokeModel` on the required resources, but the call returns `AccessDeniedException`. The security team requires that the production role not receive any subscription permissions.\n\nWhich action enables use of the model with least privilege?",
+   "o": [
+    "Have a principal with `aws-marketplace:Subscribe`, `aws-marketplace:Unsubscribe`, and `aws-marketplace:ViewSubscriptions` invoke the model once in the account.",
+    "Add `bedrock:InvokeModelWithResponseStream` to the execution role, because the `Converse` operation requires both invocation actions for third-party models.",
+    "Attach the `aws-marketplace:Subscribe` permission with `Resource` set to `*` to the function's execution role, and keep it for later invocations of the model.",
+    "Create an interface VPC endpoint for `bedrock-runtime`, connect the function to the VPC, and allow model invocation in the endpoint policy."
+   ],
+   "why": [
+    "On the first invocation of a serverless model that has a product ID, Bedrock tries to enable it automatically, which requires AWS Marketplace permissions on the caller. This is a one-time step for each account. After the model is enabled, it can be invoked with only `bedrock:InvokeModel`, so the production role needs no subscription permissions.",
+    "`Converse` requires `bedrock:InvokeModel`; `bedrock:InvokeModelWithResponseStream` is the action used by `ConverseStream`. Adding it does not complete the model enablement, which is what is missing in this account.",
+    "This would let automatic enablement work, but it leaves a subscription permission on the production role that is needed only the first time the model is used in the account. That is exactly what the security team prohibited.",
+    "An interface endpoint changes the network path to Bedrock, and an endpoint policy only restricts what passes through it. Neither enables the model in the account, which is the cause of the `AccessDeniedException`."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-005",
+  "hash": "e15071a5c91e",
+  "task": "2.1",
+  "level": 3,
+  "concepts": [
+   "cognito-identity-pool",
+   "cognito-user-pool"
+  ],
+  "q": "모바일 사진 앱이 Amazon Cognito 사용자 풀로 사용자를 인증합니다. 다음 버전은 AWS SDK를 사용해 기기에서 Amazon S3 버킷으로 이미지를 직접 업로드해야 합니다. 이때 임시 AWS 자격 증명을 사용해야 하며, 백엔드 엔드포인트를 새로 만들지 않아야 합니다.\n\n이 요구 사항을 충족하는 솔루션은 무엇입니까?",
+  "o": [
+   "S3에 보내는 각 `PutObject` 요청의 `Authorization` 헤더에 사용자 풀이 발급한 ID 토큰을 넣어 보냅니다.",
+   "사용자 풀에 IAM 역할을 연결한 그룹을 만들고, 사용자의 액세스 토큰으로 S3 요청에 서명합니다.",
+   "사용자 풀을 자격 증명 풀의 자격 증명 공급자로 설정하고, 인증된 사용자 역할의 자격 증명을 사용합니다.",
+   "버킷으로 권한을 제한한 IAM 사용자의 액세스 키를 만들어 앱 구성에 넣어 배포합니다."
+  ],
+  "why": [
+   "ID 토큰은 애플리케이션이나 권한 부여자에게 사용자를 알려 주는 JWT입니다. S3는 AWS 자격 증명과 Signature Version 4로 요청을 인증하며, 이 토큰으로 대신할 수 없습니다.",
+   "사용자 풀 그룹에 연결한 역할은 자격 증명 풀이 사용자의 토큰을 임시 자격 증명으로 바꿔 줄 때만 자격 증명이 됩니다. 액세스 토큰만으로는 AWS 서비스 호출에 서명할 수 없습니다.",
+   "자격 증명 풀은 사용자 풀 토큰을 임시 AWS 자격 증명으로 바꿔 주며, 그 권한은 인증된 사용자용 IAM 역할로 제한됩니다. 기기의 SDK는 이 자격 증명으로 백엔드를 거치지 않고 S3 호출에 서명합니다.",
+   "앱에 넣은 액세스 키는 모든 사용자가 똑같이 쓰는 장기 자격 증명이며 설치 패키지에서 꺼낼 수 있습니다. 임시 자격 증명을 써야 한다는 조건에 어긋납니다."
+  ],
+  "oc": [
+   "cognito-user-pool",
+   "cognito-user-pool",
+   null,
+   null
+  ],
+  "en": {
+   "q": "A mobile photo app authenticates users with an Amazon Cognito user pool. The next version must upload images directly from the device to an Amazon S3 bucket with the AWS SDK, using temporary AWS credentials and without creating new backend endpoints.\n\nWhich solution will meet these requirements?",
+   "o": [
+    "Send the ID token issued by the user pool in the `Authorization` header of each `PutObject` request to S3.",
+    "Create a group in the user pool with an associated IAM role, and sign the S3 requests with the user's access token.",
+    "Configure the user pool as an identity provider for an identity pool, and use the credentials of the authenticated role.",
+    "Generate an access key for an IAM user restricted to the bucket, and distribute it in the app configuration."
+   ],
+   "why": [
+    "The ID token is a JWT that identifies the user to an application or an authorizer. S3 authenticates requests with AWS credentials and Signature Version 4, and does not accept the token in their place.",
+    "A role associated with a user pool group becomes credentials only when an identity pool exchanges the user's token for temporary credentials. An access token alone cannot sign calls to AWS services.",
+    "The identity pool exchanges the user pool token for temporary AWS credentials that are limited by the IAM role for authenticated users. The SDK on the device uses them to sign calls to S3 with no intermediate backend.",
+    "An access key embedded in the app is a long-term credential that is the same for all users and can be extracted from the installed package. The scenario requires temporary credentials."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-006",
+  "hash": "33204a54d2c5",
+  "task": "2.1",
+  "level": 3,
+  "concepts": [
+   "iam-policy-evaluation",
+   "cognito-identity-pool"
+  ],
+  "q": "웹 애플리케이션이 Amazon Cognito 자격 증명 풀에서 AWS 자격 증명을 얻어 DynamoDB 테이블 `Notes`에 접근합니다. 이 테이블의 파티션 키에는 항목 소유자의 자격 증명 ID(identity ID)가 저장됩니다. 인증된 사용자 역할에는 아래 정책이 연결되어 있습니다.\n\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": [\n        \"dynamodb:GetItem\",\n        \"dynamodb:Query\",\n        \"dynamodb:PutItem\",\n        \"dynamodb:UpdateItem\"\n      ],\n      \"Resource\": \"arn:aws:dynamodb:sa-east-1:111122223333:table/Notes\",\n      \"Condition\": {\n        \"ForAllValues:StringEquals\": {\n          \"CONDITION_KEY\": [\"${cognito-identity.amazonaws.com:sub}\"]\n        }\n      }\n    }\n  ]\n}\n```\n\n각 사용자가 자신의 항목만 읽고 쓸 수 있게 하려면 `CONDITION_KEY` 자리에 어떤 조건 키를 넣어야 합니까?",
+  "o": [
+   "`dynamodb:LeadingKeys`",
+   "`dynamodb:Attributes`",
+   "`dynamodb:Select`",
+   "`dynamodb:ReturnValues`"
+  ],
+  "why": [
+   "`dynamodb:LeadingKeys`는 요청 대상 항목의 파티션 키 값을 나타냅니다. `ForAllValues:StringEquals`와 `${cognito-identity.amazonaws.com:sub}` 변수를 함께 쓰면 파티션 키가 호출자의 자격 증명 ID인 항목만 다룰 수 있습니다. 현재 문서는 `dynamodb:LeadingKeys`가 `false`인 `Null` 조건도 추가하도록 권장합니다. `ForAllValues`는 `Scan`처럼 요청에 이 키가 없으면 참이 되기 때문인데, 이 정책은 `Scan`을 허용하지 않습니다.",
+   "`dynamodb:Attributes`는 요청이 접근하는 최상위 속성 목록입니다. 속성(열)을 보여 주거나 숨길 때 쓰며, 사용자가 접근할 수 있는 항목을 제한하지는 않습니다.",
+   "`dynamodb:Select`는 요청의 `Select` 매개변수를 나타내며, 예를 들어 `SPECIFIC_ATTRIBUTES`를 강제할 때 씁니다. 속성 제한을 보완할 뿐 파티션 키를 사용자 ID와 비교하지 않습니다.",
+   "`dynamodb:ReturnValues`는 요청의 `ReturnValues` 매개변수를 나타내며, 쓰기 작업이 항목 전체를 반환하지 못하게 할 때 씁니다. 자기 항목만 접근하도록 제한하지는 않습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "A web application obtains AWS credentials from an Amazon Cognito identity pool and accesses the DynamoDB table `Notes`, whose partition key stores the identity ID of the item owner. The following policy is attached to the role for authenticated users.\n\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": [\n        \"dynamodb:GetItem\",\n        \"dynamodb:Query\",\n        \"dynamodb:PutItem\",\n        \"dynamodb:UpdateItem\"\n      ],\n      \"Resource\": \"arn:aws:dynamodb:sa-east-1:111122223333:table/Notes\",\n      \"Condition\": {\n        \"ForAllValues:StringEquals\": {\n          \"CONDITION_KEY\": [\"${cognito-identity.amazonaws.com:sub}\"]\n        }\n      }\n    }\n  ]\n}\n```\n\nWhich condition key should replace `CONDITION_KEY` so that each user can read and write only their own items?",
+   "o": [
+    "`dynamodb:LeadingKeys`",
+    "`dynamodb:Attributes`",
+    "`dynamodb:Select`",
+    "`dynamodb:ReturnValues`"
+   ],
+   "why": [
+    "`dynamodb:LeadingKeys` represents the partition key values of the items in the request. With `ForAllValues:StringEquals` and the `${cognito-identity.amazonaws.com:sub}` variable, the policy allows operations only on items whose partition key is the caller's identity ID. Current documentation also recommends adding a `Null` condition that sets `dynamodb:LeadingKeys` to `false`, because `ForAllValues` evaluates to true when the key is absent from the request, as in a `Scan`, which this policy does not allow.",
+    "`dynamodb:Attributes` lists the top-level attributes accessed by the request. It is used to expose or hide attributes (columns), not to limit which items a user can reach.",
+    "`dynamodb:Select` represents the `Select` parameter of the request, for example to require `SPECIFIC_ATTRIBUTES`. It complements attribute restrictions and does not compare the partition key with the user's identity.",
+    "`dynamodb:ReturnValues` represents the `ReturnValues` parameter of the request and is used to prevent a write from returning the entire item. It does not restrict access to the user's own items."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-007",
+  "hash": "9a9262dc7996",
+  "task": "2.1",
+  "level": 3,
+  "concepts": [
+   "api-authorizer",
+   "cognito-identity-pool"
+  ],
+  "q": "싱글 페이지 애플리케이션이 Amazon Cognito 자격 증명 풀에서 임시 AWS 자격 증명을 얻습니다. Amazon API Gateway REST API의 메서드는 권한 부여 유형이 `AWS_IAM`으로 설정되어 있습니다.\n\nAPI 호출이 허용되려면 애플리케이션과 인증된 사용자 역할에 무엇이 필요합니까?",
+  "o": [
+   "애플리케이션은 호출마다 `Authorization` 헤더에 사용자의 ID 토큰을 보내고, 역할은 `execute-api:Invoke`를 허용해야 합니다.",
+   "애플리케이션은 호출마다 `x-api-key` 헤더에 사용자의 자격 증명 ID를 보내고, 역할은 `apigateway:GET`을 허용해야 합니다.",
+   "애플리케이션은 서명 없이 `X-Amz-Security-Token` 헤더에 세션 토큰을 보내고, 역할은 `execute-api:Invoke`를 허용해야 합니다.",
+   "애플리케이션은 임시 자격 증명으로 호출마다 Signature Version 4 서명을 하고, 역할은 `execute-api:Invoke`를 허용해야 합니다."
+  ],
+  "why": [
+   "`Authorization` 헤더에 ID 토큰을 보내는 것은 `COGNITO_USER_POOLS` 권한 부여자가 기대하는 방식입니다. `AWS_IAM`을 쓰면 API Gateway는 AWS 자격 증명으로 만든 서명을 찾으므로 JWT만 담긴 호출은 거부합니다.",
+   "`x-api-key` 헤더에는 사용량 계획의 API 키를 담으며, API 키는 사용량을 측정하고 제한할 뿐 호출자를 인증하지 않습니다. `apigateway:GET`은 메서드 실행이 아니라 API Gateway 관리 API의 권한입니다.",
+   "임시 자격 증명을 쓸 때 세션 토큰은 요청에 함께 보내지만 서명을 대신하지는 않습니다. 보안 액세스 키로 계산한 서명이 없으면 API Gateway는 호출자를 인증할 수 없습니다.",
+   "`AWS_IAM`에서는 클라이언트가 자격 증명 풀에서 받은 자격 증명으로 Signature Version 4 서명을 합니다. 역할 정책이 메서드 ARN에 `execute-api:Invoke`를 허용하면 API Gateway가 호출을 승인합니다."
+  ],
+  "oc": [
+   "cognito-user-pool",
+   "api-gateway",
+   null,
+   null
+  ],
+  "en": {
+   "q": "A single-page application obtains temporary AWS credentials from an Amazon Cognito identity pool. The methods of an Amazon API Gateway REST API are configured with the `AWS_IAM` authorization type.\n\nWhat must the application and the authenticated users' role have for the API calls to be accepted?",
+   "o": [
+    "The application sends the user's ID token in the `Authorization` header of each call; the role must allow `execute-api:Invoke`.",
+    "The application sends the user's identity ID in the `x-api-key` header of each call; the role must allow `apigateway:GET`.",
+    "The application sends the session token in the `X-Amz-Security-Token` header without a signature; the role must allow `execute-api:Invoke`.",
+    "The application signs each call with Signature Version 4 by using the temporary credentials; the role must allow `execute-api:Invoke`."
+   ],
+   "why": [
+    "Sending the ID token in `Authorization` is what a `COGNITO_USER_POOLS` authorizer expects. With `AWS_IAM`, API Gateway looks for a signature made with AWS credentials and rejects a call that carries only a JWT.",
+    "The `x-api-key` header carries an API key from a usage plan, which meters and limits consumption and does not authenticate the caller. `apigateway:GET` is a permission for the API Gateway management API, not for running the methods.",
+    "The session token accompanies the request when the credentials are temporary, but it does not replace the signature. Without a signature computed with the secret key, API Gateway cannot authenticate the caller.",
+    "With `AWS_IAM`, the client signs the request with Signature Version 4 by using the credentials from the identity pool, and API Gateway authorizes the call if the role policy allows `execute-api:Invoke` on the method ARN."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-008",
+  "hash": "cd52f8cdda08",
+  "task": "2.1",
+  "level": 4,
+  "concepts": [
+   "presigned-url",
+   "iam-role"
+  ],
+  "q": "Lambda 함수가 아래 코드로 다운로드 링크를 만들어 고객에게 이메일로 보냅니다. 이 링크는 7일 동안 유효해야 합니다. 객체는 존재하고 링크는 생성 직후에는 동작하지만, 다음 날 링크를 연 고객은 HTTP 403을 받습니다.\n\n```python\nimport boto3\n\ns3 = boto3.client(\"s3\")\n\ndef handler(event, context):\n    url = s3.generate_presigned_url(\n        \"get_object\",\n        Params={\"Bucket\": \"tax-reports\", \"Key\": event[\"key\"]},\n        ExpiresIn=604800,\n    )\n    return {\"url\": url}\n```\n\n가장 가능성 높은 원인은 무엇입니까?",
+  "o": [
+   "`ExpiresIn` 값이 SDK가 Signature Version 4에서 받는 최대 12시간을 넘어 그 한도로 줄어듭니다.",
+   "URL이 실행 역할의 임시 자격 증명으로 서명되어, 그 자격 증명이 만료되면 곧바로 무효가 됩니다.",
+   "S3 미리 서명된 URL은 한 번만 쓸 수 있는데, 생성 직후의 테스트가 고객의 링크를 써 버렸습니다.",
+   "버킷 정책이 익명 보안 주체에게 `s3:GetObject`를 허용하지 않는데, 24시간이 넘은 링크에는 이 허용이 필요합니다."
+  ],
+  "why": [
+   "12시간 한도는 S3 콘솔에서 만든 URL에 적용됩니다. AWS CLI와 SDK에서는 만료 시간을 최대 7일(604,800초)까지 지정할 수 있으므로 코드의 값은 그대로 받아들여집니다.",
+   "Lambda 안의 SDK 클라이언트는 실행 역할의 임시 자격 증명으로 서명합니다. 임시 자격 증명으로 서명한 미리 서명된 URL은 `ExpiresIn`이 더 길어도 자격 증명과 함께 만료됩니다. 7일짜리 링크가 필요하면 장기 자격 증명으로 서명하거나 내려받는 시점에 링크를 만들어야 합니다.",
+   "미리 서명된 URL은 유효한 동안 여러 번 쓸 수 있으며, S3는 첫 접근 후에 무효화하지 않습니다. 처음의 테스트로는 다음 날의 실패를 설명할 수 없습니다.",
+   "미리 서명된 URL에는 만든 주체의 서명이 담기며, S3는 그 보안 주체의 권한을 평가합니다. 버킷에 익명 읽기를 허용할 필요가 없고, 24시간과 관련된 규칙도 없습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   "resource-based-policy"
+  ],
+  "en": {
+   "q": "A Lambda function uses the following code to generate a download link that is emailed to customers and is supposed to be valid for 7 days. Customers who open the link the next day receive HTTP 403, even though the object exists and the link works right after it is generated.\n\n```python\nimport boto3\n\ns3 = boto3.client(\"s3\")\n\ndef handler(event, context):\n    url = s3.generate_presigned_url(\n        \"get_object\",\n        Params={\"Bucket\": \"tax-reports\", \"Key\": event[\"key\"]},\n        ExpiresIn=604800,\n    )\n    return {\"url\": url}\n```\n\nWhat is the MOST likely cause?",
+   "o": [
+    "The `ExpiresIn` value exceeds the 12-hour maximum that the SDK accepts with Signature Version 4 and is reduced to that limit.",
+    "The URL was signed with the temporary credentials of the execution role and becomes invalid as soon as those credentials expire.",
+    "An S3 presigned URL can be used only once, and the test run right after generation consumed the customer's link.",
+    "The bucket policy does not allow `s3:GetObject` to anonymous principals, which is required for links older than 24 hours."
+   ],
+   "why": [
+    "The 12-hour limit applies to URLs created in the S3 console. With the AWS CLI and the SDKs, the expiration can be up to 7 days (604,800 seconds), so the value in the code is accepted.",
+    "Inside Lambda, the SDK client signs with the temporary credentials of the execution role. A presigned URL signed with temporary credentials expires with them, even if `ExpiresIn` asks for longer. For 7-day links, sign with long-term credentials or generate the link at download time.",
+    "A presigned URL can be used multiple times while it is valid; S3 does not invalidate it on first access. The initial test does not explain the failure the next day.",
+    "A presigned URL carries the signature of whoever generated it, and S3 evaluates that principal's permissions. Anonymous read access on the bucket is not needed, and no rule is tied to 24 hours."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-009",
+  "hash": "edc5bcc7417c",
+  "task": "2.1",
+  "level": 4,
+  "concepts": [
+   "cloudfront-signed-url",
+   "origin-access-control"
+  ],
+  "q": "온라인 강의 플랫폼이 강의당 세그먼트가 수백 개인 HLS 동영상을 Amazon CloudFront 배포 뒤의 Amazon S3 버킷에서 제공합니다. 인증된 구독자만 시청할 수 있어야 하고, 플레이어가 이미 쓰고 있는 URL은 바꿀 수 없으며, 누구도 S3에서 파일을 직접 내려받을 수 없어야 합니다.\n\n이 요구 사항을 충족하는 조치는 무엇입니까?",
+  "o": [
+   "로그인 후 CloudFront 서명된 쿠키를 발급하고, 동영상용 캐시 동작에서 신뢰할 수 있는 키 그룹을 요구합니다.",
+   "로그인 후 세그먼트마다 CloudFront 서명된 URL을 생성하고 재생 목록을 그 URL로 다시 작성합니다.",
+   "로그인 후 세그먼트의 S3 미리 서명된 URL을 생성해 현재 URL 대신 플레이어에 전달합니다.",
+   "오리진 액세스 제어(OAC)를 구성하고, CloudFront 배포만 허용하는 버킷 정책을 설정합니다.",
+   "객체를 퍼블릭으로 유지하고, 사이트의 `Referer` 헤더가 없는 요청을 버킷 정책으로 거부합니다."
+  ],
+  "why": [
+   "서명된 쿠키는 HLS 동영상의 모든 세그먼트처럼 제한된 파일 여러 개를 한 번에 허용하거나 현재 URL을 바꿀 수 없을 때 알맞습니다. 브라우저가 요청마다 쿠키를 보내고, CloudFront는 신뢰할 수 있는 키 그룹의 키로 서명을 검증합니다.",
+   "서명된 URL은 개별 파일을 제한할 때 더 알맞습니다. 여기서는 강의마다 URL 수백 개에 서명하고 재생 목록을 고쳐야 하므로 플레이어가 쓰는 URL이 바뀝니다.",
+   "S3 미리 서명된 URL은 배포가 아니라 버킷을 가리킵니다. 플레이어가 지금과 다른 URL로 S3에서 직접 내려받게 되어 두 가지 요구 사항을 어깁니다.",
+   "OAC를 쓰면 CloudFront가 오리진 요청에 서명하고, 버킷 정책은 해당 배포를 대신하는 `cloudfront.amazonaws.com` 서비스 보안 주체만 허용합니다. 버킷은 직접 접근에 더는 응답하지 않습니다.",
+   "`Referer` 헤더는 클라이언트가 보내는 값이라 위조할 수 있습니다. 원하는 헤더를 보내면 누구나 S3에서 객체에 직접 접근할 수 있고, 사용자의 구독 여부와도 연결되지 않습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   "presigned-url",
+   null,
+   "resource-based-policy"
+  ],
+  "en": {
+   "q": "An online course platform delivers HLS videos, with hundreds of segments per lesson, from an Amazon S3 bucket behind an Amazon CloudFront distribution. Only authenticated subscribers can watch, the URLs that the player already uses cannot change, and no one must be able to download the files directly from S3.\n\nWhich actions will meet these requirements? (Select TWO.)",
+   "o": [
+    "After login, issue CloudFront signed cookies and require a trusted key group on the cache behavior for the videos.",
+    "After login, generate a CloudFront signed URL for each segment and rewrite the playlists with those URLs.",
+    "After login, generate S3 presigned URLs for the segments and give them to the player in place of the current URLs.",
+    "Configure origin access control (OAC) and a bucket policy that allows only the CloudFront distribution.",
+    "Keep the objects public, and use the bucket policy to deny requests that do not include the site's `Referer` header."
+   ],
+   "why": [
+    "Signed cookies are suited to granting access to multiple restricted files at once, such as all the segments of an HLS video, and to cases where the current URLs cannot change. The browser sends the cookies with each request, and CloudFront validates the signature with the keys in the trusted key group.",
+    "Signed URLs are better for restricting individual files. Here, hundreds of URLs per lesson would need to be signed and the playlists changed, which changes the URLs that the player already uses.",
+    "S3 presigned URLs point to the bucket, not to the distribution. The player would download directly from S3 with URLs different from the current ones, which violates two requirements.",
+    "With OAC, CloudFront signs requests to the origin, and the bucket policy allows only the `cloudfront.amazonaws.com` service principal on behalf of that distribution. The bucket no longer responds to direct access.",
+    "The `Referer` header is supplied by the client and can be forged. The objects would remain accessible directly in S3 to anyone who sends the expected header, and access would not be tied to the user's subscription."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-010",
+  "hash": "fd4d7d88e7a0",
+  "task": "2.2",
+  "level": 3,
+  "concepts": [
+   "s3-server-side-encryption",
+   "encryption-in-transit"
+  ],
+  "q": "Amazon S3 버킷에 여러 애플리케이션이 업로드하는 고객 거래 명세서가 저장됩니다. 감사에서는 새 객체를 회사가 접근 정책과 교체를 직접 관리하는 키로 저장 시 암호화하고, TLS를 사용하지 않는 요청은 모두 거부하라고 요구합니다. 애플리케이션의 업로드 코드는 변경할 수 없습니다.\n\n이 요구 사항을 충족하는 조치는 무엇입니까?",
+  "o": [
+   "버킷의 기본 SSE-S3 암호화를 유지하고 객체 버전 관리를 활성화합니다.",
+   "버킷의 기본 암호화를 고객 관리형 키를 사용하는 SSE-KMS로 설정합니다.",
+   "버킷에서 SSE-C 차단을 해제하고, 업로드 요청마다 자체 키를 제공합니다.",
+   "S3용 게이트웨이 VPC 엔드포인트를 만들고 애플리케이션 트래픽이 이를 거치게 합니다.",
+   "`aws:SecureTransport`가 `false`인 요청을 거부하는 `Deny` 문을 버킷 정책에 추가합니다."
+  ],
+  "why": [
+   "SSE-S3는 객체를 암호화하지만 키를 S3가 직접 관리하므로 회사가 키 정책이나 교체를 정할 수 없습니다. 버전 관리는 덮어쓰기와 삭제에 대비하는 기능으로 암호화와는 관련이 없습니다.",
+   "S3는 업로드 코드를 바꾸지 않아도 새 객체에 기본 암호화를 적용합니다. 고객 관리형 KMS 키를 쓰면 회사가 키 정책과 교체를 관리할 수 있고, 애플리케이션에는 키 사용 권한만 있으면 됩니다.",
+   "SSE-C는 읽기와 쓰기 요청마다 키를 보내야 하므로 업로드 코드를 고치고 키를 AWS 밖에서 관리해야 합니다. 게다가 새 버킷에서는 SSE-C가 기본적으로 차단됩니다.",
+   "게이트웨이 엔드포인트는 VPC에서 S3까지 비공개 경로를 제공하지만, TLS를 강제하거나 다른 경로로 들어오는 HTTP 요청을 막지는 않습니다. 요구 사항은 TLS 없는 요청을 모두 거부하는 것입니다.",
+   "`aws:SecureTransport` 조건 키는 요청이 HTTPS로 들어왔는지를 나타냅니다. 값이 `false`일 때 명시적으로 `Deny`하면 호출자의 권한과 관계없이 S3가 HTTP 접근을 모두 거부합니다."
+  ],
+  "oc": [
+   "s3-versioning",
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "An Amazon S3 bucket stores customer statements that are uploaded by several applications. An audit requires that new objects be encrypted at rest with a key whose access policy and rotation the company controls, and that any request made without TLS be rejected. The upload code of the applications cannot be changed.\n\nWhich actions will meet these requirements? (Select TWO.)",
+   "o": [
+    "Keep the bucket's default SSE-S3 encryption, and enable object versioning.",
+    "Set the bucket's default encryption to SSE-KMS with a customer managed key.",
+    "Unblock SSE-C on the bucket, and provide the company's own key in each upload request.",
+    "Create a gateway VPC endpoint for S3, and route the applications' traffic through it.",
+    "Add a `Deny` statement to the bucket policy for requests where `aws:SecureTransport` is `false`."
+   ],
+   "why": [
+    "SSE-S3 encrypts the objects, but S3 itself manages the keys, so the company cannot define a key policy or rotation. Versioning protects against overwrites and deletions and is unrelated to encryption.",
+    "S3 applies default encryption to new objects without changes to the upload code, and a customer managed KMS key gives the company control of the key policy and rotation. The applications only need permission to use the key.",
+    "With SSE-C, the application sends the key with every read and write request, which requires changing the upload code and managing keys outside AWS. Also, SSE-C is blocked by default on new buckets.",
+    "A gateway endpoint provides a private path from the VPC to S3, but it does not enforce TLS or block HTTP requests that arrive by other paths. The requirement is to reject every request without TLS.",
+    "The `aws:SecureTransport` condition key indicates whether the request arrived over HTTPS. An explicit `Deny` when it is `false` makes S3 reject any HTTP access, regardless of the caller's permissions."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-011",
+  "hash": "f0e7f467b913",
+  "task": "2.2",
+  "level": 3,
+  "concepts": [
+   "client-side-encryption",
+   "envelope-encryption"
+  ],
+  "q": "병원이 검사 결과지를 Amazon S3 버킷에 업로드합니다. 내부 규정에 따라 각 파일은 애플리케이션을 벗어나기 전에 암호화해 S3가 평문 내용을 절대 받지 않아야 하며, 마스터 키는 AWS KMS에 두어야 합니다.\n\n이 요구 사항을 충족하는 방법은 무엇입니까?",
+  "o": [
+   "업로드할 때마다 고객 관리형 KMS 키를 지정해 SSE-KMS로 파일을 업로드합니다.",
+   "AWS KMS 키로 두 겹의 암호화를 적용하는 DSSE-KMS 방식으로 파일을 업로드합니다.",
+   "요청마다 애플리케이션이 생성한 키를 제공해 SSE-C로 파일을 업로드합니다.",
+   "KMS 키를 래핑 키로 사용하는 Amazon S3 Encryption Client로 파일을 업로드합니다."
+  ],
+  "why": [
+   "SSE-KMS는 서버 측 암호화입니다. 애플리케이션은 내용을 평문으로 보내고(전송 중에는 TLS로만 보호) S3가 저장하면서 암호화합니다. S3가 평문을 받지 않아야 한다는 조건에 어긋납니다.",
+   "DSSE-KMS는 암호화를 두 겹으로 적용하지만 두 번 모두 S3가 서버에서 수행합니다. 내용은 여전히 평문으로 서비스에 도착하므로 내부 규정에 어긋납니다.",
+   "SSE-C는 키는 고객의 것이지만 암호화는 S3가 합니다. 애플리케이션이 요청마다 평문 내용과 키를 함께 보내며, 키를 AWS KMS에 두어야 한다는 조건도 지키지 못합니다.",
+   "Amazon S3 Encryption Client는 `PutObject` 전에 객체마다 고유한 데이터 키로 로컬에서 암호화합니다. S3는 이미 암호화된 객체를 받을 뿐 암호화에 관여하지 않습니다. 데이터 키는 KMS 키로 보호하므로 마스터 키가 AWS KMS에 남습니다."
+  ],
+  "oc": [
+   "s3-server-side-encryption",
+   "s3-server-side-encryption",
+   "s3-server-side-encryption",
+   null
+  ],
+  "en": {
+   "q": "A clinic uploads exam reports to an Amazon S3 bucket. An internal standard requires that each file be encrypted before it leaves the application, so that S3 never receives the content in plaintext, and that the master key be kept in AWS KMS.\n\nWhich approach will meet these requirements?",
+   "o": [
+    "Upload the files with SSE-KMS, specifying a customer managed KMS key in each upload.",
+    "Upload the files with DSSE-KMS, which applies two layers of encryption with AWS KMS keys.",
+    "Upload the files with SSE-C, providing in each request a key generated by the application.",
+    "Upload the files with the Amazon S3 Encryption Client, using a KMS key as the wrapping key."
+   ],
+   "why": [
+    "SSE-KMS is server-side encryption. The application sends the content in plaintext (protected only by TLS in transit), and S3 encrypts it when storing it. The requirement is that S3 never receive the plaintext.",
+    "DSSE-KMS applies two layers of encryption, but S3 performs both on the server side. The content still reaches the service in plaintext, which the internal standard prohibits.",
+    "With SSE-C, the key belongs to the customer, but S3 performs the encryption: the application sends the plaintext content along with the key in each request. In addition, the key is not kept in AWS KMS as required.",
+    "The Amazon S3 Encryption Client encrypts each object locally with a unique data key before `PutObject`, so S3 receives an already encrypted object and takes no part in the encryption. The KMS key protects the data keys, which keeps the master key in AWS KMS."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-012",
+  "hash": "698fd8bda085",
+  "task": "2.2",
+  "level": 3,
+  "concepts": [
+   "envelope-encryption"
+  ],
+  "q": "컨테이너 서비스가 약 200MB 크기의 파일을 로컬에서 암호화한 뒤 공유 파일 시스템에 써야 합니다. 사용하는 키는 대칭 AWS KMS 키로 보호해야 하며, 파일 내용을 KMS로 보내서는 안 됩니다.\n\n개발자는 어떤 순서로 구현해야 합니까?",
+  "o": [
+   "파일의 4,096바이트 블록마다 `Encrypt`를 호출하고, KMS가 반환한 암호화 블록을 순서대로 씁니다.",
+   "`GenerateRandom`을 호출해 32바이트를 얻어 파일을 암호화하고, 그 바이트를 암호화된 파일 옆에 저장합니다.",
+   "`GenerateDataKey`를 호출해 평문 키로 파일을 암호화하고, 키의 암호화된 사본을 파일과 함께 저장합니다.",
+   "`GenerateDataKeyWithoutPlaintext`를 호출해 반환된 키로 파일을 암호화하고, 그 키를 파일과 함께 저장합니다."
+  ],
+  "why": [
+   "`Encrypt`는 평문을 최대 4,096바이트까지 받으며 암호처럼 작은 데이터에 씁니다. 파일을 블록으로 나누면 파일당 수만 번 호출해 전체 내용을 KMS로 보내게 되므로 조건에 어긋납니다.",
+   "`GenerateRandom`은 난수 바이트만 반환하며 KMS 키로 보호한 사본은 없습니다. 이 바이트를 파일 옆에 평문으로 저장하면 파일 시스템에 접근하는 누구에게나 키가 노출됩니다.",
+   "`GenerateDataKey`는 평문 데이터 키와 KMS 키로 암호화한 사본을 반환합니다. 서비스는 평문 키로 파일을 로컬에서 암호화한 뒤 키를 메모리에서 지우고 암호화된 사본만 저장합니다. 읽을 때는 그 사본에 `Decrypt`를 호출하며, 파일 내용은 KMS로 가지 않습니다.",
+   "`GenerateDataKeyWithoutPlaintext`는 데이터 키의 암호화된 사본만 반환합니다. 먼저 `Decrypt`를 거치지 않으면 파일 암호화에 쓸 수 없으며, 키가 나중에야 필요한 경우를 위한 작업입니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "A containerized service must locally encrypt files of about 200 MB before writing them to a shared file system. The key that is used must be protected by a symmetric AWS KMS key, and the file content must not be sent to KMS.\n\nWhich sequence should the developer implement?",
+   "o": [
+    "Call `Encrypt` for each 4,096-byte block of the file, and write the encrypted blocks that KMS returns in sequence.",
+    "Call `GenerateRandom` to get 32 bytes, encrypt the file with them, and store those bytes next to the encrypted file.",
+    "Call `GenerateDataKey`, encrypt the file with the plaintext key, and store the encrypted copy of the key with the file.",
+    "Call `GenerateDataKeyWithoutPlaintext`, encrypt the file with the returned key, and store that key with the file."
+   ],
+   "why": [
+    "`Encrypt` accepts up to 4,096 bytes of plaintext and is meant for small data, such as a password. Splitting the file into blocks would send the entire content to KMS, which the scenario prohibits, with tens of thousands of calls per file.",
+    "`GenerateRandom` returns only random bytes, with no copy protected by a KMS key. Storing those bytes in plaintext next to the file exposes the key to anyone who can access the file system.",
+    "`GenerateDataKey` returns a plaintext data key and a copy of it encrypted under the KMS key. The service encrypts the file locally with the plaintext key, erases it from memory, and stores only the encrypted copy; to read the file, it calls `Decrypt` on that copy. The file content never goes to KMS.",
+    "`GenerateDataKeyWithoutPlaintext` returns only the encrypted copy of the data key. It cannot be used to encrypt the file without first calling `Decrypt`; the operation is for cases where the key is needed only later."
+   ]
+  }
+ }
+]

@@ -1,0 +1,535 @@
+[
+ {
+  "id": "ld-d1-001",
+  "hash": "40c58806b9f7",
+  "task": "1.2",
+  "level": 4,
+  "concepts": [
+   "lambda-vpc",
+   "interface-endpoint"
+  ],
+  "q": "지금은 VPC 밖에서 실행되는 AWS Lambda 함수가 있습니다. 이 함수는 프라이빗 서브넷에 있는 Amazon RDS for PostgreSQL 데이터베이스를 조회하고, 같은 실행에서 Amazon SQS 대기열로 메시지도 보내야 합니다. 회사 보안 정책상 이 VPC에는 인터넷 게이트웨이도 NAT 게이트웨이도 둘 수 없습니다.\n\n두 호출이 모두 동작하게 하려면 어떤 조치를 함께 수행해야 합니까?",
+  "o": [
+   "퍼블릭 IP를 자동 할당하는 서브넷에 함수를 연결해 함수의 네트워크 인터페이스가 퍼블릭 주소를 받게 합니다.",
+   "전용 보안 그룹을 지정해 함수를 프라이빗 서브넷에 연결하고, 데이터베이스 보안 그룹의 인바운드 규칙에서 그 그룹을 허용합니다.",
+   "Amazon SQS용 게이트웨이 VPC 엔드포인트를 만들고 함수가 있는 프라이빗 서브넷의 라우팅 테이블에 연결합니다.",
+   "함수가 연결된 프라이빗 서브넷에 Amazon SQS용 인터페이스 VPC 엔드포인트를 만듭니다.",
+   "RDS 인스턴스를 퍼블릭 액세스 가능으로 설정하고, 함수는 VPC 밖에 둔 채 데이터베이스의 퍼블릭 엔드포인트로 접속합니다."
+  ],
+  "why": [
+   "Lambda가 VPC에 만드는 네트워크 인터페이스는 퍼블릭 IP를 자동 할당하는 서브넷에서도 퍼블릭 IP를 받지 않습니다. 게다가 VPC에 인터넷 게이트웨이가 없으면 SQS 퍼블릭 엔드포인트로 나갈 경로도 없습니다.",
+   "VPC에 연결하면 함수는 선택한 서브넷에 네트워크 인터페이스를 얻어 프라이빗 리소스에 접근할 수 있습니다. 데이터베이스 인바운드 규칙에서 함수의 보안 그룹에 PostgreSQL 포트를 허용하면 데이터베이스를 노출하지 않고 접속할 수 있습니다.",
+   "게이트웨이 엔드포인트는 Amazon S3와 DynamoDB만 지원하며 라우팅 테이블의 경로로 동작합니다. SQS는 인터페이스 엔드포인트(AWS PrivateLink)로만 비공개 접속할 수 있으므로 대기열에는 이런 구성이 없습니다.",
+   "VPC에 연결된 함수는 모든 아웃바운드 트래픽을 VPC로 보내므로 기본으로 있던 인터넷 접속을 잃습니다. NAT 게이트웨이가 없으니, 인터페이스 엔드포인트가 인터넷을 거치지 않고 SQS API에 닿는 비공개 경로가 됩니다.",
+   "퍼블릭 액세스 데이터베이스에는 인터넷 게이트웨이와 퍼블릭 서브넷이 필요한데 회사 정책이 이를 금지하며, 데이터베이스도 인터넷에 노출됩니다. 프라이빗 리소스에 접근하려면 리소스를 여는 것이 아니라 함수를 VPC에 연결해야 합니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "An AWS Lambda function that currently runs outside a VPC must query an Amazon RDS for PostgreSQL database in private subnets and, in the same invocation, send messages to an Amazon SQS queue. The company's security policy does not allow an internet gateway or a NAT gateway in the VPC.\n\nWhich actions will make both calls work? (Select TWO.)",
+   "o": [
+    "Attach the function to a subnet that auto-assigns public IP addresses, so that the function's network interface receives a public address.",
+    "Attach the function to the private subnets with its own security group, and allow that group in an inbound rule of the database's security group.",
+    "Create a gateway VPC endpoint for Amazon SQS and associate it with the route table of the function's private subnets.",
+    "Create an interface VPC endpoint for Amazon SQS in the private subnets to which the function is attached.",
+    "Make the RDS instance publicly accessible and keep the function outside the VPC, connecting through the database's public endpoint."
+   ],
+   "why": [
+    "The network interfaces that Lambda creates in a VPC do not receive public IP addresses, even in a subnet configured to assign them. Without an internet gateway, there would also be no outbound route to the public SQS endpoint.",
+    "When attached to a VPC, the function gets network interfaces in the chosen subnets and can reach private resources. Allowing the function's security group on the PostgreSQL port in the database's inbound rules permits the connection without exposing the database.",
+    "Gateway endpoints support only Amazon S3 and DynamoDB and work through route table entries. SQS can be reached privately only through an interface endpoint (AWS PrivateLink), so this configuration does not exist for a queue.",
+    "A VPC-attached function sends all outbound traffic through the VPC and loses the internet access it had by default. Because there is no NAT gateway, an interface endpoint gives the function a private path to the SQS API without going over the internet.",
+    "A publicly accessible database depends on an internet gateway and a public subnet, which the company's policy prohibits, and it also exposes the database to the internet. Access to private resources is granted by attaching the function to the VPC, not by opening up the resource."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-002",
+  "hash": "995128f1fd07",
+  "task": "1.2",
+  "level": 3,
+  "concepts": [
+   "lambda-init-reuse"
+  ],
+  "q": "Python Lambda 함수가 Amazon S3에서 1.5GB짜리 압축 파일을 내려받아 `/tmp`에 압축을 푼 뒤 결과를 다른 버킷으로 보냅니다. 함수는 메모리 3,008MB, 제한 시간 10분이며 나머지 설정은 기본값입니다. 그런데 다운로드 중에 `OSError: [Errno 28] No space left on device` 오류가 나며 종료됩니다. 팀은 함수의 코드와 네트워크 구성을 바꾸지 않고 문제를 해결하려고 합니다.\n\n무엇을 해야 합니까?",
+  "o": [
+   "함수 메모리를 10,240MB로 늘려 `/tmp`에서 쓸 수 있는 공간도 같은 비율로 늘립니다.",
+   "압축 파일을 Lambda 계층으로 게시해 함수 실행 환경의 `/opt`에 풀리게 합니다.",
+   "함수의 임시 스토리지(`EphemeralStorage`)를 파일이 들어갈 만한 값(예: 8,192MB)으로 늘립니다.",
+   "액세스 포인트를 통해 Amazon EFS 파일 시스템을 함수에 마운트하고 모든 파일을 그 경로에 씁니다."
+  ],
+  "why": [
+   "메모리는 함수의 RAM과 그에 비례하는 CPU를 정할 뿐 `/tmp` 크기는 정하지 않습니다. 임시 스토리지는 별도 설정이라 512MB 그대로이므로 디스크 부족 오류가 다시 납니다.",
+   "계층은 실행 전에 게시해 두는 종속 항목과 정적 데이터를 담으며, 압축을 푼 배포 패키지 한도 250MB에 포함됩니다. 호출마다 S3로 들어오는 1.5GB 파일에는 쓸 수 없고 압축을 풀 쓰기 공간도 주지 않습니다.",
+   "`/tmp`는 임시 스토리지를 사용하는데 기본값은 512MB이고 10,240MB까지 설정할 수 있습니다. 1.5GB 파일은 기본값에 들어가지 않으며, 이 값을 늘리면 코드와 네트워크를 건드리지 않고 설정 변경만으로 해결됩니다.",
+   "EFS는 영구 공유 스토리지를 제공하지만 함수를 VPC에 연결하고 코드의 쓰기 경로를 바꿔야 합니다. 코드와 네트워크를 바꾸지 않는다는 조건에 어긋나며, 여기서는 영구 보관도 필요 없습니다."
+  ],
+  "oc": [
+   "lambda-memory-tuning",
+   "lambda-layer",
+   null,
+   null
+  ],
+  "en": {
+   "q": "A Python Lambda function downloads a 1.5 GB compressed file from Amazon S3, extracts its contents to `/tmp`, and uploads the result to another bucket. The function is configured with 3,008 MB of memory and a 10-minute timeout, with all other settings at their defaults. It fails with `OSError: [Errno 28] No space left on device` during the download. The team wants to fix the problem without changing the function's code or networking.\n\nWhat should be done?",
+   "o": [
+    "Increase the function's memory to 10,240 MB, which proportionally increases the space available in `/tmp`.",
+    "Publish the compressed file in a Lambda layer, which is extracted to `/opt` in the function's execution environment.",
+    "Increase the function's ephemeral storage (`EphemeralStorage`) to a value that can hold the files, such as 8,192 MB.",
+    "Mount an Amazon EFS file system on the function through an access point and write all files to that path."
+   ],
+   "why": [
+    "Memory determines the RAM and, proportionally, the CPU of the function, but not the size of `/tmp`. Ephemeral storage is a separate setting that would stay at 512 MB, so the disk full error would occur again.",
+    "A layer packages dependencies and static data published before execution and counts toward the 250 MB limit of the unzipped deployment package. It cannot handle a 1.5 GB file that arrives through S3 on each invocation, and it provides no writable space for extraction.",
+    "The `/tmp` directory uses ephemeral storage, which is 512 MB by default and can be configured up to 10,240 MB. A 1.5 GB file does not fit in the default, and raising the value solves the problem with a configuration change only, without touching code or networking.",
+    "EFS provides persistent, shared storage, but it requires attaching the function to a VPC and changing the write path in the code. This violates the requirement not to change code or networking, and persistence is not needed here."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-003",
+  "hash": "bdcb2ac69003",
+  "task": "1.2",
+  "level": 3,
+  "concepts": [
+   "lambda-destinations",
+   "lambda-async-invoke"
+  ],
+  "q": "Lambda 함수가 Amazon S3 이벤트 알림으로 비동기 호출되어 이미지 썸네일을 만듭니다. 모든 시도가 실패하면 원본 이벤트를 함수의 오류 응답 세부 정보와 함께 Amazon SQS 대기열로 받고 싶습니다. 또 성공한 호출은 코드를 작성하지 않고 Amazon EventBridge 이벤트 버스에 기록하려고 합니다.\n\n두 요구 사항을 모두 충족하는 구성은 무엇입니까?",
+  "o": [
+   "SQS 대기열을 함수의 배달 못한 편지 대기열(DLQ)로 설정하고, 함수가 버린 이벤트를 처리하는 EventBridge 규칙을 만듭니다.",
+   "함수에 대상을 설정합니다. 실패 조건에는 SQS 대기열을, 성공 조건에는 EventBridge 이벤트 버스를 지정합니다.",
+   "SQS 대기열에 `maxReceiveCount`를 지정한 리드라이브 정책을 정의하고, EventBridge 이벤트 버스를 이 대기열의 구독자로 추가합니다.",
+   "`MaximumRetryAttempts`를 0으로 설정하고 `MaximumEventAgeInSeconds`를 늘려 Lambda가 실패한 이벤트를 보관하게 합니다."
+  ],
+  "why": [
+   "함수의 DLQ에는 버려진 이벤트 내용만 들어오고 오류 응답 세부 정보는 없으며, 실패만 처리합니다. 성공한 호출은 기록하지 않으므로 두 요구 사항 어느 쪽도 온전히 충족되지 않습니다.",
+   "비동기 호출 대상은 오류 메시지를 포함해 요청 페이로드와 응답 페이로드가 담긴 JSON 레코드를 받습니다. 실패용과 성공용 대상을 따로 지정할 수 있고 SQS와 EventBridge 모두 지원되며, 설정만으로 끝납니다.",
+   "리드라이브 정책은 소비자가 여러 번 받고도 삭제하지 않은 메시지를 다른 대기열로 옮길 뿐, S3가 일으킨 비동기 호출의 실패는 잡지 못합니다. 또한 SQS 대기열에는 주제처럼 구독자를 둘 수 없습니다.",
+   "이 매개변수는 Lambda가 몇 번 재시도하고 이벤트를 버리기 전까지 내부 대기열에 얼마나 둘지를 정합니다. 실패한 이벤트를 어딘가에 저장하거나 성공을 기록하지는 않습니다."
+  ],
+  "oc": [
+   "sqs-dead-letter-queue",
+   null,
+   "sqs-dead-letter-queue",
+   "lambda-async-invoke"
+  ],
+  "en": {
+   "q": "A Lambda function is invoked asynchronously by Amazon S3 event notifications to generate image thumbnails. When all attempts fail, the team wants to receive the original event, together with the details of the function's error response, in an Amazon SQS queue. The team also wants to record successful invocations on an Amazon EventBridge event bus without writing any code to do so.\n\nWhich configuration meets both requirements?",
+   "o": [
+    "Configure the SQS queue as the function's dead-letter queue, and create an EventBridge rule for the events that the function discards.",
+    "Configure destinations on the function: the SQS queue for the failure condition and the EventBridge event bus for the success condition.",
+    "Define a redrive policy with `maxReceiveCount` on the SQS queue, and add the EventBridge event bus as a subscriber of the queue.",
+    "Set `MaximumRetryAttempts` to 0 and increase `MaximumEventAgeInSeconds`, so that Lambda retains the events that fail."
+   ],
+   "why": [
+    "A function's dead-letter queue receives only the content of the discarded event, without the error response details, and handles only failures. It does not record successful invocations, so neither requirement is fully met.",
+    "Asynchronous invocation destinations receive a JSON record with the request payload and the response payload, including the error message. You can set one destination for failure and another for success, and SQS and EventBridge are both supported types, all through configuration.",
+    "A redrive policy moves messages that a consumer received several times without deleting to another queue. It does not capture failures of asynchronous invocations triggered by S3, and SQS queues do not have subscribers the way topics do.",
+    "These parameters control how many times Lambda retries and how long it keeps the event in its internal queue before discarding it. They do not store failed events anywhere or record successes."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-004",
+  "hash": "d52f301a8886",
+  "task": "1.2",
+  "level": 4,
+  "concepts": [
+   "lambda-partial-batch",
+   "lambda-event-source-mapping"
+  ],
+  "q": "Lambda 함수가 이벤트 소스 매핑으로 Amazon SQS 표준 대기열의 메시지를 10개씩 묶어 처리합니다. 코드를 바꿔 이제 메시지별 예외를 잡고, 실패한 메시지의 ID를 담아 아래 응답을 반환합니다. 그런데도 실패한 메시지가 대기열에서 삭제되고 다시 처리되지 않습니다.\n\n```json\n{\n  \"batchItemFailures\": [\n    { \"itemIdentifier\": \"059f36b4-87a3-44ab-83d2-661975830a7d\" },\n    { \"itemIdentifier\": \"2e1424d4-f796-459a-8184-9c92662be6da\" }\n  ]\n}\n```\n\n응답에 나열된 메시지만 대기열로 되돌리게 하는 구성은 무엇입니까?",
+  "o": [
+   "이벤트 소스 매핑에서 `BisectBatchOnFunctionError`를 켜 오류가 난 배치를 절반으로 나눕니다.",
+   "이벤트 소스 매핑의 `BatchSize`를 1로 줄여 호출마다 메시지 하나만 받게 합니다.",
+   "이벤트 소스 매핑의 `FunctionResponseTypes`에 `ReportBatchItemFailures`를 넣습니다.",
+   "함수에 같은 대기열을 가리키는 비동기 호출 실패 대상(`OnFailure`)을 설정합니다."
+  ],
+  "why": [
+   "이 옵션은 함수가 오류를 반환할 때 배치를 둘로 나누며, SQS 대기열이 아니라 스트림 소스(Kinesis, DynamoDB Streams, Kafka)에 적용됩니다. 여기서는 함수가 오류조차 반환하지 않고 정상 종료하므로 Lambda가 배치 전체를 삭제합니다.",
+   "배치가 메시지 하나면 처리되지 않은 예외는 그 메시지에만 영향을 주지만, 지금 코드는 예외를 잡고 오류 없이 끝납니다. Lambda는 여전히 성공으로 보고 메시지를 삭제하며, 배치 처리의 효율도 잃습니다.",
+   "이 설정이 없으면 Lambda는 응답 본문을 무시하고, 함수가 오류 없이 끝나면 배치 전체를 처리된 것으로 보고 삭제합니다. `ReportBatchItemFailures`를 넣으면 `batchItemFailures`를 읽어 나열된 메시지만 다시 보이게 합니다.",
+   "비동기 호출 대상은 Lambda가 내부 대기열에 넣었다가 처리하지 못한 이벤트의 레코드를 받습니다. SQS를 소비할 때는 Lambda가 대기열을 폴링해 함수를 동기 호출하므로 이 대상은 작동하지 않습니다."
+  ],
+  "oc": [
+   "lambda-event-source-mapping",
+   "lambda-event-source-mapping",
+   null,
+   "lambda-destinations"
+  ],
+  "en": {
+   "q": "A Lambda function consumes an Amazon SQS standard queue through an event source mapping, in batches of 10 messages. The code was changed to catch the exceptions for each message and return the response below with the IDs of the messages that failed. However, the failed messages are still deleted from the queue and are never reprocessed.\n\n```json\n{\n  \"batchItemFailures\": [\n    { \"itemIdentifier\": \"059f36b4-87a3-44ab-83d2-661975830a7d\" },\n    { \"itemIdentifier\": \"2e1424d4-f796-459a-8184-9c92662be6da\" }\n  ]\n}\n```\n\nWhich configuration makes Lambda return only the messages listed in the response to the queue?",
+   "o": [
+    "Enable `BisectBatchOnFunctionError` on the event source mapping to split a batch that has an error in half.",
+    "Reduce `BatchSize` to 1 on the event source mapping so that each invocation receives a single message.",
+    "Include `ReportBatchItemFailures` in `FunctionResponseTypes` on the queue's event source mapping.",
+    "Configure an asynchronous invocation failure destination (`OnFailure`) on the function that points to the same queue."
+   ],
+   "why": [
+    "This option splits a batch in two when the function returns an error, and it applies to stream sources (Kinesis, DynamoDB Streams, and Kafka), not to SQS queues. Here the function does not even return an error: it finishes normally, and Lambda deletes the whole batch.",
+    "With batches of one message, an unhandled exception would affect only that message, but the code now catches exceptions and finishes without error. Lambda would still treat the invocation as successful and delete the message, and batching efficiency would be lost.",
+    "Without this setting, Lambda ignores the response body: if the function finishes without error, the whole batch is considered processed and is deleted. With `ReportBatchItemFailures`, Lambda reads `batchItemFailures` and makes only the listed messages visible again.",
+    "Asynchronous invocation destinations receive records of events that Lambda queued internally and could not process. When consuming from SQS, Lambda polls the queue and invokes the function synchronously, so this destination would never be triggered."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-005",
+  "hash": "5b85a7dd5605",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "api-integration"
+  ],
+  "q": "Amazon API Gateway REST API가 Lambda 함수와의 프록시 통합으로 `POST /orders`를 제공합니다. 많은 클라이언트가 `customerId` 필드가 없거나 `quantity`가 문자열인 JSON 본문을 보내는데, 잘못된 호출도 매번 함수를 호출합니다. 팀은 함수 코드를 바꾸지 않고, 통합 전에 API Gateway가 이런 요청을 400 오류로 거부하게 하려고 합니다.\n\n무엇을 구성해야 합니까?",
+  "o": [
+   "본문용 JSON Schema를 담은 모델과, `POST` 메서드에 연결한 본문 요청 검증기",
+   "호출 전에 `quantity`를 숫자로 바꾸는 통합 요청의 매핑 템플릿",
+   "상태 코드 400과 사용자 지정 메시지를 담은 `BAD_REQUEST_BODY` 유형의 사용자 지정 게이트웨이 응답",
+   "메서드 요청의 필수 파라미터 `customerId`와 `quantity`, 그리고 파라미터 검증기"
+  ],
+  "why": [
+   "요청 검증기는 본문을 모델의 JSON Schema와 비교하며, 스키마에서 `customerId`를 필수로 하고 `quantity`를 숫자로 정할 수 있습니다. 검증에 실패하면 API Gateway가 통합을 호출하지 않고 바로 400을 반환하므로 함수는 바꿀 필요가 없습니다.",
+   "매핑 템플릿은 비프록시 통합에서 백엔드로 보낼 페이로드를 변환할 뿐, 검증 규칙을 적용하거나 400을 반환하지 않습니다. 프록시 통합에서는 요청이 그대로 함수에 전달됩니다.",
+   "이 유형의 게이트웨이 응답은 활성화된 검증기가 본문을 거부했을 때 돌려줄 응답 형식만 정합니다. 메서드에 모델과 검증기가 없으면 아무것도 거부되지 않아 잘못된 요청이 계속 함수를 호출합니다.",
+   "파라미터 검증은 URI, 쿼리 문자열, 헤더 파라미터가 있고 비어 있지 않은지만 확인하며 형식은 보지 않습니다. 이 상황의 필드는 JSON 본문에 있고, 본문은 모델로만 검증할 수 있습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "An Amazon API Gateway REST API exposes `POST /orders` with a proxy integration to a Lambda function. Many clients send JSON bodies that are missing the `customerId` field or that have `quantity` as a string, and each invalid call still invokes the function. The team wants API Gateway to reject these requests with a 400 error before the integration, without changing the function code.\n\nWhat should be configured?",
+   "o": [
+    "A model with a JSON Schema for the body, and a body request validator associated with the `POST` method.",
+    "A mapping template in the integration request that converts `quantity` to a number before the call.",
+    "A custom gateway response of type `BAD_REQUEST_BODY`, with a 400 status code and a custom message.",
+    "Required parameters `customerId` and `quantity` in the method request, with a parameter validator."
+   ],
+   "why": [
+    "The request validator compares the body with the model's JSON Schema, which can require `customerId` and define `quantity` as a number. If validation fails, API Gateway returns 400 immediately and does not call the integration, with no change to the function.",
+    "Mapping templates transform the payload sent to the backend in non-proxy integrations. They do not apply validation rules or return 400, and with proxy integration the request passes through to the function as is.",
+    "This gateway response type only defines the format of the response returned when an active validator rejects the body. Without a model and a validator on the method, nothing is rejected, and invalid requests keep invoking the function.",
+    "Parameter validation only checks that URI, query string, and header parameters exist and are not blank, without checking types. The fields in this scenario are in the JSON body, which can be validated only against a model."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-006",
+  "hash": "66f4c7f48425",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "api-integration",
+   "http-error-diagnosis"
+  ],
+  "q": "Amazon API Gateway REST API가 아래 함수와 Lambda 프록시 통합을 사용합니다. 함수 로그에는 몇 밀리초 만에 오류 없이 끝난 것으로 나오지만, 클라이언트는 호출할 때마다 `502 Bad Gateway`를 받습니다.\n\n```python\ndef lambda_handler(event, context):\n    order = {\n        \"id\": event[\"pathParameters\"][\"id\"],\n        \"status\": \"SHIPPED\",\n    }\n    return {\n        \"statusCode\": 200,\n        \"headers\": {\"Content-Type\": \"application/json\"},\n        \"body\": order,\n    }\n```\n\n문제를 해결하는 변경은 무엇입니까?",
+  "o": [
+   "API Gateway가 전체 응답을 받기 전에 통합을 끝내므로 함수 제한 시간을 늘립니다.",
+   "응답이 자체 헤더를 지정할 때 항상 필요한 `\"isBase64Encoded\": True`를 반환값에 넣습니다.",
+   "함수의 리소스 기반 정책에서 API Gateway에 `lambda:InvokeFunction` 권한을 부여합니다.",
+   "반환하기 전에 `json.dumps(order)`로 딕셔너리를 직렬화해 `body` 필드를 문자열로 반환합니다."
+  ],
+  "why": [
+   "제한 시간은 함수가 얼마나 오래 실행될 수 있는지를 정합니다. 로그를 보면 함수는 몇 밀리초 만에 오류 없이 끝나므로, 문제는 실행 시간이 아니라 반환값의 형식입니다.",
+   "`isBase64Encoded`는 본문이 Base64로 인코딩한 바이너리임을 알리는 선택 필드입니다. 헤더 때문에 필요한 것이 아니며, `body`가 문자열이 아닌 문제를 해결하지 못합니다.",
+   "이 권한은 API Gateway가 함수를 호출할 수 있게 합니다. 로그를 보면 호출할 때마다 함수가 이미 실행되므로 호출은 정상이고, 실패는 API Gateway가 응답을 해석할 때 일어납니다.",
+   "프록시 통합에서 함수는 API Gateway가 기대하는 형식으로 반환해야 하며, 이 형식의 `body`는 문자열입니다. `body`에 딕셔너리를 넣으면 형식에서 벗어나 502가 나므로, 객체를 JSON 문자열로 직렬화하면 해결됩니다."
+  ],
+  "oc": [
+   null,
+   null,
+   "resource-based-policy",
+   null
+  ],
+  "en": {
+   "q": "An Amazon API Gateway REST API uses Lambda proxy integration with the following function. Clients receive `502 Bad Gateway` on every call, although the function's logs show that it finishes without errors in a few milliseconds.\n\n```python\ndef lambda_handler(event, context):\n    order = {\n        \"id\": event[\"pathParameters\"][\"id\"],\n        \"status\": \"SHIPPED\",\n    }\n    return {\n        \"statusCode\": 200,\n        \"headers\": {\"Content-Type\": \"application/json\"},\n        \"body\": order,\n    }\n```\n\nWhich change fixes the problem?",
+   "o": [
+    "Increase the function timeout, because API Gateway ends the integration before it receives the full response.",
+    "Include `\"isBase64Encoded\": True` in the return value, which is required whenever the response sets its own headers.",
+    "Grant API Gateway the `lambda:InvokeFunction` permission in the function's resource-based policy.",
+    "Return the `body` field as a string by serializing the dictionary with `json.dumps(order)` before returning."
+   ],
+   "why": [
+    "The timeout limits how long the function can run, and the logs show that it finishes in milliseconds without errors. The problem is the format of the return value, not the run time.",
+    "The `isBase64Encoded` field is optional and indicates that the body is Base64-encoded binary data. It is not required because of the headers, and it does not fix the fact that `body` is not a string.",
+    "This permission allows API Gateway to invoke the function. The logs show that the function already runs on every call, so invocation works; the failure happens when API Gateway interprets the response.",
+    "With proxy integration, the function must return the format that API Gateway expects, in which `body` is a string. A dictionary in `body` breaks that format and API Gateway responds with 502; serializing the object to JSON fixes the response."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-007",
+  "hash": "be531cd3118b",
+  "task": "1.1",
+  "level": 4,
+  "concepts": [
+   "sqs-queue",
+   "api-integration"
+  ],
+  "q": "Amazon API Gateway HTTP API가 협력사 시스템을 조회해 보고서를 만드는 Lambda 함수를 동기 방식으로 호출합니다. 보고서 하나를 만드는 데 2~4분이 걸립니다. 함수는 끝까지 계속 실행되지만 클라이언트는 30초 뒤에 오류를 받습니다. 클라이언트 애플리케이션은 접수 확인을 바로 받고 보고서는 나중에 가져가도 됩니다.\n\n문제를 해결하는 솔루션은 무엇입니까?",
+  "o": [
+   "Lambda 함수의 제한 시간과 메모리를 늘려 같은 HTTP 요청 안에서 보고서를 완성하게 합니다.",
+   "함수에 프로비저닝된 동시성을 켜 콜드 스타트를 없애고 API 제한 전에 클라이언트에 응답합니다.",
+   "요청을 Amazon SQS에 넣고 `202 Accepted`와 ID를 응답한 뒤 소비자 함수가 보고서를 만듭니다.",
+   "API 앞에 Amazon CloudFront 배포를 두고 오리진 응답 제한 시간을 더 길게 설정합니다."
+  ],
+  "why": [
+   "함수가 끝까지 실행되므로 함수 제한 시간은 이미 충분합니다. 호출을 끊는 것은 늘릴 수 없는 HTTP API의 최대 통합 제한 시간 30초이며, 메모리를 늘려도 협력사 시스템을 기다리는 시간은 줄지 않습니다.",
+   "프로비저닝된 동시성은 실행 환경을 미리 초기화해 시작 지연(콜드 스타트)을 줄입니다. 협력사 시스템을 조회하는 시간은 그대로라 보고서는 여전히 몇 분이 걸려 30초를 훨씬 넘깁니다.",
+   "몇 분 걸리는 작업은 30초 제한이 있는 동기 호출에 담을 수 없습니다. 비동기 방식에서는 API가 요청을 대기열에 넣고 바로 확인만 하며, 처리는 뒤에서 이뤄지고 클라이언트는 나중에 ID로 결과를 조회합니다.",
+   "CloudFront는 자신이 오리진을 기다리는 시간만 조절합니다. 오리진은 여전히 30초에 통합을 끊는 HTTP API이므로 호출은 동기 방식 그대로 같은 지점에서 실패합니다."
+  ],
+  "oc": [
+   null,
+   "lambda-provisioned-concurrency",
+   null,
+   "cloudfront-caching"
+  ],
+  "en": {
+   "q": "An Amazon API Gateway HTTP API synchronously calls a Lambda function that generates reports by querying a partner system. Each report takes 2 to 4 minutes. Clients receive an error after 30 seconds, although the function keeps running until it finishes. The client application can accept an immediate acknowledgment and retrieve the report later.\n\nWhich solution fixes the problem?",
+   "o": [
+    "Increase the Lambda function's timeout and memory so that it completes the report within the same HTTP request.",
+    "Enable provisioned concurrency on the function to eliminate cold starts and respond to the client before the API limit.",
+    "Write the request to an Amazon SQS queue, respond with `202 Accepted` and an ID, and generate the report in a consumer function.",
+    "Put an Amazon CloudFront distribution in front of the API and configure a longer origin response timeout."
+   ],
+   "why": [
+    "The function timeout is already sufficient, because the function runs to completion. What ends the call is the HTTP API's maximum integration timeout of 30 seconds, which cannot be increased, and more memory does not speed up waiting for the partner system.",
+    "Provisioned concurrency keeps execution environments initialized and reduces startup latency (cold start). It does not change the time spent querying the partner system: the report would still take minutes, far beyond the 30-second integration limit.",
+    "Work that takes minutes does not fit in a synchronous call with a 30-second limit. In the asynchronous pattern, the API only queues the request and acknowledges immediately, processing happens in the background, and the client checks for the result by ID later.",
+    "CloudFront controls how long it waits for the origin, but the origin is still the HTTP API, which cuts off the integration at 30 seconds. The call would remain synchronous and fail at the same point."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-008",
+  "hash": "0e61563f1d78",
+  "task": "1.3",
+  "level": 3,
+  "concepts": [
+   "dynamodb-gsi",
+   "dynamodb-query-scan"
+  ],
+  "q": "운영 중인 Amazon DynamoDB 테이블 `Orders`에는 파티션 키 `orderId`만 있습니다. 새 화면에서는 한 고객의 주문을 날짜순(`createdAt`)으로 보여 줘야 합니다. 지금은 `Scan`에 `customerId` 조건의 `FilterExpression`을 붙여 처리하는데 읽기 용량을 많이 소비합니다. 팀은 테이블을 다시 만들지 않고 이 소비량을 줄이려고 합니다.\n\n무엇을 해야 합니까?",
+  "o": [
+   "`createdAt`을 정렬 키로 하는 로컬 보조 인덱스(LSI)를 만들고 `customerId`로 `Query`합니다.",
+   "`customerId`가 파티션 키, `createdAt`이 정렬 키인 글로벌 보조 인덱스(GSI)를 만들고 `Query`를 사용합니다.",
+   "`Scan`은 그대로 두고 화면에 표시하는 속성만 담은 `ProjectionExpression`을 추가해 읽기 용량 단위를 줄입니다.",
+   "`Segment`와 `TotalSegments`로 `Scan`을 병렬 스캔으로 나눠 여러 작업자가 테이블을 분담해 읽게 합니다."
+  ],
+  "why": [
+   "로컬 보조 인덱스는 테이블을 만들 때만 만들 수 있고 기본 테이블과 같은 파티션 키(`orderId`)를 씁니다. 지금 추가할 수도 없고 `customerId`로 조회할 수도 없습니다.",
+   "글로벌 보조 인덱스는 기본 테이블과 다른 키를 가질 수 있고 기존 테이블에도 추가할 수 있습니다. `customerId`를 파티션 키, `createdAt`을 정렬 키로 하면 `Query`가 해당 고객의 주문만 날짜순으로 읽습니다.",
+   "`ProjectionExpression`은 응답에 담는 속성만 줄일 뿐, `Scan`은 여전히 모든 항목을 읽고 필터는 읽은 뒤에 적용됩니다. 용량 소비는 계속 테이블 크기에 비례합니다.",
+   "병렬 스캔은 여러 작업자가 서로 다른 세그먼트를 동시에 읽어 더 빨리 끝나지만 테이블 전체를 읽는 것은 같습니다. 총 용량 소비는 줄지 않고 스로틀링이 생길 수도 있습니다."
+  ],
+  "oc": [
+   "dynamodb-lsi",
+   null,
+   "dynamodb-query-scan",
+   "dynamodb-query-scan"
+  ],
+  "en": {
+   "q": "The `Orders` Amazon DynamoDB table is in production and has only the partition key `orderId`. A new screen must list a customer's orders in date order (`createdAt`). It currently does this with `Scan` and a `FilterExpression` on `customerId`, which consumes a lot of read capacity. The team wants to reduce this consumption without re-creating the table.\n\nWhat should be done?",
+   "o": [
+    "Create a local secondary index with `createdAt` as the sort key and query it with `Query` by `customerId`.",
+    "Create a global secondary index with `customerId` as the partition key and `createdAt` as the sort key, and use `Query`.",
+    "Keep the `Scan` and add a `ProjectionExpression` with the attributes shown on the screen to reduce read capacity units.",
+    "Split the `Scan` into parallel scans with `Segment` and `TotalSegments`, distributing the table read across multiple workers."
+   ],
+   "why": [
+    "A local secondary index can be created only together with the table and uses the same partition key as the base table (`orderId`). It cannot be added now, and it would not allow querying by `customerId`.",
+    "A global secondary index can have keys that differ from the base table and can be added to an existing table. With `customerId` as the partition key and `createdAt` as the sort key, a `Query` reads only that customer's orders, already sorted by date.",
+    "A `ProjectionExpression` reduces the attributes returned in the response, but the `Scan` still reads every item in the table, and the filter is applied after the read. Capacity consumption remains proportional to the table size.",
+    "A parallel scan finishes faster because several workers read different segments at the same time, but the entire table is still read. Total capacity consumption does not drop, and it can even cause throttling."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-009",
+  "hash": "f03e88412831",
+  "task": "1.3",
+  "level": 4,
+  "concepts": [
+   "dynamodb-partition-key"
+  ],
+  "q": "프로비저닝 모드의 Amazon DynamoDB 테이블에 센서 40,000개의 측정값을 저장합니다. 파티션 키는 값이 5가지뿐인 `sensorType`이고, 정렬 키는 측정 시각입니다. 지표를 보면 총 소비량은 프로비저닝된 쓰기 용량보다 훨씬 낮은데, 피크 때 쓰기에서 `ProvisionedThroughputExceededException`이 발생합니다.\n\n가장 가능성이 높은 원인과 올바른 해결 방법은 무엇입니까?",
+  "o": [
+   "테이블의 프로비저닝된 용량이 피크에 부족하므로 쓰기 용량 단위(WCU)를 두 배로 늘립니다.",
+   "파티션 키의 카디널리티가 낮아 쓰기가 몰리므로 센서 ID를 파티션 키로 사용합니다.",
+   "테이블에 글로벌 보조 인덱스가 없으므로 센서 ID를 인덱스 파티션 키로 하는 인덱스를 만듭니다.",
+   "SDK가 호출을 너무 일찍 포기하므로 지수 백오프를 적용한 최대 재시도 횟수를 늘립니다."
+  ],
+  "why": [
+   "지표상 총 소비량이 프로비저닝 값보다 훨씬 낮으므로 테이블 전체 용량은 부족하지 않습니다. WCU를 늘리면 비용만 늘고 쓰기는 여전히 같은 5개 키 값에 몰립니다.",
+   "파티션 키 값이 5개뿐이면 모든 쓰기가 몇 개 파티션에 몰려, 테이블에 용량이 남아도 과부하(핫 파티션)로 스로틀링됩니다. 센서 40,000개 각각의 ID처럼 값이 다양한 키를 쓰면 부하가 분산됩니다.",
+   "글로벌 보조 인덱스는 데이터를 조회하는 다른 방법을 줄 뿐, 쓰기는 여전히 `sensorType`으로 분할된 기본 테이블로 갑니다. 인덱스는 항목을 쓸 때마다 자체 쓰기 용량도 소비합니다.",
+   "백오프를 적용한 재시도는 일시적인 스로틀링을 흡수하는 데 도움이 되지만 증상만 다룹니다. 5개 키 값이 모든 쓰기를 받는 한 피크 때 같은 파티션이 계속 포화되고 지연 시간만 늘어납니다."
+  ],
+  "oc": [
+   "dynamodb-capacity-mode",
+   null,
+   "dynamodb-gsi",
+   "retry-backoff"
+  ],
+  "en": {
+   "q": "An Amazon DynamoDB table in provisioned mode stores readings from 40,000 sensors. The partition key is `sensorType`, which has only 5 possible values, and the sort key is the reading time. Writes receive `ProvisionedThroughputExceededException` during peaks, although metrics show that total consumption is well below the provisioned write capacity.\n\nWhat is the MOST likely cause and the appropriate fix?",
+   "o": [
+    "The table's provisioned capacity is insufficient for the peaks; double the write capacity units (WCUs).",
+    "The partition key has low cardinality and concentrates the writes; use the sensor ID as the partition key.",
+    "The table has no global secondary index; create an index with the sensor ID as the index partition key.",
+    "The SDK gives up on calls too early; increase the maximum number of retries with exponential backoff."
+   ],
+   "why": [
+    "The metrics show total consumption well below what is provisioned, so the table as a whole is not short of capacity. Increasing WCUs makes the table more expensive and leaves the writes concentrated on the same 5 key values.",
+    "With only 5 partition key values, all writes fall on a few partitions, which become overloaded (hot partitions) and are throttled even though the table has spare capacity. A key with many distinct values, such as the ID of each of the 40,000 sensors, spreads the load.",
+    "A global secondary index provides another way to query the data, but writes still go to the base table, partitioned by `sensorType`. The index also consumes its own write capacity for each item written.",
+    "Retries with backoff help absorb temporary throttling, but they treat the symptom. While 5 key values receive all the writes, the same partitions stay saturated during peaks and latency only increases."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-010",
+  "hash": "9d475badadb0",
+  "task": "1.3",
+  "level": 3,
+  "concepts": [
+   "dynamodb-consistency"
+  ],
+  "q": "결제 서비스가 `PutItem`으로 결제 상태를 Amazon DynamoDB 테이블에 기록하고, 바로 이어서 다른 구성 요소가 기본 키로 `GetItem`을 호출해 같은 항목을 읽습니다. 가끔 읽기 결과에 이전 상태가 나옵니다. 읽기는 확인된 쓰기를 항상 반영해야 하며, 변경은 가능한 한 작아야 합니다.\n\n개발자는 무엇을 해야 합니까?",
+  "o": [
+   "테이블의 모든 속성을 프로젝션(`ALL`)한 글로벌 보조 인덱스로 항목을 읽습니다.",
+   "결제 테이블에 프로비저닝된 읽기 용량 단위(RCU)를 늘립니다.",
+   "테이블 앞에 DynamoDB Accelerator(DAX) 클러스터를 두어 `GetItem` 요청을 처리합니다.",
+   "테이블에 직접 보내는 `GetItem` 호출에서 `ConsistentRead`를 `true`로 설정합니다."
+  ],
+  "why": [
+   "글로벌 보조 인덱스는 비동기로 갱신되므로 읽기가 항상 최종 일관성입니다. 이전 상태를 읽을 가능성은 남고 인덱스 유지 비용만 더해집니다.",
+   "프로비저닝된 용량은 스로틀링 없이 초당 몇 번 읽을 수 있는지를 정합니다. 일관성 모델은 바뀌지 않으므로 RCU가 아무리 많아도 최종 일관된 읽기는 오래된 데이터를 반환할 수 있습니다.",
+   "DAX는 최종 일관된 읽기에 맞춘 인메모리 캐시라 최신 쓰기가 아직 반영되지 않은 항목을 반환할 수 있습니다. 지연 시간은 줄지만 요구한 보장은 주지 않고 운영할 클러스터만 늘어납니다.",
+   "`GetItem`은 기본적으로 최종 일관된 읽기라 방금 끝난 쓰기가 반영되지 않을 수 있습니다. `ConsistentRead`를 `true`로 하면 이전에 성공한 모든 쓰기가 반영된 최신 데이터를 반환하며, 매개변수 하나만 바꾸면 됩니다."
+  ],
+  "oc": [
+   "dynamodb-gsi",
+   "dynamodb-capacity-mode",
+   "dynamodb-dax",
+   null
+  ],
+  "en": {
+   "q": "A checkout service writes payment status to an Amazon DynamoDB table with `PutItem`, and immediately afterward another component reads the same item with `GetItem` by its primary key. Occasionally the read returns the old status. The requirement is that reads must always reflect acknowledged writes, with the smallest possible change.\n\nWhat should the developer do?",
+   "o": [
+    "Read the item through a global secondary index that projects all of the table's attributes (`ALL`).",
+    "Increase the read capacity units (RCUs) provisioned for the payments table.",
+    "Put a DynamoDB Accelerator (DAX) cluster in front of the table to serve the `GetItem` requests.",
+    "Set the `ConsistentRead` parameter to `true` in the `GetItem` call made directly to the table."
+   ],
+   "why": [
+    "Reads from global secondary indexes are always eventually consistent, because the index is updated asynchronously. The chance of reading the old status would remain, with the added cost of maintaining the index.",
+    "Provisioned capacity determines how many reads per second the table accepts without throttling. It does not change the consistency model: an eventually consistent read can return stale data with any number of RCUs.",
+    "DAX is an in-memory cache designed for eventually consistent reads and can return an item that does not yet reflect the latest write. It reduces latency but does not provide the requested guarantee, and it adds a cluster to operate.",
+    "By default, `GetItem` performs an eventually consistent read, which might not reflect a recently completed write. With `ConsistentRead` set to `true`, DynamoDB returns the most up-to-date data, reflecting all prior successful writes, and only one parameter changes."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-011",
+  "hash": "3c0c42b51712",
+  "task": "1.3",
+  "level": 4,
+  "concepts": [
+   "dynamodb-ttl"
+  ],
+  "q": "애플리케이션이 사용자 세션을 Amazon DynamoDB 테이블에 저장하며, 만료된 세션은 삭제 쓰기 비용 없이 제거되게 하려고 합니다. `expiresAt` 속성에 TTL을 켜고 `2027-01-22T10:30:00Z` 같은 문자열을 넣었지만 어떤 항목도 삭제되지 않습니다. 또한 만료된 세션은 테이블에서 제거되기 전이라도 절대 받아들여서는 안 됩니다.\n\n두 문제를 해결하려면 어떤 조치를 함께 수행해야 합니까?",
+  "o": [
+   "`expiresAt`을 Number 형식으로, 만료 시각을 초 단위 Unix epoch 값으로 저장합니다.",
+   "`expiresAt`을 Number 형식으로, 세션 유지 시간을 초 단위(예: 1,800)로 저장합니다.",
+   "읽을 때 `FilterExpression` 등으로 `expiresAt`이 현재 시각보다 이른 항목을 버립니다.",
+   "테이블에 DynamoDB Streams를 켜 만료된 항목이 그 즉시 삭제되게 합니다.",
+   "테이블을 온디맨드 모드로 바꿔 TTL이 만료 순간에 각 항목을 삭제하게 합니다."
+  ],
+  "why": [
+   "TTL은 만료 시각을 초 단위 Unix epoch 값으로 담은 Number 형식 속성만 인식합니다. 이 상황의 ISO 형식 문자열처럼 TTL 속성이 Number가 아닌 항목은 만료 처리에서 무시됩니다.",
+   "TTL은 속성값을 현재 시각과 비교하므로 유지 시간이 아니라 절대적인 만료 시각이어야 합니다. 1,800은 1970년의 한 시점으로 해석되어 각 세션의 실제 만료를 나타내지 못합니다.",
+   "DynamoDB는 만료된 항목을 백그라운드에서 보통 만료 후 며칠 안에 삭제하며, 그때까지는 읽기에 계속 나타납니다. 만료 속성으로 걸러 내면 애플리케이션이 만료된 세션을 받아들이지 않습니다.",
+   "DynamoDB Streams는 TTL이 수행한 삭제를 포함한 항목 변경을 기록해 다른 시스템이 반응할 수 있게 합니다. 만료된 항목의 삭제를 앞당기거나 직접 수행하지 않습니다.",
+   "용량 모드는 읽기와 쓰기의 과금과 확장 방식을 정할 뿐 TTL 동작을 바꾸지 않습니다. 삭제는 여전히 백그라운드 처리이며 만료 순간에 일어난다는 보장이 없습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   "dynamodb-streams",
+   "dynamodb-capacity-mode"
+  ],
+  "en": {
+   "q": "An application stores user sessions in an Amazon DynamoDB table and wants each session to be removed after it expires, without paying for delete writes. TTL was enabled on the `expiresAt` attribute, which is populated with strings such as `2027-01-22T10:30:00Z`, but no items are removed. The team also needs to ensure that an expired session is never accepted, even before it is removed from the table.\n\nWhich actions address both issues? (Select TWO.)",
+   "o": [
+    "Write `expiresAt` as a Number containing the expiration time in Unix epoch format, in seconds.",
+    "Write `expiresAt` as a Number containing the session duration in seconds (for example, 1,800).",
+    "Discard items whose `expiresAt` is earlier than the current time when reading, for example with a `FilterExpression`.",
+    "Enable DynamoDB Streams on the table so that expired items are deleted at that same moment.",
+    "Switch the table to on-demand mode, in which TTL deletes each item at the moment it expires."
+   ],
+   "why": [
+    "TTL considers only attributes of type Number that hold the expiration time in Unix epoch format with second granularity. Items whose TTL attribute is not a Number, such as the ISO-formatted string in this scenario, are ignored by the expiration process.",
+    "TTL compares the attribute value with the current time, so the value must be an absolute expiration time, not a duration. The number 1,800 would be read as a moment in 1970 and would not represent the actual expiration of each session.",
+    "DynamoDB removes expired items in the background, typically within a few days after expiration, and until then they still appear in reads. Filtering on the expiration attribute ensures that the application does not accept an expired session.",
+    "DynamoDB Streams records changes made to items, including deletions performed by TTL, so that other systems can react to them. It does not speed up or perform the removal of expired items.",
+    "The capacity mode defines how reads and writes are billed and scaled, and it does not change how TTL works. Deletion remains a background process with no guarantee of occurring at the moment of expiration."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-012",
+  "hash": "cd41bce83bf0",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "sns-fanout",
+   "sqs-queue"
+  ],
+  "q": "주문 서비스가 재고, 청구, 이메일 서비스를 HTTP로 차례로 호출합니다. 이메일 서비스가 느려지면 주문 생성이 지연되거나 실패하며, 주문에 관심 있는 서비스가 새로 생길 때마다 주문 서비스를 수정해 다시 배포해야 합니다. 팀은 각 소비자가 자기 속도로 주문을 처리하고, 몇 시간 동안 중단되어도 메시지를 잃지 않기를 원합니다.\n\n이 구성 요소들을 가장 잘 분리하는 솔루션은 무엇입니까?",
+  "o": [
+   "각 주문을 Amazon SQS 대기열 하나에 게시하고 세 소비자 서비스가 함께 읽습니다.",
+   "각 주문을 Amazon SNS 주제에 게시하고 세 서비스를 가리키는 HTTPS 구독을 둡니다.",
+   "각 주문을 Amazon SNS 주제에 게시하고 서비스별 Amazon SQS 대기열을 구독시킵니다.",
+   "각 소비자 서비스 앞에 Application Load Balancer를 두고 순차 호출은 유지합니다."
+  ],
+  "why": [
+   "SQS 대기열에서는 메시지 하나가 소비자 하나에게 전달되고 처리 후 삭제됩니다. 세 서비스가 같은 대기열을 읽으면 각 주문은 모두가 아니라 그중 한 곳에만 전달됩니다.",
+   "SNS는 각 HTTPS 엔드포인트로 메시지를 밀어 보내며, 서비스가 중단되면 전달 정책에 따라 재시도하다가 메시지를 버립니다. 소비자가 속도를 조절할 수 없고 장시간 중단되면 주문을 잃을 수 있습니다.",
+   "팬아웃 방식에서는 주문 서비스가 주제에만 게시하고 SNS가 각 소비자의 대기열로 메시지를 복제합니다. 서비스마다 자기 대기열을 자기 속도로 읽고, 중단된 동안에도 메시지가 보관되며, 새 소비자는 구독만 추가하면 됩니다.",
+   "로드 밸런서는 한 서비스의 정상 인스턴스에 요청을 분산할 뿐, 호출은 여전히 동기 방식으로 이어집니다. 이메일이 느리면 주문도 계속 늦어지고, 새 소비자를 위해 주문 서비스를 바꿔야 합니다."
+  ],
+  "oc": [
+   "sqs-queue",
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "An order service calls the inventory, billing, and email services in sequence over HTTP. When the email service is slow, order creation is delayed or fails, and each new interested service requires the order service to be changed and redeployed. The team wants each consumer to process orders at its own pace, without losing messages if it is unavailable for a few hours.\n\nWhich solution BEST decouples these components?",
+   "o": [
+    "Publish each order to a single Amazon SQS queue that the three consumer services read together.",
+    "Publish each order to an Amazon SNS topic with HTTPS subscriptions that point to the three services.",
+    "Publish each order to an Amazon SNS topic and subscribe an Amazon SQS queue for each service to it.",
+    "Put an Application Load Balancer in front of each consumer service and keep the calls in sequence."
+   ],
+   "why": [
+    "In an SQS queue, each message is delivered to one consumer and deleted after processing. With the three services reading the same queue, each order would reach only one of them, not all.",
+    "SNS pushes the message to each HTTPS endpoint and, if the service is unavailable, retries according to the delivery policy and then discards the message. The consumer does not control its own pace and can lose orders during a long outage.",
+    "In the fanout pattern, the order service only publishes to the topic, and SNS replicates the message to each consumer's queue. Each service reads its own queue at its own pace, messages are retained while it is down, and a new consumer is just one more subscription.",
+    "A load balancer distributes requests among healthy instances of a service, but the calls remain synchronous and chained. A slow email service would still delay the order, and new consumers would still require changing the order service."
+   ]
+  }
+ }
+]

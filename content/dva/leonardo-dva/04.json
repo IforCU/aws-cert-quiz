@@ -1,0 +1,532 @@
+[
+ {
+  "id": "ld-d1-037",
+  "hash": "acd90755ab79",
+  "task": "1.1",
+  "level": 4,
+  "concepts": [
+   "dynamodb-document-client"
+  ],
+  "q": "아래 AWS Lambda 함수(Node.js, AWS SDK for JavaScript v3)는 Amazon DynamoDB에서 주문을 읽습니다. 테이블에서 `price`와 `quantity`는 Number 형식 속성인데, 함수 응답의 `total`은 항상 `null`입니다.\n\n```javascript\nimport { DynamoDBClient, GetItemCommand } from \"@aws-sdk/client-dynamodb\";\n\nconst client = new DynamoDBClient({});\n\nexport const handler = async (event) => {\n  const { Item } = await client.send(new GetItemCommand({\n    TableName: \"Orders\",\n    Key: { orderId: { S: event.orderId } },\n  }));\n  const total = Item.price * Item.quantity;\n  return { orderId: event.orderId, total };\n};\n```\n\n원인은 무엇이며, **코드를 가장 적게** 고치는 해결 방법은 무엇입니까?",
+  "o": [
+   "최종 일관된 읽기가 원인입니다. 명령에 `ConsistentRead: true`를 추가합니다.",
+   "`ProjectionExpression`이 없으면 키만 반환됩니다. 명령의 이 매개변수에 두 속성을 모두 나열합니다.",
+   "속성 이름이 예약어와 충돌합니다. `ExpressionAttributeNames`로 이름을 매핑합니다.",
+   "속성이 `{ \"N\": \"...\" }`로 옵니다. `DynamoDBDocumentClient`의 `GetCommand`를 씁니다."
+  ],
+  "why": [
+   "최종 일관된 읽기는 조금 오래된 항목을 돌려줄 수는 있지만 숫자 속성은 똑같이 들어 있습니다. 호출할 때마다 계산이 실패하는 이유가 되지 않습니다.",
+   "속성을 지정하지 않으면 `GetItem`은 항목의 모든 속성을 반환합니다. `ProjectionExpression`은 반환되는 속성을 줄일 때 쓰는 것이지, 속성을 더 받아 오려고 쓰는 것이 아닙니다.",
+   "예약어는 표현식 안에서만 문제가 되며, `ExpressionAttributeNames`는 그 안의 예약어를 대체할 때 씁니다. 이 명령에는 표현식이 하나도 없습니다.",
+   "저수준 클라이언트는 속성마다 형식 설명자를 붙여 반환하고 숫자도 문자열로 옵니다. 이런 객체끼리 곱하면 `NaN`이 되고 직렬화하면 `null`이 됩니다. 문서 클라이언트는 속성을 JavaScript 기본 형식으로 바꿔 주므로 직접 변환할 필요가 없습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "The AWS Lambda function below (Node.js, AWS SDK for JavaScript v3) reads an order from Amazon DynamoDB. In the table, `price` and `quantity` are attributes of type Number, but the function response always returns `total` as `null`.\n\n```javascript\nimport { DynamoDBClient, GetItemCommand } from \"@aws-sdk/client-dynamodb\";\n\nconst client = new DynamoDBClient({});\n\nexport const handler = async (event) => {\n  const { Item } = await client.send(new GetItemCommand({\n    TableName: \"Orders\",\n    Key: { orderId: { S: event.orderId } },\n  }));\n  const total = Item.price * Item.quantity;\n  return { orderId: event.orderId, total };\n};\n```\n\nWhat is the cause, and which fix requires the LEAST code?",
+   "o": [
+    "The read is eventually consistent. Add `ConsistentRead: true` to the command.",
+    "Without a `ProjectionExpression`, only the key is returned. List both attributes in that parameter of the command.",
+    "The attribute names collide with reserved words. Map the names by using `ExpressionAttributeNames`.",
+    "Each attribute is returned as `{ \"N\": \"...\" }`. Read the item with `GetCommand` from `DynamoDBDocumentClient`."
+   ],
+   "why": [
+    "An eventually consistent read might return a slightly stale version of the item, but it would have the same numeric attributes. It does not explain a calculation that fails on every invocation.",
+    "When no attributes are specified, `GetItem` returns all attributes of the item. `ProjectionExpression` is used to reduce what is returned, not to unlock attributes.",
+    "Reserved words matter only inside expressions, and `ExpressionAttributeNames` exists to substitute them there. This command does not use any expression.",
+    "The low-level client returns each attribute with its type descriptor, and numbers arrive as strings. Multiplying those objects produces `NaN`, which is serialized as `null`. The document client converts attributes to native JavaScript types without manual conversion."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-038",
+  "hash": "1c4f4dd7befe",
+  "task": "1.1",
+  "level": 4,
+  "concepts": [
+   "step-functions"
+  ],
+  "q": "Amazon API Gateway HTTP API의 한 라우트가 AWS Step Functions Standard 상태 머신을 직접 시작합니다. 이 상태 머신은 약 3초 만에 주소를 검증하고 배송비를 계산합니다. 클라이언트는 같은 HTTP 응답으로 배송비를 받아야 하는데, 지금은 실행 ARN만 받습니다.\n\n주기적으로 조회하는 코드 없이 같은 호출에서 결과를 돌려주는 변경은 무엇입니까?",
+  "o": [
+   "Standard 상태 머신을 유지하고 마지막 상태에 `.waitForTaskToken`을 추가합니다.",
+   "Express 상태 머신을 사용하고 `StartExecution`으로 시작합니다.",
+   "Express 상태 머신을 사용하고 `StartSyncExecution`으로 시작합니다.",
+   "Standard 상태 머신을 유지하고 실행 로깅을 `ALL` 수준으로 켭니다."
+  ],
+  "why": [
+   "이 콜백 패턴은 외부 시스템이 태스크 토큰을 돌려줄 때까지 워크플로를 멈춥니다. 실행을 시작한 쪽은 여전히 결과 없는 응답을 바로 받습니다.",
+   "이렇게 시작하면 Express 워크플로는 비동기로 실행됩니다. 호출은 실행이 시작됐다는 사실만 알려 주며, 결과는 CloudWatch Logs에서 따로 확인해야 합니다.",
+   "동기 Express 워크플로는 실행을 시작한 뒤 끝날 때까지 기다렸다가 결과를 호출 응답으로 반환합니다. API Gateway가 직접 호출할 수 있고, 3초짜리 작업은 Express의 5분 한도 안에 들어갑니다.",
+   "로깅은 문제를 진단할 수 있게 실행 기록 이벤트를 CloudWatch Logs에 남기는 기능입니다. `StartExecution`의 응답은 바뀌지 않아 여전히 실행 ARN만 돌아옵니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "A route in an Amazon API Gateway HTTP API directly starts an AWS Step Functions Standard state machine that validates an address and calculates the shipping cost in about 3 seconds. The client needs to receive the shipping cost in the same HTTP response, but it currently receives only the execution ARN.\n\nWhich change will deliver the result in the same call without any polling code?",
+   "o": [
+    "Keep the Standard state machine and add `.waitForTaskToken` to the last state.",
+    "Use an Express state machine and start it with `StartExecution`.",
+    "Use an Express state machine and start it with `StartSyncExecution`.",
+    "Keep the Standard state machine and enable execution logging at the `ALL` level."
+   ],
+   "why": [
+    "In this callback pattern, the workflow pauses until an external system returns the task token. The caller that started the execution still receives an immediate response without the result.",
+    "Started this way, an Express workflow is asynchronous. The call only confirms that the execution started, and the result must be retrieved from CloudWatch Logs.",
+    "A synchronous Express workflow starts the execution, waits for it to finish, and returns the result in the response to the call. API Gateway can invoke it directly, and the 3-second workflow fits within the five-minute limit of the Express type.",
+    "Logging records execution history events in CloudWatch Logs for troubleshooting. It does not change the response of `StartExecution`, which still returns only the execution ARN."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-039",
+  "hash": "53e5c20912a6",
+  "task": "1.1",
+  "level": 4,
+  "concepts": [
+   "eventbridge-rule",
+   "s3-event-notifications"
+  ],
+  "q": "동영상 플랫폼이 Amazon S3 버킷으로 업로드를 받습니다. 1GB보다 큰 객체가 생성될 때마다 AWS Step Functions 상태 머신을 시작해야 합니다. 더 작은 객체는 이미 있는 다른 흐름으로 처리합니다. 팀은 이벤트를 걸러 전달하기만 하는 중간 AWS Lambda 함수는 두고 싶지 않습니다.\n\n이 요구 사항을 충족하려면 어떤 조치를 함께 수행해야 합니까?",
+  "o": [
+   "버킷 속성에서 Amazon EventBridge 알림 전송을 켭니다.",
+   "버킷의 이벤트 알림에 객체 크기 필터를 추가합니다.",
+   "상태 머신을 대상으로 하는 버킷 이벤트 알림을 만듭니다.",
+   "`detail.object.size` 숫자 필터가 있고 상태 머신이 대상인 규칙을 만듭니다.",
+   "버킷 알림을 받는 SNS 주제에 상태 머신을 구독시킵니다."
+  ],
+  "why": [
+   "버킷에서 EventBridge를 켜면 이벤트 유형을 고를 필요 없이 S3가 `Object Created` 같은 이벤트를 이벤트 버스로 보냅니다. 그다음에는 EventBridge 규칙이 원하는 대상으로 이벤트를 전달합니다.",
+   "버킷에 설정하는 이벤트 알림은 객체 키 이름의 접두사와 접미사로만 거를 수 있습니다. 크기로 거르는 필터는 없습니다.",
+   "S3 이벤트 알림이 지원하는 대상은 SNS 주제, SQS 대기열, Lambda 함수, EventBridge입니다. 상태 머신은 직접 대상으로 지정할 수 없습니다.",
+   "S3가 EventBridge로 보내는 `Object Created` 이벤트에는 객체 크기가 `detail.object.size`에 담깁니다. 숫자 비교 이벤트 패턴으로 큰 객체만 골라 중간 코드 없이 상태 머신을 시작합니다.",
+   "SNS는 SQS 대기열, Lambda 함수, Amazon Data Firehose, HTTP/S 엔드포인트 같은 대상에 메시지를 전달합니다. 상태 머신은 구독자가 될 수 없어, 팀이 피하려는 중간 단계가 결국 필요합니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null,
+   "sns-fanout"
+  ],
+  "en": {
+   "q": "A video platform receives uploads in an Amazon S3 bucket. Whenever an object larger than 1 GB is created, an AWS Step Functions state machine must be started. Smaller objects follow a different flow that already exists. The team does not want an intermediate AWS Lambda function just to filter and forward events.\n\nWhich combination of actions will meet these requirements? (Select TWO.)",
+   "o": [
+    "Turn on Amazon EventBridge notifications in the bucket properties.",
+    "Add an object size filter to the bucket's event notification.",
+    "Create a bucket event notification with the state machine as the destination.",
+    "Create a rule with a numeric filter on `detail.object.size` and the state machine as the target.",
+    "Subscribe the state machine to an SNS topic that receives the bucket notifications."
+   ],
+   "why": [
+    "With EventBridge turned on for the bucket, S3 sends events such as `Object Created` to the event bus, without any need to choose event types. From there, EventBridge rules route the events to other targets.",
+    "Event notifications configured on a bucket can filter only on the object key name, by prefix and suffix. There is no filter by size in that configuration.",
+    "The destinations supported by S3 event notifications are SNS topics, SQS queues, Lambda functions, and EventBridge. A state machine cannot be a direct destination.",
+    "The `Object Created` event that S3 sends to EventBridge carries the object size in `detail.object.size`. An event pattern with numeric matching selects only the large objects, and the rule starts the state machine without intermediate code.",
+    "SNS delivers messages to destinations such as SQS queues, Lambda functions, Amazon Data Firehose, and HTTP/S endpoints. A state machine is not a subscriber type, so it would require exactly the intermediary that the team wants to avoid."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-040",
+  "hash": "11acf5571495",
+  "task": "1.3",
+  "level": 3,
+  "concepts": [
+   "elasticache"
+  ],
+  "q": "온라인 게임이 경기 데이터를 Amazon Aurora 데이터베이스에 저장합니다. 경기가 끝날 때마다 갱신되는 상위 100명 순위표를 몇 밀리초의 지연 시간으로 보여 줘야 합니다. 요청이 올 때마다 데이터베이스에서 순위를 계산하면 Aurora에 과부하가 걸립니다. 팀은 캐시 자체에서 순위를 정렬된 상태로 유지하고, 노드에 장애가 나면 자동으로 장애 조치하는 관리형 캐시를 원합니다.\n\n이 요구 사항을 충족하는 것은 무엇입니까?",
+  "o": [
+   "키를 여러 노드에 분산한 Amazon ElastiCache for Memcached",
+   "복제 sorted set에 순위를 담는 Amazon ElastiCache for Valkey",
+   "Aurora 데이터베이스 앞에 배치한 DynamoDB Accelerator(DAX)",
+   "순위 조회만 전담하는 Aurora 읽기 전용 복제본"
+  ],
+  "why": [
+   "Memcached는 단순한 데이터 형식만 지원하고 키를 노드에 나눠 담을 뿐, sorted set도 자동 장애 조치가 되는 복제도 없습니다. 정렬은 애플리케이션이 다시 해야 하고, 노드를 잃으면 그 데이터도 사라집니다.",
+   "Valkey의 sorted set은 점수순으로 항목을 정렬해 두므로 데이터베이스에서 다시 계산하지 않고 상위 순위를 바로 반환합니다. 자동 장애 조치가 되는 복제도 지원해 가용성 요구를 충족합니다.",
+   "DAX는 DynamoDB 테이블용 캐시로 DynamoDB API 호출을 처리합니다. Aurora 같은 관계형 데이터베이스의 캐시로는 쓸 수 없고 정렬된 순위를 유지하지도 않습니다.",
+   "복제본은 조회 부하를 쓰기 인스턴스에서 덜어 내지만, 조회할 때마다 데이터베이스가 데이터를 정렬하는 것은 그대로입니다. 순위를 미리 준비해 두는 인메모리 캐시가 아닙니다."
+  ],
+  "oc": [
+   null,
+   null,
+   "dynamodb-dax",
+   null
+  ],
+  "en": {
+   "q": "An online game stores match data in an Amazon Aurora database and needs to display a leaderboard of the top 100 players, updated after every match, with latency of a few milliseconds. Computing the ranking in the database on every request overloads Aurora. The team wants a managed cache that keeps the ranking sorted within the cache itself and fails over automatically if a node fails.\n\nWhich option will meet these requirements?",
+   "o": [
+    "Amazon ElastiCache for Memcached, with the keys distributed across multiple nodes.",
+    "Amazon ElastiCache for Valkey, keeping the leaderboard in a replicated sorted set.",
+    "DynamoDB Accelerator (DAX) placed in front of the Aurora database.",
+    "An Aurora read replica dedicated to the leaderboard queries."
+   ],
+   "why": [
+    "Memcached offers simple data types and partitions keys across nodes, but it has no sorted sets and no replication with automatic failover. The application would have to do the sorting again, and a lost node would take its data with it.",
+    "Valkey has sorted sets, which keep members ordered by score and return the top entries without recalculating anything in the database. The engine also supports replication with automatic failover, which meets the availability requirement.",
+    "DAX is a cache for DynamoDB tables and serves DynamoDB API calls. It does not work as a cache for a relational database such as Aurora, and it does not maintain a sorted ranking.",
+    "A replica moves the queries off the writer instance, but each query still sorts the data in the database. It is not an in-memory cache that keeps the ranking ready."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-041",
+  "hash": "b66786a62942",
+  "task": "1.2",
+  "level": 3,
+  "concepts": [
+   "lambda-event-filtering",
+   "lambda-event-source-mapping"
+  ],
+  "q": "AWS Lambda 함수가 이벤트 소스 매핑으로 Amazon DynamoDB 테이블의 스트림을 처리합니다. 이 함수는 주문이 취소될 때만 작업하면 됩니다. 지금은 항목이 바뀔 때마다 호출되고 코드에서 레코드 대부분을 버립니다. 팀은 함수를 바꾸지 않고 아래 패턴을 사용해 불필요한 호출 비용을 없애려고 합니다.\n\n```json\n{\n  \"dynamodb\": {\n    \"NewImage\": {\n      \"status\": { \"S\": [\"CANCELED\"] }\n    }\n  }\n}\n```\n\n이 패턴은 어디에 설정해야 합니까?",
+  "o": [
+   "함수를 대상으로 하는 EventBridge 규칙의 이벤트 패턴",
+   "함수에 메시지를 전달하는 SNS 구독의 필터 정책",
+   "스트림과 함수를 연결하는 이벤트 소스 매핑의 `FilterCriteria`",
+   "함수가 주기적으로 테이블을 `Scan`할 때의 `FilterExpression`"
+  ],
+  "why": [
+   "규칙은 EventBridge 이벤트 버스에 들어온 이벤트를 평가합니다. DynamoDB 스트림 레코드는 버스에 게시되지 않으며, Lambda의 이벤트 소스 매핑이 읽어 함수에 전달합니다.",
+   "필터 정책은 SNS 주제에 게시된 메시지 중 어떤 것이 구독자에게 갈지 정합니다. 여기에는 주제가 없고, Lambda가 테이블 스트림에서 레코드를 직접 읽습니다.",
+   "이벤트 필터링을 쓰면 Lambda가 함수를 호출하기 전에 스트림 레코드를 패턴과 비교합니다. 맞지 않는 레코드는 버리고 반복자를 다음으로 넘기므로 취소된 주문에만 함수가 호출됩니다.",
+   "`FilterExpression`은 JSON 패턴이 아닌 DynamoDB 표현식 문법을 쓰며, `Scan`이 항목을 읽은 뒤에야 결과를 거릅니다. 어떤 스트림 레코드가 함수를 호출할지는 바뀌지 않고 코드도 고쳐야 합니다."
+  ],
+  "oc": [
+   "eventbridge-rule",
+   "sns-filter-policy",
+   null,
+   "dynamodb-query-scan"
+  ],
+  "en": {
+   "q": "An AWS Lambda function consumes the stream of an Amazon DynamoDB table through an event source mapping and needs to act only when an order is canceled. Today it is invoked for every item change and discards almost all records in its own code. The team wants to stop paying for the useless invocations, without changing the function, by using the pattern below.\n\n```json\n{\n  \"dynamodb\": {\n    \"NewImage\": {\n      \"status\": { \"S\": [\"CANCELED\"] }\n    }\n  }\n}\n```\n\nWhere should this pattern be configured?",
+   "o": [
+    "In the event pattern of an EventBridge rule that has the function as a target.",
+    "In the filter policy of an SNS subscription that delivers messages to the function.",
+    "In `FilterCriteria` on the event source mapping that connects the stream to the function.",
+    "In a `FilterExpression` of a periodic `Scan` of the table performed by the function."
+   ],
+   "why": [
+    "A rule evaluates events that arrive on an EventBridge event bus. DynamoDB stream records are not published to the bus. The Lambda event source mapping reads them and delivers them to the function.",
+    "A filter policy decides which messages published to an SNS topic reach a subscriber. There is no topic in this scenario. The records come from the table stream and are read by Lambda.",
+    "With event filtering, Lambda evaluates each stream record against the pattern before invoking the function. Records that do not match are discarded and the iterator advances, so the function is invoked only for canceled orders.",
+    "`FilterExpression` uses the DynamoDB expression syntax, not a JSON pattern, and filters results only after the `Scan` has read the items. It does not change which stream records invoke the function, and it would still require code changes."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-042",
+  "hash": "1e730ebf8d46",
+  "task": "1.3",
+  "level": 3,
+  "concepts": [
+   "dynamodb-query-scan"
+  ],
+  "q": "Amazon DynamoDB 테이블에 센서 측정값을 저장합니다. 파티션 키는 `sensorId`이고, 정렬 키는 `readingTime`(`2026-11-05T14:30:00Z` 같은 ISO 8601 문자열)입니다. 애플리케이션은 센서 하나의 하루치 그래프를 그리려고 `FilterExpression`을 붙인 `Scan`을 실행하는데, 테이블이 커질수록 읽기 용량 소비도 늘어납니다. 센서마다 여러 해 분량의 측정값이 쌓입니다.\n\n테이블을 바꾸지 않고 소비 용량을 **가장 많이 줄이는** 변경은 무엇입니까?",
+  "o": [
+   "`Query`에서 `sensorId`는 키 조건으로, 조회할 날짜는 `FilterExpression`으로 지정합니다.",
+   "`KeyConditionExpression`에 `sensorId`와 날짜 `begins_with`를 넣어 `Query`합니다.",
+   "`TotalSegments`와 작업자별 `Segment` 값을 지정해 병렬 `Scan`을 실행합니다.",
+   "그래프에 쓰는 속성만 `ProjectionExpression`에 지정해 `Scan`합니다."
+  ],
+  "why": [
+   "날짜는 정렬 키인 `readingTime`의 일부인데 필터 표현식에는 키 속성을 넣을 수 없어 DynamoDB가 검증 오류로 호출을 거부합니다. 키가 아닌 속성이라 해도 필터는 읽은 뒤에 적용되므로, 그 센서의 모든 연도 항목만큼 용량을 씁니다.",
+   "키 조건은 파티션 키의 일치 조건이 필수이고 정렬 키에는 `begins_with`를 쓸 수 있습니다. 센서의 항목이 `readingTime` 순으로 정렬돼 있어 DynamoDB는 그날 구간만 읽고, 그 항목만 용량에 계산됩니다.",
+   "병렬 `Scan`은 테이블을 여러 세그먼트로 나눠 더 빨리 끝낼 뿐 모든 항목을 그대로 읽습니다. 소비 용량은 줄지 않습니다.",
+   "`ProjectionExpression`은 애플리케이션에 반환하는 속성을 줄입니다. 읽기 용량은 돌려주는 데이터 양이 아니라 읽은 항목의 수와 크기로 계산합니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "An Amazon DynamoDB table stores sensor readings, with `sensorId` as the partition key and `readingTime` (an ISO 8601 string such as `2026-11-05T14:30:00Z`) as the sort key. To chart one sensor for one day, the application performs a `Scan` with a `FilterExpression`, and read capacity consumption grows along with the table. Each sensor accumulates years of readings.\n\nWhich change will reduce consumed capacity the MOST without modifying the table?",
+   "o": [
+    "Use `Query` with `sensorId` in the key condition and the day in a `FilterExpression`.",
+    "Use `Query` with `sensorId` and `begins_with` on the day in `KeyConditionExpression`.",
+    "Use a parallel `Scan` with `TotalSegments` and a `Segment` value for each worker.",
+    "Use `Scan` with a `ProjectionExpression` limited to the attributes used in the chart."
+   ],
+   "why": [
+    "The day is part of `readingTime`, which is the sort key, and a filter expression cannot contain key attributes, so DynamoDB rejects the call with a validation error. Even with a non-key attribute, a filter is applied only after the read, so the query would consume capacity for all of the sensor's items from every year.",
+    "The key condition requires equality on the partition key and accepts `begins_with` on the sort key. Because the sensor's items are ordered by `readingTime`, DynamoDB reads only the range for that day, and only those items count toward capacity.",
+    "A parallel `Scan` splits the table into segments to finish faster, but it still reads every item in the table. Consumed capacity does not decrease.",
+    "`ProjectionExpression` reduces the attributes returned to the application. Read capacity is calculated from the number and size of the items read, not from the amount of data returned."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-043",
+  "hash": "f7dfb26375a1",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "sqs-dead-letter-queue"
+  ],
+  "q": "Amazon ECS의 컨테이너 작업자가 Amazon SQS 표준 대기열을 처리합니다. 형식이 잘못된 메시지가 들어오면 작업자에서 예외가 발생합니다. 이 메시지는 가시성 제한 시간이 끝나면 대기열로 돌아와 다시 수신되기를 반복하며, 만료될 때까지 처리 용량을 낭비합니다. 팀은 작업자 코드를 바꾸지 않고, 5번 실패한 메시지를 분석용으로 자동 격리하려고 합니다.\n\n무엇을 설정해야 합니까?",
+  "o": [
+   "원본 대기열의 `VisibilityTimeout`을 늘려 재전달 간격을 벌립니다.",
+   "원본 대기열의 `MessageRetentionPeriod`를 줄여 메시지가 더 빨리 만료되게 합니다.",
+   "원본 대기열에 `DelaySeconds`를 설정해 각 메시지의 전달을 늦춥니다.",
+   "원본 대기열에 DLQ를 연결하고 리드라이브 정책의 `maxReceiveCount`를 5로 둡니다."
+  ],
+  "why": [
+   "가시성 제한 시간은 수신한 메시지가 다른 소비자에게 보이지 않는 시간입니다. 늘려 봐야 시도 간격만 벌어지고, 메시지는 계속 대기열로 돌아올 뿐 따로 분리되지 않습니다.",
+   "보존 기간이 지나면 대기열에 남은 메시지는 삭제됩니다. 반복은 빨리 끝나지만 메시지가 격리되지 않고 사라지며, 처리가 늦어진 정상 메시지까지 지워집니다.",
+   "지연 대기열은 새 메시지의 첫 전달을 늦춥니다. 메시지를 몇 번 수신했는지 세지 않고 대기열에서 빼내지도 않습니다.",
+   "`maxReceiveCount`는 원본 대기열에서 메시지를 수신할 수 있는 횟수로, 이를 넘으면 SQS가 배달 못한 편지 대기열로 옮깁니다. 작업자를 고치지 않고도 문제 메시지를 치워 분석용으로 보관합니다."
+  ],
+  "oc": [
+   "sqs-visibility-timeout",
+   "sqs-queue",
+   "sqs-queue",
+   null
+  ],
+  "en": {
+   "q": "Container workers on Amazon ECS consume a standard Amazon SQS queue. A malformed message causes a worker to throw an exception. The message returns to the queue when the visibility timeout ends and is received again, repeatedly, wasting capacity until it expires. The team wants messages that fail 5 times to be isolated automatically for analysis, without changing the worker code.\n\nWhat should be configured?",
+   "o": [
+    "Increase `VisibilityTimeout` on the source queue to space out redeliveries.",
+    "Reduce `MessageRetentionPeriod` on the source queue so that the message expires sooner.",
+    "Set `DelaySeconds` on the source queue to postpone the delivery of each message.",
+    "Attach a DLQ to the source queue with a redrive policy and a `maxReceiveCount` of 5."
+   ],
+   "why": [
+    "The visibility timeout defines how long a received message stays invisible to other consumers. A larger value only spaces out the attempts. The message keeps returning to the queue and is never set aside for analysis.",
+    "The retention period deletes any message that stays in the queue beyond that time. This shortens the cycle, but the message is lost instead of isolated, and valid messages that are delayed would also be deleted.",
+    "A delay queue postpones the first delivery of new messages. It does not count how many times a message has been received and does not remove it from the queue.",
+    "`maxReceiveCount` is the number of times a message can be received from the source queue before SQS moves it to the dead-letter queue. The malformed message gets out of the way of the others and is kept for analysis, with no changes to the workers."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-044",
+  "hash": "a3f70c5d11f1",
+  "task": "1.1",
+  "level": 4,
+  "concepts": [
+   "kinesis-data-streams"
+  ],
+  "q": "아래 생산자는 최대 500개의 이벤트를 묶어 Amazon Kinesis Data Streams 스트림으로 보냅니다. 트래픽이 몰릴 때 일부 이벤트가 소비자에게 끝내 도착하지 않습니다. 그런데 `put_records`는 예외를 일으키지 않고, 생산자 로그에도 오류가 없습니다.\n\n```python\nimport json\nimport boto3\n\nkinesis = boto3.client(\"kinesis\")\n\ndef publish(events):\n    records = [\n        {\"Data\": json.dumps(e).encode(\"utf-8\"), \"PartitionKey\": e[\"deviceId\"]}\n        for e in events\n    ]\n    kinesis.put_records(StreamName=\"telemetry\", Records=records)\n```\n\n가장 가능성이 높은 원인과 해결 방법은 무엇입니까?",
+  "o": [
+   "호출이 부분적으로만 성공할 수 있습니다. `FailedRecordCount`를 확인해 실패한 레코드를 다시 보냅니다.",
+   "묶음이 호출당 최대 레코드 수를 넘었습니다. 이벤트를 100개씩 나눠 보냅니다.",
+   "`Data` 필드에는 base64가 필요합니다. 레코드를 만들기 전에 JSON을 base64로 인코딩합니다.",
+   "`PartitionKey`가 같은 레코드는 서로 덮어씁니다. 이벤트마다 무작위 키를 사용합니다."
+  ],
+  "why": [
+   "`PutRecords`는 모든 레코드의 처리를 시도하며, 하나가 실패해도 나머지를 멈추거나 예외를 내지 않습니다. 스로틀링된 레코드는 응답에 `ErrorCode`와 함께 돌아오고 `FailedRecordCount`에 실패 수가 담기는데, 코드가 응답을 무시해 유실됩니다.",
+   "`PutRecords` 요청 하나에는 레코드를 500개까지 담을 수 있고, 생산자는 그 범위 안에서 보냅니다. 더 잘게 나눠도 성공한 응답 안에서 거부된 레코드는 처리되지 않습니다.",
+   "데이터 blob은 요청을 직렬화할 때 SDK가 알아서 base64로 인코딩합니다. 미리 인코딩하면 소비자가 base64 문자열을 받게 될 뿐이며, 트래픽이 몰릴 때만 유실되는 이유가 되지 않습니다.",
+   "파티션 키는 레코드가 기록될 샤드를 정할 뿐입니다. 키가 같은 레코드도 각자 시퀀스 번호를 받아 모두 저장됩니다. 무작위 키를 쓰면 장치별 순서만 잃습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "The producer below sends batches of up to 500 events to an Amazon Kinesis Data Streams stream. During traffic peaks, some events never reach the consumers, even though `put_records` does not raise an exception and no errors appear in the producer logs.\n\n```python\nimport json\nimport boto3\n\nkinesis = boto3.client(\"kinesis\")\n\ndef publish(events):\n    records = [\n        {\"Data\": json.dumps(e).encode(\"utf-8\"), \"PartitionKey\": e[\"deviceId\"]}\n        for e in events\n    ]\n    kinesis.put_records(StreamName=\"telemetry\", Records=records)\n```\n\nWhat is the MOST likely cause and fix?",
+   "o": [
+    "The call can partially succeed. Check `FailedRecordCount` and resend the records that failed.",
+    "The batch exceeds the maximum number of records per call. Split the events into batches of 100.",
+    "The `Data` field requires base64. Encode the JSON in base64 before building each record.",
+    "Records with the same `PartitionKey` overwrite each other. Use a random key for each event."
+   ],
+   "why": [
+    "`PutRecords` attempts to process all records, and the failure of one does not stop the others or raise an exception. Throttled records come back in the response with an `ErrorCode`, and `FailedRecordCount` shows how many failed. The code ignores the response, so it loses them.",
+    "Each `PutRecords` request accepts up to 500 records, which is the size the producer uses. Splitting into smaller batches does not handle records that are rejected within a successful response.",
+    "The data blob is base64-encoded when the request is serialized, which the SDK does on its own. Encoding it beforehand would make consumers receive base64 text, but it would not explain records being lost only at peaks.",
+    "The partition key only determines the shard to which a record is written. Records with the same key are all stored, each with its own sequence number. A random key would only lose the per-device ordering."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-045",
+  "hash": "48fa52cedc20",
+  "task": "1.3",
+  "level": 3,
+  "concepts": [
+   "efs"
+  ],
+  "q": "렌더링 애플리케이션이 두 가용 영역의 Amazon EC2 인스턴스와 AWS Lambda 함수에서 실행됩니다. 이 구성 요소는 모두 파일 접근 코드를 바꾸지 않고, 일반적인 파일 시스템 경로와 작업으로 같은 프로젝트 파일을 동시에 읽고 써야 합니다. 용량은 미리 프로비저닝하지 않아도 늘어나야 합니다.\n\n이 요구 사항을 충족하는 스토리지는 무엇입니까?",
+  "o": [
+   "모든 EC2 인스턴스에 Multi-Attach로 연결한 Amazon EBS 볼륨",
+   "애플리케이션이 `GetObject`와 `PutObject`로 접근하는 Amazon S3 버킷",
+   "인스턴스와 함수가 마운트하는 Amazon EFS 파일 시스템",
+   "각 인스턴스에 두고 스크립트로 동기화하는 인스턴스 스토어 볼륨"
+  ],
+  "why": [
+   "Multi-Attach는 프로비저닝된 IOPS 볼륨을 같은 가용 영역의 인스턴스에만 연결합니다. 두 영역을 함께 지원할 수 없고 Lambda 함수는 마운트할 수 없으며, 크기도 미리 정해야 합니다.",
+   "S3는 내구성이 높고 프로비저닝 없이 늘어나지만 이 호출은 객체 API입니다. 파일 시스템 경로와 작업을 쓰는 코드를 다시 작성해야 합니다. 버킷을 파일 시스템으로 마운트하는 것은 Lambda도 지원하는 Amazon S3 Files라는 별도 기능이며, 여기서 설명하는 방식이 아닙니다.",
+   "EFS는 NFS로 접근하는 공유 파일 시스템으로, 파일 양에 따라 자동으로 늘고 줄어듭니다. EC2 인스턴스와 Lambda 함수 모두 마운트할 수 있어 코드를 바꾸지 않고 같은 파일을 읽고 씁니다.",
+   "인스턴스 스토어는 인스턴스마다 있는 임시 로컬 디스크입니다. 공유되지 않고 Lambda 함수는 접근할 수 없으며, 스크립트 동기화는 충돌이 나기 쉬운 코드를 더하는 일입니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "A rendering application runs on Amazon EC2 instances in two Availability Zones and in AWS Lambda functions. All of these components need to read and write the same project files at the same time, using ordinary file system paths and operations, with no changes to the file access code. Capacity must grow without being provisioned in advance.\n\nWhich storage solution will meet these requirements?",
+   "o": [
+    "An Amazon EBS volume with Multi-Attach, attached to all of the EC2 instances.",
+    "An Amazon S3 bucket, accessed by the application with `GetObject` and `PutObject`.",
+    "An Amazon EFS file system, mounted by the instances and by the functions.",
+    "Instance store volumes on each instance, synchronized by a script."
+   ],
+   "why": [
+    "Multi-Attach attaches a Provisioned IOPS volume only to instances in the same Availability Zone. It cannot serve both zones, cannot be mounted by Lambda functions, and has a provisioned size.",
+    "S3 is durable and grows without provisioning, but these calls are the object API. Using them would require rewriting code that currently works with file system paths and operations. Mounting a bucket as a file system is a different feature, Amazon S3 Files, which Lambda also supports, but it is not what this option describes.",
+    "EFS is a shared file system accessed over NFS that grows and shrinks automatically with the files. EC2 instances and Lambda functions can mount it, so all of them read and write the same files without code changes.",
+    "An instance store is a local, temporary disk of each instance. It is not shared, Lambda functions cannot access it, and synchronizing by script would be extra code that is prone to conflicts."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-046",
+  "hash": "159c2483920d",
+  "task": "1.1",
+  "level": 4,
+  "concepts": [
+   "idempotency"
+  ],
+  "q": "Python AWS Lambda 함수가 Amazon SQS 표준 대기열을 처리합니다. 함수는 주문마다 내부 함수 `charge_card`를 호출해 고객에게 결제하고 영수증을 받은 다음, 청구서를 만듭니다. 가끔 청구서 생성이 늦어져 결제가 끝난 뒤에 호출이 제한 시간에 걸립니다. 그러면 메시지가 다시 전달되고 고객은 두 번 결제됩니다. 팀은 **직접 작성하는 코드를 최소화**하면서, 같은 `orderId`가 다시 전달되면 결제를 반복하지 않고 이전 영수증을 다시 사용하려고 합니다.\n\n이 요구 사항을 충족하는 솔루션은 무엇입니까?",
+  "o": [
+   "콘텐츠 기반 중복 제거를 켠 SQS FIFO 대기열로 이전합니다.",
+   "예약된 동시성을 1로 설정해 함수가 한 번에 하나만 실행되게 합니다.",
+   "이벤트 소스 매핑에서 `ReportBatchItemFailures`를 켭니다.",
+   "`charge_card`에 Powertools for AWS Lambda의 `idempotent_function`을 적용합니다."
+  ],
+  "why": [
+   "FIFO 대기열의 중복 제거는 메시지를 보낼 때 반복 전송을 버립니다. 소비자가 처리를 끝내지 못해 다시 전달되는 메시지는 중복 전송이 아니므로 결제가 반복됩니다.",
+   "예약된 동시성은 함수가 동시에 실행되는 수를 제한합니다. 메시지를 하나씩 처리해도, 제한 시간 초과 뒤에 같은 메시지를 다시 처리하는 것은 막지 못합니다.",
+   "이 설정은 묶음에서 실패한 메시지를 함수가 알려 그 메시지만 대기열로 돌려보냅니다. 제한 시간에 걸린 호출은 그 응답을 반환하지 못하므로 메시지가 다시 전달되어 또 결제됩니다.",
+   "`orderId`를 멱등성 키로 삼아 DynamoDB 테이블 같은 지속성 계층에 `charge_card`의 결과를 청구서 단계 전에 완료로 기록하므로, 레코드 유효 기간(기본 1시간, 조정 가능) 안의 재전달에는 결제 없이 저장된 영수증을 돌려줍니다. 핸들러에서 `register_lambda_context`를 호출해야 제한 시간에 끊긴 레코드가 유효 기간 끝까지 진행 중으로 남지 않습니다. 핸들러에만 데코레이터를 적용하면 제한 시간에 걸릴 때 완료 기록이 남지 않아 다시 실행됩니다."
+  ],
+  "oc": [
+   "sqs-fifo",
+   "lambda-reserved-concurrency",
+   "lambda-partial-batch",
+   null
+  ],
+  "en": {
+   "q": "A Python AWS Lambda function consumes a standard Amazon SQS queue. For each order, it calls the internal function `charge_card`, which charges the customer and returns the receipt, and then generates the invoice. Sometimes invoice generation is slow, the invocation reaches its timeout after the charge has already completed, the message is delivered again, and the customer is charged twice. The team wants a redelivery of the same `orderId` to reuse the previous receipt without repeating the charge, with the LEAST custom code.\n\nWhich solution will meet this requirement?",
+   "o": [
+    "Migrate to an SQS FIFO queue with content-based deduplication enabled.",
+    "Limit the function to one execution at a time by setting reserved concurrency to 1.",
+    "Turn on `ReportBatchItemFailures` in the event source mapping.",
+    "Decorate `charge_card` with `idempotent_function` from Powertools for AWS Lambda."
+   ],
+   "why": [
+    "FIFO queue deduplication discards repeated messages at the time they are sent. A message that is delivered again because the consumer did not finish is not a duplicate send, so the charge would be repeated.",
+    "Reserved concurrency limits how many instances of the function run at the same time. Processing one message at a time does not prevent the same message from being processed again after a timeout.",
+    "With this option, the function reports which messages in the batch failed, and only those return to the queue. An invocation that times out never returns that response, so the message would be redelivered and charged again.",
+    "The decorator uses a persistence layer, such as a DynamoDB table, with an idempotency key extracted from the argument (here, `orderId`). When `charge_card` returns, the result is saved as completed, before the invoice step. On redelivery within the record's lifetime (one hour by default, configurable), the saved receipt is returned without a new charge. Call `register_lambda_context` in the handler so that a record interrupted by a timeout does not stay in progress until that lifetime ends. Decorating only the handler would not be enough, because with the timeout the record would never be completed and the invocation would run again."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-047",
+  "hash": "7ce6ee910a00",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "circuit-breaker",
+   "retry-backoff"
+  ],
+  "q": "쇼핑몰의 상품 페이지가 내부 추천 서비스를 동기 방식으로 호출합니다. 추천 서비스에 과부하가 걸리면 호출마다 30초를 기다리고 HTTP 클라이언트가 요청을 세 번 재시도합니다. 결국 페이지 전체가 실패하고 추천 서비스의 부하는 더 커집니다. 추천 정보가 없어도 상품 페이지는 계속 제공해야 하며, 추천 서비스에 문제가 있는 동안에는 그 서비스에 부담을 더 주지 않아야 합니다.\n\n이 요구 사항을 충족하는 방법은 무엇입니까?",
+  "o": [
+   "지수 백오프와 지터를 적용하고 재시도 횟수를 늘립니다.",
+   "서킷 브레이커를 사용하고, 차단되면 추천 없이 페이지를 보여 줍니다.",
+   "HTTP 클라이언트의 제한 시간을 늘려 서비스가 응답할 시간을 더 줍니다.",
+   "Auto Scaling으로 상품 페이지 서비스의 인스턴스를 추가합니다."
+  ],
+  "why": [
+   "백오프를 적용한 재시도는 일시적인 오류에 도움이 됩니다. 과부하로 계속 실패하는 상황에서 더 많이 재시도하면 서비스 부하와 페이지 대기 시간만 늘어납니다.",
+   "서킷 브레이커는 실패한 호출을 감시하다가 임계값을 넘으면 요청을 끊고, 복구를 확인할 몇 건만 통과시킵니다. 그동안 페이지는 추천 영역을 뺀 채 핵심 기능을 제공합니다(단계적 기능 축소).",
+   "제한 시간을 늘리면 응답하지 않는 서비스를 페이지 요청마다 더 오래 기다립니다. 페이지가 추천 결과에 완전히 의존하는 구조도 그대로입니다.",
+   "인스턴스를 늘리면 문제가 없는 상품 페이지의 용량만 커집니다. 새 인스턴스도 추천 서비스를 기다리느라 묶이고 호출을 더 보냅니다."
+  ],
+  "oc": [
+   "retry-backoff",
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "A store's product page synchronously calls an internal recommendation service. When that service is overloaded, each call waits 30 seconds, the HTTP client retries the request three times, and the whole page fails, which adds even more load to the service. The requirement is to keep the product page up, even without recommendations, and to stop putting pressure on the service while it is having problems.\n\nWhich approach will meet this requirement?",
+   "o": [
+    "Increase the number of retries, with exponential backoff and jitter.",
+    "Use a circuit breaker and show the page without recommendations when it opens.",
+    "Increase the HTTP client timeout to give the service more time to respond.",
+    "Add instances to the product page service by using Auto Scaling."
+   ],
+   "why": [
+    "Retries with backoff help with transient failures. When calls fail consistently because of overload, retrying more times increases the load on the service and the time the page spends waiting.",
+    "A circuit breaker monitors failing calls and, above a threshold, stops sending requests to the service, letting only a few through to test for recovery. Meanwhile, the page delivers its main function without the recommendations section, which is graceful degradation.",
+    "A longer timeout makes each page request wait even longer for a service that is not responding. The page still depends entirely on the recommendations in order to be displayed.",
+    "More instances add capacity to the product page, which is not the component with the problem. Each new instance would still be stuck waiting for the recommendation service and would send it more calls."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-048",
+  "hash": "636768d7f5ae",
+  "task": "1.1",
+  "level": 4,
+  "concepts": [
+   "bedrock-inference-api",
+   "lambda-function-url"
+  ],
+  "q": "웹 어시스턴트가 Node.js AWS Lambda 함수의 함수 URL을 호출합니다. 함수는 `Converse`로 Amazon Bedrock 모델을 호출해 텍스트를 반환합니다. 응답이 길면 사용자는 최대 20초 동안 아무것도 보지 못합니다. 팀은 함수와 함수 URL을 유지하면서, 모델이 텍스트를 생성하는 대로 브라우저가 받게 하려고 합니다. 필요한 IAM 권한은 이미 부여했습니다.\n\n어떤 변경이 필요합니까?",
+  "o": [
+   "호출을 `StartAsyncInvoke`로 바꾸고 Amazon S3에 기록된 결과를 읽습니다.",
+   "`ConverseStream`을 호출해 받는 조각을 함수의 응답 스트림에 씁니다.",
+   "`inferenceConfig`의 `maxTokens`를 줄여 전체 응답이 더 빨리 도착하게 합니다.",
+   "함수 메모리를 늘려 모델의 텍스트가 더 빨리 생성되게 합니다.",
+   "함수 URL의 호출 모드를 `RESPONSE_STREAM`으로 설정합니다."
+  ],
+  "why": [
+   "`StartAsyncInvoke`는 결과를 나중에 버킷에 저장하는 비동기 호출을 시작합니다. 전체 응답이 준비될 때까지 사용자는 여전히 아무것도 보지 못합니다.",
+   "`ConverseStream`은 같은 메시지를 모델에 보내되 응답을 스트림으로 돌려줍니다. 핸들러를 `awslambda.streamifyResponse()`로 감싸면 텍스트를 모아 두지 않고 조각이 오는 대로 응답 스트림에 넘길 수 있습니다.",
+   "`maxTokens`는 생성되는 응답의 길이를 제한합니다. 응답이 짧아지거나 잘릴 뿐 여전히 한꺼번에 전달되어 중간 텍스트는 보이지 않습니다.",
+   "메모리를 늘리면 함수 코드가 쓰는 CPU가 늘어납니다. 텍스트는 Bedrock의 모델이 생성하고 함수는 대부분 그 응답을 기다리므로, 브라우저는 여전히 마지막에야 받습니다.",
+   "기본값인 `BUFFERED`는 페이로드가 완성된 뒤에야 결과를 전달합니다. `RESPONSE_STREAM`으로 설정하면 Lambda가 응답 스트리밍으로 함수를 호출해 조각이 생기는 대로 클라이언트에 보냅니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   "lambda-memory-tuning",
+   null
+  ],
+  "en": {
+   "q": "A web assistant calls the function URL of a Node.js AWS Lambda function, which invokes a model in Amazon Bedrock with `Converse` and returns the text. For long responses, the user waits up to 20 seconds without seeing anything. The team wants the browser to receive the text as the model generates it, while keeping the function and the function URL. The required IAM permissions have already been granted.\n\nWhich changes are required? (Select TWO.)",
+   "o": [
+    "Replace the call with `StartAsyncInvoke` and read the result written to Amazon S3.",
+    "Call `ConverseStream` and write each received chunk to the function's response stream.",
+    "Reduce `maxTokens` in `inferenceConfig` so that the complete response arrives sooner.",
+    "Increase the function memory so that the model text is generated faster.",
+    "Set the invoke mode of the function URL to `RESPONSE_STREAM`."
+   ],
+   "why": [
+    "`StartAsyncInvoke` starts an asynchronous invocation whose result is delivered later to a bucket. The user would still see nothing until the entire response was ready.",
+    "`ConverseStream` sends the same messages to the model but returns the response as a stream. With the handler wrapped in `awslambda.streamifyResponse()`, the function passes each chunk to the response stream as soon as it arrives instead of accumulating the whole text.",
+    "`maxTokens` limits the size of the generated response. It shortens or truncates the response, but the response is still delivered all at once, with no partial text.",
+    "More memory gives more CPU to the function code. The text is generated by the model in Bedrock, and the function spends almost all of its time waiting for that response, which would still reach the browser only at the end.",
+    "The default mode, `BUFFERED`, delivers the result only when the payload is complete. With `RESPONSE_STREAM`, Lambda invokes the function with response streaming and sends chunks to the client as they become available."
+   ]
+  }
+ }
+]

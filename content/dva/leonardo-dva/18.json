@@ -1,0 +1,587 @@
+[
+ {
+  "id": "ld-d4-028",
+  "hash": "7a1b5d91cac8",
+  "task": "4.1",
+  "level": 4,
+  "concepts": [
+   "deployment-failure-diagnosis",
+   "cloudformation"
+  ],
+  "q": "AWS CloudFormation 스택 업데이트가 실패했고 자동 롤백도 실패했습니다. 스택이 이전 구성으로 되돌리려던 Amazon RDS 테스트 인스턴스를 누군가 콘솔에서 직접 삭제했기 때문입니다. 스택은 `UPDATE_ROLLBACK_FAILED` 상태가 됐습니다. 이 인스턴스는 더 이상 필요하지 않습니다. 스택에는 프로덕션 데이터가 담긴 Amazon DynamoDB 테이블이 있으며, 이 테이블은 다시 만들 수 없습니다.\n\n팀이 스택을 다시 업데이트할 수 있는 상태로 되돌리려면 어떻게 해야 합니까?",
+  "o": [
+   "마지막 안정 버전인 변경 전 템플릿으로 `UpdateStack`을 실행합니다.",
+   "`CancelUpdateStack`을 실행해 진행 중인 롤백을 중단하고 리소스를 현재 상태 그대로 유지합니다.",
+   "`DeleteStack`으로 스택을 삭제하고 이전 템플릿으로 다시 만듭니다.",
+   "`ResourcesToSkip`에 인스턴스의 논리적 ID를 지정해 `ContinueUpdateRollback`을 실행합니다."
+  ],
+  "why": [
+   "`UPDATE_ROLLBACK_FAILED` 상태의 스택은 어떤 템플릿을 보내도 업데이트를 받지 않습니다. 먼저 롤백을 끝내야 다시 업데이트할 수 있습니다.",
+   "`CancelUpdateStack`은 `UPDATE_IN_PROGRESS` 상태의 스택에만 쓸 수 있으며, 진행 중인 업데이트를 취소하고 롤백을 시작합니다. 이미 실패한 롤백에서 스택을 빼내지는 못합니다.",
+   "스택을 삭제하면 스택이 관리하는 리소스가 함께 삭제되고, 다시 만들면 비어 있는 새 테이블이 생깁니다. 테이블을 보존해야 하며, 다른 리소스를 건드리지 않는 방법이 있습니다.",
+   "`ContinueUpdateRollback`은 `UPDATE_ROLLBACK_FAILED` 상태에서 롤백을 이어서 진행합니다. CloudFormation은 인스턴스가 외부에서 삭제된 것을 모르기 때문에 되돌리려다 실패합니다. `ResourcesToSkip`에 논리적 ID를 지정하면 해당 리소스를 `UPDATE_COMPLETE`로 표시하고 롤백을 마쳐 스택이 `UPDATE_ROLLBACK_COMPLETE`가 됩니다. 이 상태에서는 다시 업데이트할 수 있으며, 다음 업데이트 전에 템플릿에 인스턴스가 없다는 점을 반영해야 합니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "An AWS CloudFormation stack update failed, and the automatic rollback also failed: an Amazon RDS test instance that the stack was trying to return to its previous configuration had been deleted manually in the console. The stack is now in `UPDATE_ROLLBACK_FAILED`. The instance is no longer needed, and the stack contains an Amazon DynamoDB table with production data that cannot be re-created.\n\nHow can the team return the stack to a state in which it can be updated again?",
+   "o": [
+    "Run `UpdateStack` with the template from before the change, which is the last stable version.",
+    "Run `CancelUpdateStack` to stop the rollback and keep the resources as they are.",
+    "Delete the stack with `DeleteStack` and create it again from the previous template.",
+    "Run `ContinueUpdateRollback` with the logical ID of the instance in `ResourcesToSkip`."
+   ],
+   "why": [
+    "A stack in `UPDATE_ROLLBACK_FAILED` does not accept updates, no matter which template is submitted. The rollback must be completed first; only then can the stack be updated again.",
+    "`CancelUpdateStack` applies only to stacks in `UPDATE_IN_PROGRESS`: it cancels a running update and starts a rollback. It does not get a stack out of a rollback that has already failed.",
+    "Deleting the stack removes the resources that it manages, and re-creating it would produce a new, empty table. The table must be preserved, and there is a way out that does not touch the other resources.",
+    "`ContinueUpdateRollback` resumes the rollback from `UPDATE_ROLLBACK_FAILED`. CloudFormation does not know that the instance was deleted outside of it, so it fails when it tries to roll the instance back. When the logical ID is listed in `ResourcesToSkip`, CloudFormation marks the resource as `UPDATE_COMPLETE`, finishes the rollback, and moves the stack to `UPDATE_ROLLBACK_COMPLETE`, which accepts updates again. Before the next update, the template should be changed to reflect that the instance no longer exists."
+   ]
+  }
+ },
+ {
+  "id": "ld-d4-029",
+  "hash": "c5e5ae75d5b3",
+  "task": "4.1",
+  "level": 3,
+  "concepts": [
+   "ai-operations",
+   "logs-insights"
+  ],
+  "q": "새로 합류한 개발자가 AWS Lambda 함수의 로그 그룹에서 지난 24시간 동안 오류가 유형별로 몇 건 발생했는지 알아내야 합니다. 개발자는 CloudWatch Logs Insights 구문을 모릅니다. AI 기능이 쿼리를 작성하고 각 줄을 설명해 주며 쿼리를 다듬을 수 있게 해 주기를 원합니다. 완성한 쿼리는 나중에 대시보드에 저장하려고 합니다.\n\n개발자는 무엇을 사용해야 합니까?",
+  "o": [
+   "원하는 내용을 자연어로 설명해 사용하는 Logs Insights 쿼리 생성기",
+   "`fields @message` 쿼리에 적용하는 Logs Insights의 `Summarize results` 기능",
+   "함수의 로그 그룹에서 `ERROR`라는 단어로 필터링하는 Live Tail 세션",
+   "함수의 로그 그룹에 만들고 경보를 연결한 로그 이상 탐지기"
+  ],
+  "why": [
+   "Logs Insights는 자연어 요청으로 쿼리를 생성하고 수정하며, 쿼리가 어떻게 동작하는지 한 줄씩 설명합니다. 결과는 일반 쿼리이므로 다듬어서 저장할 수 있습니다. 사용자에게는 `cloudwatch:GenerateQuery` 권한이나 이 권한이 포함된 관리형 정책이 필요합니다.",
+   "이 기능은 이미 실행한 쿼리의 결과를 글로 요약합니다. 개발자가 이해하고 다듬어 저장하려는 오류 유형별 집계 쿼리를 작성해 주지는 않습니다.",
+   "Live Tail은 새 이벤트가 수집되는 대로 거의 실시간으로 보여 줍니다. 지난 24시간을 조회하거나 오류 유형별로 집계하지 않으며 쿼리도 만들지 않습니다.",
+   "탐지기는 기계 학습과 패턴 인식으로 들어오는 로그에서 평소와 다른 내용을 찾아냅니다. 알려진 오류를 유형별로 세거나 설명이 붙은 쿼리를 만들어 주지는 않습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   "cloudwatch-alarm"
+  ],
+  "en": {
+   "q": "A newly hired developer needs to find out, from the log group of an AWS Lambda function, how many errors of each type occurred in the last 24 hours. The developer does not know CloudWatch Logs Insights syntax and wants an AI feature that writes the query, explains each line, and allows the query to be refined, so that it can later be saved to a dashboard.\n\nWhat should the developer use?",
+   "o": [
+    "The Logs Insights query generator, with the request described in natural language.",
+    "The Logs Insights `Summarize results` feature, applied to a `fields @message` query.",
+    "A Live Tail session on the function's log group, filtered by the term `ERROR`.",
+    "A log anomaly detector created on the function's log group, with an associated alarm."
+   ],
+   "why": [
+    "Logs Insights generates and updates queries from a natural language request and shows a line-by-line explanation of how the query works. The result is an ordinary query that can be refined and saved. The user needs the `cloudwatch:GenerateQuery` permission or a managed policy that includes it.",
+    "This feature produces a text summary of the results of a query that has already run. It does not write the count-by-error-type query that the developer wants to understand, refine, and save.",
+    "Live Tail shows new events in near real time as they are ingested. It does not query the last 24 hours, does not aggregate by error type, and does not generate any query.",
+    "The detector uses machine learning and pattern recognition to point out unusual content in incoming logs. It does not count known errors by type or deliver an explained query."
+   ]
+  }
+ },
+ {
+  "id": "ld-d4-030",
+  "hash": "4e0157450c75",
+  "task": "4.2",
+  "level": 3,
+  "concepts": [
+   "custom-metrics",
+   "cloudwatch-alarm"
+  ],
+  "q": "Amazon EC2 인스턴스에서 실행되는 서비스가 사용자 지정 지표 `PendingOrders`를 5초마다 `PutMetricData`로 게시합니다. 현재 지표는 표준 해상도이고 경보 기간은 60초여서, 몇 초 동안만 치솟는 구간은 놓칩니다. 팀은 경보가 10초마다 지표를 평가하게 해야 합니다.\n\n어떤 변경이 필요합니까?",
+  "o": [
+   "EC2 인스턴스에서 세부 모니터링을 활성화합니다.",
+   "`StorageResolution`을 1로 설정해 데이터 포인트를 게시합니다.",
+   "경보 기간을 10초로 구성합니다.",
+   "`Unit`을 `Count/Second`로 설정해 데이터 포인트를 게시합니다.",
+   "기간은 그대로 두고 경보 통계를 `Average`에서 `Maximum`으로 바꿉니다."
+  ],
+  "why": [
+   "세부 모니터링은 EC2가 인스턴스 자체 지표를 5분 대신 1분마다 보내게 합니다. 사용자 지정 지표의 해상도를 바꾸거나 1분 미만 평가를 가능하게 하지 않습니다.",
+   "`StorageResolution`은 1 또는 60을 받습니다. 1로 설정하면 CloudWatch가 1초 단위로 저장하는 고해상도 지표가 되며, 이는 1분보다 짧은 경보 기간에 필요한 조건입니다.",
+   "`StorageResolution` 1로 게시한 지표에는 기간이 10초, 20초 또는 30초인 경보(요금이 더 높은 고해상도 경보)를 만들 수 있습니다. 10초면 짧게 치솟는 구간도 잡습니다. 표준 해상도 지표에 같은 기간을 쓰면 대부분의 평가에서 데이터가 없습니다.",
+   "`Unit`은 게시하는 값의 측정 단위를 나타낼 뿐입니다. CloudWatch가 지표를 저장하는 단위 시간은 바뀌지 않습니다.",
+   "`Maximum`을 쓰면 경보가 1분 동안의 최댓값을 보지만, 평가는 여전히 10초가 아니라 60초마다 한 번 이뤄집니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "A service on Amazon EC2 instances publishes the custom metric `PendingOrders` with `PutMetricData` every 5 seconds. The metric currently has standard resolution and the alarm uses a 60-second period, so spikes that last a few seconds go unnoticed. The team needs the alarm to evaluate the metric every 10 seconds.\n\nWhich changes are required? (Select TWO.)",
+   "o": [
+    "Enable detailed monitoring on the EC2 instances.",
+    "Publish the data points with `StorageResolution` set to 1.",
+    "Configure the alarm with a period of 10 seconds.",
+    "Publish the data points with `Unit` set to `Count/Second`.",
+    "Change the alarm statistic from `Average` to `Maximum` and keep the period."
+   ],
+   "why": [
+    "Detailed monitoring makes EC2 send the instance's own metrics every 1 minute instead of every 5 minutes. It does not change the resolution of a custom metric or allow evaluation below 1 minute.",
+    "`StorageResolution` accepts 1 or 60. With 1, the custom metric becomes a high-resolution metric that CloudWatch stores with 1-second granularity, which is required for an alarm period shorter than 1 minute.",
+    "On a metric published with `StorageResolution` set to 1, the alarm can have a period of 10, 20, or 30 seconds (a high-resolution alarm, which costs more). With 10 seconds, it can see short spikes. The same period on a standard-resolution metric would leave the alarm without data in most evaluations.",
+    "`Unit` only describes the unit of measure of the published value. It does not change the granularity with which CloudWatch stores the metric.",
+    "`Maximum` would make the alarm look at the highest value of each minute, but evaluation would still happen once every 60 seconds, not every 10."
+   ]
+  }
+ },
+ {
+  "id": "ld-d4-031",
+  "hash": "bfb63272ef6f",
+  "task": "4.1",
+  "level": 4,
+  "concepts": [
+   "xray-tracing",
+   "http-error-diagnosis"
+  ],
+  "q": "`orders` 서비스를 배포한 뒤, AWS X-Ray 추적 맵에서 `orders`가 HTTP로 호출하는 `inventory` 서비스 노드의 고리 상당 부분이 노란색으로 표시됩니다. 추적을 보면 이 호출의 하위 세그먼트는 `error`가 true이고 `fault`와 `throttle`은 false이며, 소요 시간은 몇 밀리초에 불과합니다. `inventory`는 변경하지 않았습니다.\n\n이 데이터는 무엇을 나타냅니까?",
+  "o": [
+   "`inventory`가 5xx 오류로 실패하고 있어 `orders`를 처리하려면 용량이 더 필요합니다.",
+   "`inventory`가 요청 과다를 이유로 429 응답을 보내 `orders`의 호출을 제한하고 있습니다.",
+   "`inventory`가 4xx 오류를 반환하고 있습니다. `orders`가 보내는 요청이 잘못된 형태가 됐습니다.",
+   "`orders`의 호출이 `inventory`가 응답하기 전에 제한 시간을 넘기고 있습니다."
+  ],
+  "why": [
+   "5xx 오류는 서버 실패이므로 X-Ray가 `fault`로 표시하고 노드를 빨간색으로 칠합니다. 여기서는 `fault`가 false이고 색은 노란색입니다.",
+   "429 응답은 `throttle`로 표시되며 맵에서 보라색으로 나타납니다. 이 하위 세그먼트는 `throttle`이 false입니다.",
+   "노란색과 `error` true는 클라이언트 오류(400번대)를 뜻합니다. `inventory`는 빠르게 응답하며 호출을 거부하고 있고 바뀐 것은 `orders`뿐이므로, 새 버전이 만드는 요청(경로, 본문, 인증)부터 조사해야 합니다.",
+   "제한 시간을 넘기면 하위 세그먼트가 길어져 소요 시간이 설정한 제한 시간에 가깝게 나옵니다. 이 하위 세그먼트는 몇 밀리초이며 대상의 오류 응답이 담겨 있습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "After a deployment of the `orders` service, the AWS X-Ray trace map shows a large portion of the ring in yellow on the node for the `inventory` service, which `orders` calls over HTTP. In the traces, the subsegments for these calls have `error` set to true, `fault` and `throttle` set to false, and last only a few milliseconds. The `inventory` service was not changed.\n\nWhat does this data indicate?",
+   "o": [
+    "`inventory` is failing with 5xx errors and needs more capacity to serve `orders`.",
+    "`inventory` is limiting calls from `orders` with 429 responses because of too many requests.",
+    "`inventory` is returning 4xx errors: the requests that `orders` sends have become invalid.",
+    "`orders` is timing out on the calls before `inventory` is able to respond."
+   ],
+   "why": [
+    "5xx errors are server failures: X-Ray marks them as `fault` and colors the node red. Here `fault` is false and the color is yellow.",
+    "429 responses are marked as `throttle` and appear in purple on the map. In these subsegments, `throttle` is false.",
+    "Yellow and `error` set to true indicate client errors (400 series). `inventory` responds quickly and rejects the calls, and only `orders` changed, so the investigation should start with the request that the new version builds (path, body, authentication).",
+    "An exhausted timeout produces long subsegments, with a duration close to the configured timeout. These subsegments last a few milliseconds and carry an error response from the destination."
+   ]
+  }
+ },
+ {
+  "id": "ld-d4-032",
+  "hash": "8f13a1bf1410",
+  "task": "4.2",
+  "level": 3,
+  "concepts": [
+   "codedeploy"
+  ],
+  "q": "한 팀이 AWS CodeDeploy로 Amazon EC2 인스턴스에 애플리케이션을 배포합니다. 당직자는 프로덕션 배포 그룹의 배포가 성공하거나 실패할 때마다 이메일을 받고 싶어 합니다. 솔루션은 코드 작성이나 애플리케이션 개정(revision) 변경을 요구해서는 안 됩니다.\n\n팀은 무엇을 구성해야 합니까?",
+  "o": [
+   "Amazon SNS 주제에 상태 메시지를 게시하는 스크립트를 실행하는 AppSpec의 `AfterInstall` 훅",
+   "성공 및 실패 이벤트에 대해 Amazon SNS 주제를 사용하는 배포 그룹의 트리거",
+   "AWS CloudTrail 추적, `CreateDeployment`에 대한 지표 필터, CloudWatch 경보",
+   "`ListDeployments`를 호출해 결과를 Amazon SNS로 보내는 예약 실행 AWS Lambda 함수"
+  ],
+  "why": [
+   "훅은 스크립트와 개정 변경이 필요하므로 조건에 어긋납니다. 또 배포 도중 인스턴스마다 실행되므로 최종 결과를 알리지 못하고, 그 전에 실패하면 실행조차 되지 않습니다.",
+   "배포 그룹에는 성공, 실패 같은 배포 이벤트 트리거를 설정할 수 있습니다. CodeDeploy가 SNS 주제에 알림을 게시하고 이메일 구독이 당직자에게 전달하므로, 코드도 개정 변경도 필요 없습니다.",
+   "CloudTrail은 배포를 시작하는 API 호출을 기록합니다. `CreateDeployment` 필터는 누군가 배포를 시작했다는 것만 알릴 뿐, 성공했는지 실패했는지는 알리지 않습니다.",
+   "주기적으로 조회하면 동작은 하지만 코드를 작성하고 유지해야 해서 조건에 어긋납니다. 알림도 예약 주기만큼 늦게 도착합니다."
+  ],
+  "oc": [
+   null,
+   null,
+   "cloudtrail",
+   null
+  ],
+  "en": {
+   "q": "A team deploys an application to Amazon EC2 instances with AWS CodeDeploy. The on-call person wants to receive an email whenever a deployment in the production deployment group succeeds or fails. The solution must not require code or changes to the application revision.\n\nWhat should the team configure?",
+   "o": [
+    "An `AfterInstall` hook in the AppSpec file, with a script that publishes a status message to an Amazon SNS topic.",
+    "A trigger on the deployment group for success and failure events, with an Amazon SNS topic.",
+    "An AWS CloudTrail trail, a metric filter for `CreateDeployment`, and a CloudWatch alarm.",
+    "A scheduled AWS Lambda function that calls `ListDeployments` and sends the result through Amazon SNS."
+   ],
+   "why": [
+    "The hook requires a script and a change to the revision, which is not allowed. It also runs on each instance in the middle of the deployment: it does not report the final result and does not even run when the failure happens before it.",
+    "A deployment group supports triggers for deployment events such as success and failure. CodeDeploy publishes the notification to the SNS topic, and the email subscription delivers it to the on-call person, with no code and no change to the revision.",
+    "CloudTrail records the API call that starts a deployment. A filter on `CreateDeployment` would report that someone started a deployment, not whether it succeeded or failed.",
+    "This would work by periodic polling, but it requires writing and maintaining code, which is not allowed, and the notice would arrive with the delay of the schedule."
+   ]
+  }
+ },
+ {
+  "id": "ld-d4-033",
+  "hash": "54061b1de14d",
+  "task": "4.2",
+  "level": 4,
+  "concepts": [
+   "container-health-check",
+   "eks"
+  ],
+  "q": "Amazon EKS의 한 Deployment가 아래 매니페스트 일부를 사용합니다. `/health` 엔드포인트는 Amazon Aurora 데이터베이스에 쿼리를 실행하고, 쿼리가 성공해야만 200으로 응답합니다. 약 40초 동안 데이터베이스 장애 조치가 일어났을 때 모든 파드가 동시에 다시 시작됐고, 서비스가 복구되는 데 몇 분이 걸렸습니다.\n\n```yaml\ncontainers:\n  - name: api\n    image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/api:4.2.0\n    ports:\n      - containerPort: 8080\n    livenessProbe:\n      httpGet:\n        path: /health\n        port: 8080\n      periodSeconds: 5\n      failureThreshold: 3\n```\n\n팀은 데이터베이스 중단이 아무리 길어도 파드가 다시 시작되지 않고, 멈춘 프로세스는 계속 자동으로 다시 시작되기를 원합니다. 이 요구 사항을 충족하는 변경은 무엇입니까?",
+  "o": [
+   "데이터베이스 장애를 1분까지 견디도록 `livenessProbe`의 `failureThreshold`를 12로 늘립니다.",
+   "같은 `/health` 엔드포인트에 `failureThreshold`가 30인 `startupProbe`를 추가합니다.",
+   "`livenessProbe`를 제거하고 같은 `/health` 엔드포인트를 `readinessProbe`에 사용합니다.",
+   "`livenessProbe`가 데이터베이스를 조회하지 않고 프로세스만 확인하는 엔드포인트를 가리키게 합니다."
+  ],
+  "why": [
+   "40초짜리 장애 조치는 견디지만 프로브는 여전히 데이터베이스에 의존하므로, 1분 넘게 중단되면 모든 파드가 한꺼번에 다시 시작됩니다. 실제로 프로세스가 멈췄을 때 감지하는 시간도 길어집니다.",
+   "`startupProbe`는 컨테이너가 시작되는 동안 다른 프로브를 미룰 뿐입니다. 통과한 뒤에는 `livenessProbe`가 다시 데이터베이스에 의존해 다음 장애 조치 때 파드를 다시 시작합니다.",
+   "`readinessProbe` 실패는 파드를 다시 시작하지 않고 부하 분산에서 빼기만 하지만, `livenessProbe`가 없으면 멈춘 프로세스가 다시 시작되지 않습니다. 데이터베이스에 묶인 준비 상태 프로브는 중단 때마다 모든 파드를 함께 부하 분산에서 빼며, EKS 모범 사례 가이드도 이를 피하라고 권합니다.",
+   "`livenessProbe`는 멈춘 프로세스처럼 파드를 다시 시작해야 해결되는 상태만 감지해야 합니다. EKS 모범 사례 가이드는 외부 장애로 모든 파드가 한꺼번에 교체되지 않도록 데이터베이스 같은 파드 외부 요소에 의존하지 말라고 권합니다. 자기 프로세스만 확인하면 데이터베이스가 얼마나 오래 중단돼도 다시 시작되지 않습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "A Deployment in Amazon EKS uses the manifest excerpt below. The `/health` endpoint runs a query against an Amazon Aurora database and returns 200 only if the query succeeds. During a database failover that lasted about 40 seconds, all pods were restarted at the same time, and the service took several minutes to recover.\n\n```yaml\ncontainers:\n  - name: api\n    image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/api:4.2.0\n    ports:\n      - containerPort: 8080\n    livenessProbe:\n      httpGet:\n        path: /health\n        port: 8080\n      periodSeconds: 5\n      failureThreshold: 3\n```\n\nThe team wants a database outage of any duration to no longer restart the pods, and a hung process to still be restarted automatically. Which change will meet these requirements?",
+   "o": [
+    "Increase the `failureThreshold` of the `livenessProbe` to 12 to tolerate one minute of database failure.",
+    "Add a `startupProbe` on the same `/health` endpoint, with `failureThreshold` set to 30.",
+    "Remove the `livenessProbe` and use the same `/health` endpoint in a `readinessProbe`.",
+    "Point the `livenessProbe` to an endpoint that checks only the process, without querying the database."
+   ],
+   "why": [
+    "The pods would survive a 40-second failover, but the probe would still depend on the database: an outage longer than one minute would still restart all of them at once. In addition, a real process hang would take longer to detect.",
+    "A `startupProbe` only delays the other probes while the container starts. After it passes, the `livenessProbe` again depends on the database and restarts the pods at the next failover.",
+    "A failing `readinessProbe` only removes the pod from load balancing without restarting it, so the database would no longer cause restarts. But without a `livenessProbe`, a hung process would never be restarted. A readiness probe tied to the database would also take all pods out of load balancing together at every outage, which the EKS best practices guide also advises against.",
+    "A `livenessProbe` should detect only conditions that restarting the pod can fix, such as a hung process. The EKS best practices guide recommends that it not depend on factors external to the pod, such as a database, so that an external failure does not make all pods fail the probe and be replaced at once. With an endpoint that checks only its own process, the database can be down for any length of time without causing restarts."
+   ]
+  }
+ },
+ {
+  "id": "ld-d4-034",
+  "hash": "ebe5abe7e138",
+  "task": "4.3",
+  "level": 4,
+  "concepts": [
+   "lambda-snapstart",
+   "lambda-provisioned-concurrency"
+  ],
+  "q": "의존성 주입 프레임워크를 사용하는 Java 21 AWS Lambda 함수는 초기화에 약 6초가 걸립니다. 트래픽은 간헐적이고 예측할 수 없어서, 유휴 시간 뒤의 호출은 거의 모두 콜드 스타트를 겪습니다. 함수는 게시된 버전을 가리키는 별칭을 통해 호출됩니다. 팀은 유휴 실행 환경에 비용을 내지 않으면서 최소한의 변경으로 시작 지연 시간을 줄이려 합니다.\n\n팀은 무엇을 해야 합니까?",
+  "o": [
+   "함수에서 SnapStart를 켜고 해당 별칭용 새 버전을 게시합니다.",
+   "호출을 받는 별칭에 프로비저닝된 동시성을 구성합니다.",
+   "EventBridge Scheduler로 함수를 5분마다 호출합니다.",
+   "프레임워크와 나머지 의존성을 Lambda 계층으로 옮깁니다."
+  ],
+  "why": [
+   "SnapStart를 쓰면 Lambda가 버전을 게시할 때 함수를 초기화해 그 환경의 스냅샷을 저장하고, 새 환경은 처음부터 초기화하는 대신 스냅샷에서 재개합니다. 게시된 버전에 적용되며 Java 관리형 런타임에서는 추가 요금이 없습니다.",
+   "프로비저닝된 동시성은 환경을 항상 초기화된 상태로 유지해 콜드 스타트를 없애지만, 트래픽이 없어도 요금이 나옵니다. 간헐적으로 쓰는 상황에서는 유휴 환경에 비용을 내게 됩니다.",
+   "주기적 호출은 환경 하나를 활성 상태로 둘 가능성이 있을 뿐 보장하지 않습니다. 동시에 들어온 호출이나 Lambda가 환경을 회수한 뒤의 호출은 여전히 6초의 초기화를 겪습니다.",
+   "계층은 의존성을 패키징하고 공유하는 방식만 바꿉니다. 콜드 스타트마다 클래스를 로드하고 프레임워크를 초기화하는 것은 같으므로 초기화 시간이 줄지 않습니다."
+  ],
+  "oc": [
+   null,
+   "lambda-provisioned-concurrency",
+   "eventbridge-scheduler",
+   "lambda-layer"
+  ],
+  "en": {
+   "q": "An AWS Lambda function written in Java 21 with a dependency injection framework takes about 6 seconds to initialize. Traffic is sporadic and unpredictable, so almost every invocation after an idle period has a cold start. The function is invoked through an alias that points to published versions. The team wants to reduce startup latency without paying for idle environments and with minimal change.\n\nWhat should the team do?",
+   "o": [
+    "Turn on SnapStart for the function and publish a new version for the alias in use.",
+    "Configure provisioned concurrency on the alias that receives the invocations.",
+    "Use EventBridge Scheduler to invoke the function every 5 minutes.",
+    "Move the framework and the other dependencies to a Lambda layer."
+   ],
+   "why": [
+    "With SnapStart, Lambda initializes the function when the version is published, takes a snapshot of the initialized environment, and resumes new environments from it instead of initializing from scratch. It applies to published versions and has no additional charge for Java managed runtimes.",
+    "Provisioned concurrency removes cold starts by keeping environments initialized at all times, and those environments are billed even without traffic. With sporadic use, the team would be paying for exactly the idle environments it wants to avoid.",
+    "Periodic invocation tends to keep a single environment active, with no guarantee. Concurrent calls, or calls made after Lambda recycles that environment, still pay the 6 seconds of initialization.",
+    "A layer changes only how dependencies are packaged and shared. The classes are still loaded and the framework still initializes on every cold start, so initialization time does not drop."
+   ]
+  }
+ },
+ {
+  "id": "ld-d4-035",
+  "hash": "a0bbd96616ed",
+  "task": "4.3",
+  "level": 3,
+  "concepts": [
+   "lambda-event-source-mapping",
+   "sqs-queue"
+  ],
+  "q": "AWS Lambda 함수가 작은 메시지가 대량으로 들어오는 Amazon SQS 표준 대기열을 소비해 데이터를 데이터베이스에 일괄로 기록합니다. 현재 이벤트 소스 매핑은 배치당 메시지 10개를 사용하므로 짧은 호출이 엄청나게 많이 발생합니다. 팀은 호출당 최대 500개의 메시지를 전달해 호출 수를 줄이려 하며, 배치를 모으는 데 최대 30초까지 기다릴 수 있습니다.\n\n이 요구 사항을 충족하는 이벤트 소스 매핑 구성은 무엇입니까?",
+  "o": [
+   "`BatchSize`를 500으로, `MaximumBatchingWindowInSeconds`를 0으로 설정합니다.",
+   "`BatchSize`를 10으로, `MaximumBatchingWindowInSeconds`를 30으로 설정합니다.",
+   "`BatchSize`를 500으로, `MaximumBatchingWindowInSeconds`를 30으로 설정합니다.",
+   "`BatchSize`를 10으로 설정하고 `ScalingConfig`의 `MaximumConcurrency`를 50으로 설정합니다."
+  ],
+  "why": [
+   "배치 크기가 10을 넘으면 Lambda는 배치 기간을 1초 이상으로 요구합니다. 이 조합은 매핑을 구성할 때 거부됩니다.",
+   "배치 기간은 레코드를 모으며 기다리는 최대 시간만 정합니다. `BatchSize`가 10이면 호출당 메시지는 여전히 최대 10개이고, 양이 많으면 기간이 끝나기 전에 배치가 찹니다.",
+   "표준 대기열은 배치를 최대 10,000개 레코드까지 늘릴 수 있으며, 10개를 넘으면 1초 이상(최대 300초)의 배치 기간이 필요합니다. Lambda는 500개가 모이거나, 30초가 지나거나, 배치가 페이로드 크기 한도에 도달할 때까지 메시지를 모읍니다.",
+   "`MaximumConcurrency`는 매핑이 동시에 실행하는 호출 수를 제한해 처리가 느린 대상을 보호합니다. 호출당 메시지 수를 늘리지 않으므로 총 호출 수는 줄지 않습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   "lambda-reserved-concurrency"
+  ],
+  "en": {
+   "q": "An AWS Lambda function consumes an Amazon SQS standard queue that has a high volume of small messages and writes the data to a database in batches. The event source mapping currently uses batches of 10 messages, which produces a huge number of short invocations. The team wants to reduce invocations by delivering up to 500 messages per invocation and can wait up to 30 seconds to build a batch.\n\nWhich event source mapping configuration will meet these requirements?",
+   "o": [
+    "`BatchSize` set to 500 and `MaximumBatchingWindowInSeconds` set to 0.",
+    "`BatchSize` set to 10 and `MaximumBatchingWindowInSeconds` set to 30.",
+    "`BatchSize` set to 500 and `MaximumBatchingWindowInSeconds` set to 30.",
+    "`BatchSize` set to 10 and `ScalingConfig` with `MaximumConcurrency` set to 50."
+   ],
+   "why": [
+    "For a batch size greater than 10 messages, Lambda requires a batching window of at least 1 second. This combination is rejected when the mapping is configured.",
+    "The window defines only the maximum time to wait while gathering records. With `BatchSize` 10, each invocation still receives at most 10 messages, and at high volume the batch fills before the window ends.",
+    "For a standard queue, the batch can reach 10,000 records, and batches above 10 require a window of at least 1 second (the maximum is 300). Lambda gathers messages until it reaches 500, until the 30-second window ends, or until the batch reaches the payload size limit.",
+    "`MaximumConcurrency` limits how many concurrent invocations the mapping starts, which protects a slower destination. It does not increase the number of messages per invocation, so the total number of invocations does not drop."
+   ]
+  }
+ },
+ {
+  "id": "ld-d4-036",
+  "hash": "7d4cd2e9aca3",
+  "task": "4.3",
+  "level": 3,
+  "concepts": [
+   "cloudwatch-alarm",
+   "sqs-queue"
+  ],
+  "q": "Amazon SQS 표준 대기열에 주문이 들어오며, 양은 분당 수십 개에서 수천 개까지 크게 달라집니다. 업무 요구 사항은 어떤 주문도 처리되기까지 5분 넘게 기다리지 않는 것입니다. 팀은 주문량과 관계없이 소비자가 이 요구 사항에 뒤처지는 시점을 보여 주는 Amazon CloudWatch 경보를 원합니다.\n\n어떤 지표와 임계값을 사용해야 합니까?",
+  "o": [
+   "`ApproximateNumberOfMessagesVisible`, 메시지 1,000개 초과 시 경보",
+   "`ApproximateAgeOfOldestMessage`, 300초 초과 시 경보",
+   "`ApproximateNumberOfMessagesNotVisible`, 메시지 1,000개 초과 시 경보",
+   "`NumberOfEmptyReceives`, 분당 빈 수신 300회 초과 시 경보"
+  ],
+  "why": [
+   "이 지표는 대기열에서 기다리는 메시지 수를 보여 줍니다. 양이 변하면 피크 때는 1,000개가 몇 초 만에 빠질 수 있고, 한산할 때는 몇 개가 5분 넘게 기다릴 수 있습니다. 개수로는 대기 시간을 알 수 없습니다.",
+   "이 지표는 아직 처리되지 않은 가장 오래된 메시지의 경과 시간을 초 단위로 알려 줍니다. 양과 관계없이 대기 시간을 그대로 나타내며, 300초는 5분 요구 사항에 해당합니다.",
+   "이 지표는 소비자가 받았지만 아직 삭제하지 않은 처리 중(in flight) 메시지 수입니다. 지금 처리 중인 양을 나타낼 뿐, 대기열에서 얼마나 오래 기다렸는지는 알려 주지 않습니다.",
+   "이 지표는 메시지 없이 돌아온 `ReceiveMessage` 호출 수입니다. 값이 높으면 대기열이 비었거나 소비자가 놀고 있다는 뜻이어서, 소비자가 뒤처지는 상황과 반대입니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   "sqs-long-polling"
+  ],
+  "en": {
+   "q": "An Amazon SQS standard queue receives orders at a highly variable volume, from tens to thousands of messages per minute. The business requirement is that no order waits more than 5 minutes to be processed. The team wants an Amazon CloudWatch alarm that shows when the consumers fall behind this requirement, regardless of the volume.\n\nWhich metric and threshold should be used?",
+   "o": [
+    "`ApproximateNumberOfMessagesVisible`, with an alarm above 1,000 messages.",
+    "`ApproximateAgeOfOldestMessage`, with an alarm above 300 seconds.",
+    "`ApproximateNumberOfMessagesNotVisible`, with an alarm above 1,000 messages.",
+    "`NumberOfEmptyReceives`, with an alarm above 300 empty receives per minute."
+   ],
+   "why": [
+    "This metric shows how many messages are waiting in the queue. With variable volume, 1,000 messages might drain in seconds at peak, while a few messages might wait far longer than 5 minutes during quiet periods. A count does not measure waiting time.",
+    "This metric reports the age, in seconds, of the oldest message that has not yet been processed. It expresses the waiting time directly, regardless of volume, and 300 seconds corresponds to the 5-minute requirement.",
+    "This metric counts in-flight messages, which a consumer has received but not yet deleted. It reflects what is being processed, not how long messages have been waiting in the queue.",
+    "This metric counts `ReceiveMessage` calls that returned no messages. A high value points to an empty queue or idle consumers, the opposite of consumers that are behind."
+   ]
+  }
+ },
+ {
+  "id": "ld-d4-037",
+  "hash": "bf996a1050c2",
+  "task": "4.1",
+  "level": 4,
+  "concepts": [
+   "sns-fanout",
+   "sqs-queue"
+  ],
+  "q": "한 팀이 이미 JSON 형식의 주문 이벤트를 받고 있던 Amazon SNS 주제에 Amazon SQS 대기열을 구독시켰습니다. 대기열을 소비하는 AWS Lambda 함수는 공유 라이브러리를 사용합니다. 이 라이브러리는 각 메시지 본문을 주문 JSON으로 해석해 `orderId` 필드를 읽는데, 필드를 찾지 못해 모든 호출이 실패합니다. 아래는 로그에서 복사한 메시지 하나의 본문입니다(`Signature`, `SigningCertURL`, `UnsubscribeURL` 필드는 생략했습니다).\n\n```json\n{\n  \"Type\": \"Notification\",\n  \"MessageId\": \"8f2b6c1e-4d7a-5e90-b3a1-0c9d2e7f4a11\",\n  \"TopicArn\": \"arn:aws:sns:sa-east-1:111122223333:order-events\",\n  \"Message\": \"{\\\"orderId\\\":\\\"P-8841\\\",\\\"total\\\":259.9}\",\n  \"Timestamp\": \"2026-11-03T14:22:05.118Z\",\n  \"SignatureVersion\": \"1\"\n}\n```\n\n팀은 라이브러리를 수정할 수 없습니다. 이 실패를 해결하는 변경은 무엇입니까?",
+  "o": [
+   "`MessageStructure` 매개변수를 `json`으로 설정해 주제에 이벤트를 게시합니다.",
+   "`FilterPolicyScope`가 `MessageBody`인 필터 정책을 구독에 추가합니다.",
+   "대기열의 주제 구독에서 `RawMessageDelivery` 속성을 활성화합니다.",
+   "배달 못한 편지 대기열(DLQ)을 가리키는 `RedrivePolicy`를 구독에 구성합니다."
+  ],
+  "why": [
+   "`MessageStructure`의 `json` 설정은 한 번의 게시로 프로토콜(SMS, 이메일, SQS)마다 다른 문구를 보낼 때 씁니다. 대기열에 전달되는 내용은 여전히 SNS 메타데이터에 감싸이고 주문은 `Message` 필드 안에 남습니다.",
+   "필터 정책은 속성이나 본문을 기준으로 구독이 어떤 메시지를 받을지 정합니다. 전달 형식은 바꾸지 않으므로, 통과한 메시지도 SNS 메타데이터에 감싸여 도착합니다.",
+   "SNS는 기본적으로 `Type`, `MessageId`, `TopicArn` 같은 메타데이터가 담긴 자체 JSON을 대기열에 전달하고, 게시한 내용은 `Message` 필드에 문자열로 넣습니다. 그래서 라이브러리가 본문 최상위에서 `orderId`를 찾지 못합니다. 구독에서 `RawMessageDelivery`를 `true`로 설정하면(`SetSubscriptionAttributes` 사용) 메타데이터가 빠지고 게시한 그대로 전달되므로 코드를 바꾸지 않아도 됩니다.",
+   "구독의 `RedrivePolicy`는 SNS가 대상에 전달하지 못한 메시지를 배달 못한 편지 대기열에 보관합니다. 여기서는 전달은 되고, 본문 형식이 예상과 달라 읽기에 실패합니다."
+  ],
+  "oc": [
+   null,
+   "sns-filter-policy",
+   null,
+   "sqs-dead-letter-queue"
+  ],
+  "en": {
+   "q": "A team subscribed an Amazon SQS queue to an Amazon SNS topic that was already receiving order events in JSON. The AWS Lambda function that consumes the queue uses a shared library that parses each message body as the order JSON and reads the `orderId` field, but every invocation fails because the field is not found. The body of one of the messages, copied from the log, is shown below (the `Signature`, `SigningCertURL`, and `UnsubscribeURL` fields are omitted).\n\n```json\n{\n  \"Type\": \"Notification\",\n  \"MessageId\": \"8f2b6c1e-4d7a-5e90-b3a1-0c9d2e7f4a11\",\n  \"TopicArn\": \"arn:aws:sns:sa-east-1:111122223333:order-events\",\n  \"Message\": \"{\\\"orderId\\\":\\\"P-8841\\\",\\\"total\\\":259.9}\",\n  \"Timestamp\": \"2026-11-03T14:22:05.118Z\",\n  \"SignatureVersion\": \"1\"\n}\n```\n\nThe team cannot modify the library. Which change will fix the failure?",
+   "o": [
+    "Publish the events to the topic with the `MessageStructure` parameter set to `json`.",
+    "Add a filter policy to the subscription with `FilterPolicyScope` set to `MessageBody`.",
+    "Enable the `RawMessageDelivery` attribute on the queue's subscription to the topic.",
+    "Configure a `RedrivePolicy` on the subscription that points to a dead-letter queue."
+   ],
+   "why": [
+    "`MessageStructure` set to `json` is used to send a different text for each protocol (SMS, email, SQS) in a single publish. Delivery to the queue would still be wrapped in SNS metadata, and the order would remain inside the `Message` field.",
+    "A filter policy decides which messages the subscription receives, based on attributes or the body. It does not change the format of what is delivered: accepted messages would still arrive with SNS metadata around the order.",
+    "By default, SNS delivers its own JSON to the queue, with metadata such as `Type`, `MessageId`, and `TopicArn`, and the published content is sent as text in the `Message` field. That is why the library does not find `orderId` at the root of the body. With `RawMessageDelivery` set to `true` on the subscription (through `SetSubscriptionAttributes`), the metadata is removed and the queue receives the message exactly as published, with no code change.",
+    "A subscription `RedrivePolicy` keeps, in a dead-letter queue, messages that SNS could not deliver to the destination. Here delivery works; what fails is reading the body, which arrives in a different format than expected."
+   ]
+  }
+ },
+ {
+  "id": "ld-d4-038",
+  "hash": "5e1c21c1a61c",
+  "task": "4.1",
+  "level": 3,
+  "concepts": [
+   "structured-logging",
+   "logs-insights"
+  ],
+  "q": "API가 요청마다 `level`, `durationMs` 등의 필드가 담긴 JSON 한 줄을 Amazon CloudWatch Logs에 기록합니다. 장애가 발생하자 개발자는 Live Tail 세션에서 `level`이 `ERROR`이고 `durationMs`가 3000을 넘는 이벤트만 지켜보려 합니다.\n\n개발자는 어떤 필터 패턴을 입력해야 합니까?",
+  "o": [
+   "`{ ($.level = \"ERROR\") && ($.durationMs > 3000) }`",
+   "`[level = \"ERROR\", durationMs > 3000]`",
+   "`ERROR durationMs 3000`",
+   "`fields @message | filter level = \"ERROR\" and durationMs > 3000`"
+  ],
+  "why": [
+   "JSON 이벤트의 필터 패턴은 중괄호로 감싸고, 각 필드는 `$.`로 시작하는 선택자로 가리킵니다. 문자열은 `=`로 비교하고 숫자에는 `>` 같은 연산자를 쓸 수 있으며 두 조건은 `&&`로 결합합니다. 같은 구문을 Live Tail, `FilterLogEvents`, 지표 필터, 구독 필터에 씁니다.",
+   "대괄호는 공백으로 구분된 이벤트용 패턴이며, 액세스 로그처럼 이름 하나가 줄의 열 하나를 나타냅니다. JSON 줄은 이렇게 두 개의 열로 나뉜 형식이 아니므로 이벤트와 일치하지 않습니다.",
+   "단어를 나열하면 비정형 텍스트용 패턴이 되어, 모든 단어가 들어 있는 이벤트를 반환할 뿐 숫자를 비교하지 않습니다. `durationMs`가 4500인 오류는 3000이라는 단어가 없어 빠집니다.",
+   "이 문장은 파이프 문자로 명령을 잇는 CloudWatch Logs Insights 쿼리 언어입니다. 이미 수집된 로그를 조회하는 데 쓰며, 필터 패턴 구문을 사용하는 Live Tail에는 입력할 수 없습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   "logs-insights"
+  ],
+  "en": {
+   "q": "An API writes one JSON line per request to Amazon CloudWatch Logs, with the `level` and `durationMs` fields, among others. During an incident, a developer wants to use a Live Tail session to follow only the events in which `level` is `ERROR` and `durationMs` is greater than 3000.\n\nWhich filter pattern should the developer enter?",
+   "o": [
+    "`{ ($.level = \"ERROR\") && ($.durationMs > 3000) }`",
+    "`[level = \"ERROR\", durationMs > 3000]`",
+    "`ERROR durationMs 3000`",
+    "`fields @message | filter level = \"ERROR\" and durationMs > 3000`"
+   ],
+   "why": [
+    "For JSON events, the filter pattern goes inside braces, each field is referenced by a selector that starts with `$.`, text is compared with `=`, and numbers accept operators such as `>`. The two conditions are combined with `&&`. The same syntax applies to Live Tail, `FilterLogEvents`, metric filters, and subscription filters.",
+    "Square brackets define a pattern for space-delimited events, in which each name represents a column of the line, as in access logs. A JSON line does not have this two-column format, so the pattern does not match the events.",
+    "Loose terms form a pattern for unstructured text: it returns events that contain all the terms, with no numeric comparison. An error with a `durationMs` of 4500 would be left out, because the event does not contain the term 3000.",
+    "This text is in the CloudWatch Logs Insights query language, with commands chained by a pipe character. It is used to query logs that have already been ingested, not as a Live Tail filter pattern, which uses filter pattern syntax."
+   ]
+  }
+ },
+ {
+  "id": "ld-d4-039",
+  "hash": "a432d3d1c697",
+  "task": "4.2",
+  "level": 4,
+  "concepts": [
+   "xray-tracing",
+   "iam-role"
+  ],
+  "q": "Amazon API Gateway REST API의 스테이지에 AWS X-Ray 추적이 활성화되어 있으며, 이 API는 AWS CLI로 기본 추적 구성을 그대로 두고 만든 AWS Lambda 함수를 호출합니다. 추적 맵에는 API 노드가 보이지만 함수 세그먼트는 나타나지 않습니다. 팀은 코드를 바꾸거나 라이브러리를 추가하지 않고, 함수에서 소요된 시간을 추적에서 확인하려 합니다.\n\n어떤 조치를 함께 수행해야 합니까?",
+  "o": [
+   "이 API의 경로에 샘플링 비율이 100%인 X-Ray 샘플링 규칙을 만듭니다.",
+   "`TracingConfig`에서 함수의 추적 모드를 `Active`로 설정합니다.",
+   "함수에 X-Ray 데몬이 담긴 계층을 추가하고 핸들러 시작 부분에서 데몬을 실행합니다.",
+   "함수의 실행 역할에 `AWSXRayDaemonWriteAccess` 정책을 연결합니다.",
+   "`PassThrough` 모드를 유지하고 API Gateway 스테이지에서 실행 로그를 활성화합니다."
+  ],
+  "why": [
+   "샘플링 규칙은 추적 여부를 결정하는 서비스(여기서는 API Gateway)가 어떤 요청을 추적할지 정합니다. `PassThrough` 모드의 Lambda는 들어온 헤더에 샘플링됐다고 표시돼 있어도 추적을 보내지 않습니다.",
+   "활성 추적을 켜지 않은 함수는 `PassThrough` 모드여서, 추적 헤더를 다음 서비스로 전달만 하고 세그먼트는 보내지 않습니다. `Active`로 설정하면 Lambda가 샘플링된 호출의 세그먼트를 만들어 X-Ray로 보내며 코드 변경이 필요 없습니다.",
+   "추적을 켜면 Lambda가 함수 세그먼트를 직접 만들어 보내므로 계층에 담을 데몬이 필요 없습니다. 게다가 핸들러를 고치면 코드를 바꾸지 않는다는 조건에 어긋납니다.",
+   "함수에는 추적 데이터를 X-Ray로 보낼 권한이 필요합니다. Lambda 콘솔에서 추적을 켜면 이 권한이 추가되지만, CLI나 코드형 인프라로 구성한 함수는 실행 역할에 `AWSXRayDaemonWriteAccess`(또는 동등한 권한)를 연결해야 합니다.",
+   "스테이지 실행 로그는 API가 요청을 처리한 과정을 CloudWatch Logs에 기록합니다. X-Ray 세그먼트를 만들지 않으며, `PassThrough` 모드의 함수는 여전히 추적을 보내지 않습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "An Amazon API Gateway REST API has AWS X-Ray tracing enabled on its stage and invokes an AWS Lambda function that was created with the AWS CLI using the default tracing configuration. The trace map shows the API node, but no segment for the function appears. The team wants to see the time spent in the function in the traces without changing the code or adding libraries.\n\nWhich actions will meet these requirements? (Select TWO.)",
+   "o": [
+    "Create an X-Ray sampling rule with a 100% rate for the routes of this API.",
+    "Set the function's tracing mode to `Active` in `TracingConfig`.",
+    "Add a layer with the X-Ray daemon to the function and start it at the beginning of the handler.",
+    "Attach the `AWSXRayDaemonWriteAccess` policy to the function's execution role.",
+    "Keep `PassThrough` mode and enable execution logs on the API Gateway stage."
+   ],
+   "why": [
+    "A sampling rule defines which requests are traced by the service that makes the decision, here API Gateway. In `PassThrough` mode, Lambda does not send traces even when the incoming header says the request was sampled.",
+    "Without active tracing, the function stays in `PassThrough` mode: Lambda only forwards the tracing header to downstream services and does not send segments. With `Active`, Lambda creates segments for sampled invocations and sends them to X-Ray, with no code change.",
+    "With tracing enabled, Lambda itself generates and sends the function's segments; there is no daemon to package in a layer. In addition, changing the handler violates the requirement not to change the code.",
+    "The function needs permission to send trace data to X-Ray. The Lambda console adds this permission when tracing is enabled, but for functions configured with the CLI or infrastructure as code, `AWSXRayDaemonWriteAccess` (or equivalent permissions) must be attached to the execution role.",
+    "Stage execution logs record in CloudWatch Logs how the API processes each request. They do not create X-Ray segments, and in `PassThrough` mode the function still does not send traces."
+   ]
+  }
+ },
+ {
+  "id": "ld-d4-040",
+  "hash": "d6b3b142f0bf",
+  "task": "4.2",
+  "level": 3,
+  "concepts": [
+   "cloudwatch-alarm"
+  ],
+  "q": "결제 서비스에 Amazon CloudWatch 경보 `high-cpu`와 `high-latency`가 있으며, 각 경보는 당직팀을 호출하는 Amazon SNS 주제에 알립니다. 일괄 작업 중에 CPU만 치솟으면 고객에게 영향이 없는데도 팀이 호출됩니다. 팀은 두 문제가 동시에 발생할 때만 호출받고, 대시보드에서는 각 경보의 상태를 계속 보고 싶어 합니다.\n\n어떤 조치를 함께 수행해야 합니까?",
+  "o": [
+   "`ALARM(\"high-cpu\") AND ALARM(\"high-latency\")` 규칙의 복합 경보를 만들고 주제 알림을 설정합니다.",
+   "`ALARM(\"high-cpu\") OR ALARM(\"high-latency\")` 규칙의 복합 경보를 만들고 주제 알림을 설정합니다.",
+   "CPU와 지연 시간을 더하는 `m1 + m2` 식과 단일 임계값으로 지표 수학 경보를 만듭니다.",
+   "`high-cpu` 경보의 `TreatMissingData`를 `notBreaching`으로 설정합니다.",
+   "`high-cpu`와 `high-latency` 경보에서 알림 작업을 제거하고 두 경보는 활성 상태로 둡니다."
+  ],
+  "why": [
+   "복합 경보는 다른 경보들의 상태를 불 논리로 결합해 자신의 상태를 정합니다. `AND`를 쓰면 두 지표 경보가 동시에 `ALARM`일 때만 `ALARM`이 되며, 알림 작업은 이 복합 경보에 둡니다.",
+   "`OR`를 쓰면 둘 중 하나만 울려도 복합 경보가 `ALARM`이 됩니다. CPU만 치솟아도 팀이 호출되므로 없애려던 소음이 그대로 남습니다.",
+   "단위가 다른 지표를 더하면 둘 다 각자의 임계값을 넘었다는 조건을 표현할 수 없습니다. 한쪽 값이 아주 크면 혼자서도 단일 임계값을 넘습니다. 원하는 조건은 두 경보의 상태에 관한 것입니다.",
+   "`TreatMissingData`는 데이터가 없는 기간을 경보가 어떻게 평가할지 정합니다. 일괄 작업 중에는 CPU 지표가 있고 값이 높으므로 경보는 계속 울리고 알림을 보냅니다.",
+   "소음을 줄이려면 작업은 복합 경보에만 두고 원래 경보는 작업 없이 유지합니다. 두 경보는 계속 평가되어 대시보드에 보이고 복합 규칙의 입력이 되지만, 혼자서 팀을 호출하지는 않습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "A payments service has two Amazon CloudWatch alarms, `high-cpu` and `high-latency`, and each one notifies an Amazon SNS topic that pages the on-call team. Isolated CPU spikes during batch jobs wake the team even though customers are not affected. The team wants to be paged only when both problems occur at the same time and to keep seeing the state of each alarm on the dashboard.\n\nWhich actions will meet these requirements? (Select TWO.)",
+   "o": [
+    "Create a composite alarm with the rule `ALARM(\"high-cpu\") AND ALARM(\"high-latency\")` and the notification to the topic.",
+    "Create a composite alarm with the rule `ALARM(\"high-cpu\") OR ALARM(\"high-latency\")` and the notification to the topic.",
+    "Create a metric math alarm with the expression `m1 + m2` that adds CPU and latency, with a single threshold.",
+    "Set `TreatMissingData` to `notBreaching` on the `high-cpu` alarm.",
+    "Remove the notification actions from the `high-cpu` and `high-latency` alarms and keep both alarms active."
+   ],
+   "why": [
+    "A composite alarm determines its own state from the states of other alarms, combined with Boolean logic. With `AND`, it goes into `ALARM` only when both metric alarms are in `ALARM` at the same time, and the notification action is placed on it.",
+    "With `OR`, the composite alarm goes into `ALARM` when either alarm fires. An isolated CPU spike would still page the team, which is exactly the noise to eliminate.",
+    "Adding metrics with different units does not express the condition that both are above their respective thresholds: a very high value of one of them would exceed the single threshold by itself. The desired condition is about the state of two alarms.",
+    "`TreatMissingData` defines how an alarm evaluates periods without data. During batch jobs the CPU metric exists and is high, so the alarm would still fire and notify.",
+    "To reduce noise, actions are placed only on the composite alarm and the underlying alarms are kept without actions. They are still evaluated and visible on the dashboard and feed the composite rule, but no longer page the team on their own."
+   ]
+  }
+ }
+]

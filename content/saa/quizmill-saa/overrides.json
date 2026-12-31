@@ -1,0 +1,42 @@
+{
+ "qs-hard-d2-32": {
+  "reason": "AWS App2Container는 2025년 11월 7일부터 신규 고객에게 제공되지 않아 출제하지 않습니다.",
+  "url": "https://docs.aws.amazon.com/app2container/latest/UserGuide/what-is-a2c.html",
+  "off": 1
+ },
+ "qs-easy-d3-20": {
+  "reason": "Lambda 함수의 최대 제한 시간이 15분에서 30분으로 늘어 해설을 고쳤습니다. 정답은 그대로입니다.",
+  "url": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+  "why": {
+   "0": "Lambda 함수는 최대 30분까지만 실행되므로 1~3시간 걸리는 작업을 끝낼 수 없습니다."
+  }
+ },
+ "qs-hard-d4-15": {
+  "reason": "Lambda 함수의 최대 제한 시간이 15분에서 30분으로 늘어 해설을 고쳤습니다. 정답은 그대로입니다.",
+  "url": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+  "why": {
+   "2": "Lambda는 실행 한 번이 최대 30분이고 GB-초 단위로 과금합니다. 오래 걸리며 계속 실행되는 작업자에는 더 저렴하지 않습니다."
+  }
+ },
+ "qs-hard-d4-44": {
+  "reason": "Lambda 함수의 최대 제한 시간이 15분에서 30분으로 늘어 해설을 고쳤습니다. 정답은 그대로입니다.",
+  "url": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+  "why": {
+   "0": "기본 Lambda 함수는 최대 30분이면 제한 시간이 끝나므로 30~50분 걸리는 작업을 모두 마칠 수는 없습니다."
+  }
+ },
+ "qs-veryhard-d2-10": {
+  "reason": "Lambda 함수의 최대 제한 시간이 15분에서 30분으로 늘어 해설을 고쳤습니다. 정답은 그대로입니다.",
+  "url": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+  "why": {
+   "2": "Lambda 함수는 최대 30분만 실행되므로 5일짜리 승인을 기다릴 수 없고, 상태도 함수 코드 안에 남습니다."
+  }
+ },
+ "qs-easy-d3-19": {
+  "reason": "S3가 접두사마다 지원하는 읽기 요청이 초당 5,500건에서 11,000건으로 늘어 해설을 고쳤습니다. 정답은 그대로입니다.",
+  "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html",
+  "why": {
+   "2": "S3는 접두사마다 초당 최소 3,500건의 PUT/COPY/POST/DELETE와 11,000건의 GET/HEAD 요청을 지원하고 접두사 수에는 제한이 없습니다. 키를 여러 접두사에 분산하면 버킷이 받을 수 있는 속도가 몇 배로 늘어납니다."
+  }
+ }
+}

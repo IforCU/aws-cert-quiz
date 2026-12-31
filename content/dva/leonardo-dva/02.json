@@ -1,0 +1,530 @@
+[
+ {
+  "id": "ld-d1-013",
+  "hash": "7eb58df39bf3",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "eventbridge-rule"
+  ],
+  "q": "Amazon EventBridge 사용자 지정 이벤트 버스의 규칙이 아래 이벤트 패턴으로 사기 분석 Lambda 함수를 호출합니다. 아래 보기의 이벤트는 모두 `source`가 `com.aurorastore.orders`, `detail-type`이 `OrderCreated`인 상태로 `PutEvents`를 통해 게시됩니다.\n\n```json\n{\n  \"source\": [\"com.aurorastore.orders\"],\n  \"detail-type\": [\"OrderCreated\"],\n  \"detail\": {\n    \"channel\": [{ \"anything-but\": \"internal\" }],\n    \"amount\": [{ \"numeric\": [\">=\", 500] }],\n    \"state\": [\"SP\", \"RJ\"]\n  }\n}\n```\n\n각 이벤트의 `detail` 필드를 볼 때, 함수를 호출하는 이벤트는 무엇입니까?",
+  "o": [
+   "`channel`이 `web`, `amount`가 1200, `state`가 `MG`인 이벤트",
+   "`channel`이 `internal`, `amount`가 900, `state`가 `SP`인 이벤트",
+   "`channel`이 `app`, `amount`가 750이고 `state` 필드가 없는 이벤트",
+   "`channel`이 `partner`, `amount`가 500, `state`가 `RJ`인 이벤트"
+  ],
+  "why": [
+   "한 필드의 배열에 든 값은 OR로 처리되므로 `state`는 `SP`나 `RJ`여야 합니다. 패턴의 필드끼리는 AND로 결합되므로 `channel`과 `amount`를 만족해도 `state`가 `MG`이면 일치하지 않습니다.",
+   "`anything-but` 연산자는 지정한 값을 뺀 모든 값과 일치합니다. `channel`이 바로 `internal`이므로 이 조건에 걸려, `amount`와 `state`가 맞아도 이벤트는 무시됩니다.",
+   "일치하려면 이벤트에 패턴의 모든 필드가 같은 구조로 있어야 합니다. `state` 필드가 없으면 그 필드의 조건이 충족되지 않아 규칙이 대상을 호출하지 않습니다.",
+   "`channel`이 `internal`이 아니고, `amount`가 500 이상이라는 숫자 비교를 만족하며, `state`가 배열의 허용 값 중 하나이므로 세 조건을 모두 충족합니다. 패턴의 모든 필드가 일치해 규칙이 이벤트를 함수로 보냅니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "A rule on an Amazon EventBridge custom event bus uses the event pattern below to invoke a fraud analysis Lambda function. All of the following events are published with `PutEvents`, with `source` equal to `com.aurorastore.orders` and `detail-type` equal to `OrderCreated`.\n\n```json\n{\n  \"source\": [\"com.aurorastore.orders\"],\n  \"detail-type\": [\"OrderCreated\"],\n  \"detail\": {\n    \"channel\": [{ \"anything-but\": \"internal\" }],\n    \"amount\": [{ \"numeric\": [\">=\", 500] }],\n    \"state\": [\"SP\", \"RJ\"]\n  }\n}\n```\n\nBased on the `detail` fields of each event, which event invokes the function?",
+   "o": [
+    "`channel` is `web`, `amount` is 1200, and `state` is `MG`.",
+    "`channel` is `internal`, `amount` is 900, and `state` is `SP`.",
+    "`channel` is `app`, `amount` is 750, and the event has no `state` field.",
+    "`channel` is `partner`, `amount` is 500, and `state` is `RJ`."
+   ],
+   "why": [
+    "The values in a field's array work as OR, so `state` must be `SP` or `RJ`. Because the fields of the pattern are combined with AND, an event with `state` equal to `MG` does not match, even though it satisfies `channel` and `amount`.",
+    "The `anything-but` operator matches any value except the one specified. Because `channel` is exactly `internal`, that condition fails, and the event is ignored even though `amount` and `state` fit the pattern.",
+    "To match, an event must contain all the fields listed in the pattern, with the same structure. Without the `state` field, the condition for that field is not met, and the rule does not invoke the target.",
+    "The event meets all three conditions at once: `channel` is not `internal`, `amount` satisfies the numeric comparison of greater than or equal to 500, and `state` is one of the accepted values in the array. With every field of the pattern matched, the rule sends the event to the function."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-014",
+  "hash": "ac91ff208a6f",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "sns-filter-policy",
+   "sns-fanout"
+  ],
+  "q": "Amazon SNS 주제 하나가 모든 주문 이벤트를 받으며, 메시지마다 값이 `PHYSICAL` 또는 `DIGITAL`인 메시지 속성 `deliveryType`이 붙어 있습니다. 물류팀의 Amazon SQS 대기열이 이 주제를 구독하고, Amazon ECS의 서비스가 대기열을 읽습니다. 이 서비스는 실물 배송 주문만 사용하고 나머지는 받은 뒤 버립니다. 팀은 게시자를 바꾸지 않고, 다른 메시지가 대기열에 아예 들어오지 않게 하려고 합니다.\n\n무엇을 해야 합니까?",
+  "o": [
+   "SQS 대기열의 구독에 `deliveryType`이 `PHYSICAL`인 것만 받는 필터 정책을 정의합니다.",
+   "SQS 대기열의 구독에 `deliveryType`이 `PHYSICAL`인 것만 전달하는 전달 정책을 정의합니다.",
+   "실물 배송 전용의 두 번째 주제를 만들고 물류 대기열의 구독을 그 주제로 옮깁니다.",
+   "`ReceiveMessageWaitTimeSeconds`로 대기열에 긴 폴링을 켜고 실물 배송 메시지만 읽습니다."
+  ],
+  "why": [
+   "필터 정책은 구독마다 설정하며, SNS는 전달하기 전에 메시지 속성을 정책과 비교합니다. 정책에 맞지 않는 메시지는 그 구독자에게 보내지 않으며, 게시자와 다른 구독자는 바꿀 필요가 없습니다.",
+   "전달 정책은 구독자 엔드포인트에서 오류가 날 때 SNS가 전달을 어떻게 재시도할지 정합니다. 메시지 내용이나 속성을 평가하지 않으므로 대기열에 들어갈 메시지를 고르지 못합니다.",
+   "유형별로 주제를 나누면 동작은 하지만 게시자가 메시지마다 주제를 골라야 합니다. 게시자를 바꾸지 않는다는 조건에 어긋나고 게시자와 소비자의 결합도 강해집니다.",
+   "긴 폴링은 `ReceiveMessage` 호출이 메시지를 기다리게 해 빈 응답을 줄입니다. 속성으로 거르지 않으므로 모든 메시지가 여전히 대기열에 들어오고 서비스가 받은 뒤에야 버립니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   "sqs-long-polling"
+  ],
+  "en": {
+   "q": "An Amazon SNS topic receives all order events, and each message carries a `deliveryType` message attribute with the value `PHYSICAL` or `DIGITAL`. The logistics team's Amazon SQS queue, which a service on Amazon ECS reads, is subscribed to the topic. The service uses only orders with physical delivery and discards the rest after receiving them. The team wants the other messages to never reach the queue, without changing the publisher.\n\nWhat should be done?",
+   "o": [
+    "Define a filter policy on the SQS queue's subscription that accepts only a `deliveryType` of `PHYSICAL`.",
+    "Define a delivery policy on the SQS queue's subscription that delivers only a `deliveryType` of `PHYSICAL`.",
+    "Create a second topic for physical deliveries only and move the logistics queue's subscription to it.",
+    "Enable long polling on the queue with `ReceiveMessageWaitTimeSeconds` and read only physical delivery messages."
+   ],
+   "why": [
+    "A filter policy is configured on each subscription, and SNS compares the message attributes with it before delivering. Messages that do not match the policy are not sent to that subscriber, and neither the publisher nor the other subscribers need to change.",
+    "A delivery policy defines how SNS retries deliveries when the subscriber's endpoint returns errors. It does not evaluate the message content or attributes, so it does not select which messages reach the queue.",
+    "Splitting the types into different topics would work, but it forces the publisher to choose a topic for each message. This violates the requirement not to change the publisher and increases coupling between it and the consumers.",
+    "Long polling makes the `ReceiveMessage` call wait for messages, which reduces empty responses. It does not filter by attribute: all messages still reach the queue and are received by the service before being discarded."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-015",
+  "hash": "cf684f938612",
+  "task": "1.1",
+  "level": 4,
+  "concepts": [
+   "sqs-fifo"
+  ],
+  "q": "디지털 지갑 서비스가 출금·입금 이벤트를 Amazon SQS 대기열에 게시하고, 여러 작업자가 이를 소비합니다. 같은 계좌의 이벤트는 보낸 순서대로 처리해야 하고, 서로 다른 계좌는 병렬로 처리되어야 합니다. 또한 생산자가 5분 안에 같은 이벤트를 다시 보내도 거래가 두 번 생겨서는 안 됩니다.\n\n이 요구 사항을 충족하려면 어떤 구성을 함께 적용해야 합니까?",
+  "o": [
+   "FIFO 대기열을 사용하고 모든 메시지를 같은 고정 `MessageGroupId` 값으로 보냅니다.",
+   "FIFO 대기열을 사용하고 각 메시지의 `MessageGroupId`를 계좌 식별자로 지정해 보냅니다.",
+   "표준 대기열을 사용하고 작업자의 `ReceiveMessage` 호출에 20초 긴 폴링을 켭니다.",
+   "각 메시지의 `MessageDeduplicationId`를 이벤트의 고유 식별자로 지정해 보냅니다.",
+   "대기열의 `VisibilityTimeout`을 5분으로 늘려 생산자의 재전송 시간대를 덮습니다."
+  ],
+  "why": [
+   "메시지 그룹이 하나면 FIFO 대기열은 모든 이벤트를 서로 순서대로 세우고 앞 이벤트가 끝나야 다음을 내줍니다. 계좌별 순서는 지켜지지만 서로 다른 계좌를 병렬로 처리할 수 없습니다.",
+   "FIFO 대기열은 메시지 그룹 안에서 순서를 보장합니다. 계좌를 `MessageGroupId`로 쓰면 계좌별 이벤트는 순서대로 처리되고, 서로 다른 그룹은 여러 작업자에게 동시에 전달됩니다.",
+   "표준 대기열은 최선 노력 순서와 최소 한 번 전달을 제공할 뿐, 계좌별 순서나 중복 제거를 보장하지 않습니다. 긴 폴링은 빈 응답을 줄일 뿐 이 특성을 바꾸지 않습니다.",
+   "FIFO 대기열은 5분의 중복 제거 간격 안에 같은 `MessageDeduplicationId`로 보낸 메시지를 수락하되 한 번만 전달합니다. 이벤트 ID를 쓰면 생산자의 재전송이 중복으로 인식됩니다.",
+   "가시성 제한 시간은 이미 받은 메시지를 처리하는 동안 다른 소비자에게 숨깁니다. 생산자가 같은 내용으로 보낸 두 메시지를 알아보지 못하므로 각각 따로 전달됩니다."
+  ],
+  "oc": [
+   "sqs-fifo",
+   null,
+   "sqs-long-polling",
+   null,
+   "sqs-visibility-timeout"
+  ],
+  "en": {
+   "q": "A digital wallet service publishes debit and credit events to an Amazon SQS queue that multiple workers consume. Events for the same account must be processed in the order they were sent, while different accounts must be processed in parallel. In addition, if the producer resends the same event within 5 minutes, it must not create a second transaction.\n\nWhich configurations meet these requirements? (Select TWO.)",
+   "o": [
+    "Use a FIFO queue and send all messages with the same fixed `MessageGroupId` value.",
+    "Use a FIFO queue and send each message with a `MessageGroupId` equal to the account identifier.",
+    "Use a standard queue and enable 20-second long polling on the workers' `ReceiveMessage` calls.",
+    "Send each message with a `MessageDeduplicationId` equal to the unique identifier of the event.",
+    "Increase the queue's `VisibilityTimeout` to 5 minutes to cover the producer's resend window."
+   ],
+   "why": [
+    "With a single message group, a FIFO queue orders all events relative to one another and releases the next one only after the previous one. Per-account order is kept, but different accounts are no longer processed in parallel.",
+    "In FIFO queues, order is guaranteed within each message group. Using the account as the `MessageGroupId` keeps each account's events in sequence and lets different groups be delivered to different workers at the same time.",
+    "Standard queues provide best-effort ordering and at-least-once delivery, with no guarantee of per-account order or duplicate removal. Long polling only reduces empty responses and does not change these characteristics.",
+    "In FIFO queues, messages sent with the same `MessageDeduplicationId` within the 5-minute deduplication interval are accepted but delivered only once. Using the event ID makes the producer's resend recognized as a duplicate.",
+    "The visibility timeout hides a message that has already been received from other consumers while it is being processed. It does not recognize two messages with the same content sent by the producer, which would be delivered separately."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-016",
+  "hash": "b884690b3b5c",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "data-firehose"
+  ],
+  "q": "웹사이트가 클릭 이벤트를 JSON으로 보내며, 피크 때는 초당 수천 건에 이릅니다. 데이터 팀은 Amazon Athena로 조회할 수 있도록 이 이벤트가 Apache Parquet 형식으로 Amazon S3 버킷에 저장되기를 원하며, 몇 분의 지연은 괜찮습니다. 개발자들은 소비자 애플리케이션을 작성하거나 운영하고 싶어 하지 않습니다.\n\n**운영 부담이 가장 적은** 솔루션은 무엇입니까?",
+  "o": [
+   "이벤트를 Amazon Kinesis Data Streams 스트림으로 보내고, Amazon EC2의 Kinesis Client Library 애플리케이션이 읽어 S3에 씁니다.",
+   "이벤트를 Amazon SQS 대기열로 보내고, Lambda 함수가 메시지를 묶어 Parquet로 변환한 뒤 S3에 씁니다.",
+   "이벤트를 Amazon Data Firehose 스트림으로 보내고, Parquet 레코드 형식 변환을 설정해 대상을 S3 버킷으로 지정합니다.",
+   "웹사이트에서 `PutObject`로 이벤트를 하나씩 JSON 객체로 버킷에 쓰고, 형식 변환은 Athena 쿼리에 맡깁니다."
+  ],
+  "why": [
+   "Kinesis Data Streams는 팀이 직접 작성하고 운영해야 하는 소비자를 위해 레코드를 저장합니다. Kinesis Client Library 애플리케이션, 인스턴스, Parquet 변환이 모두 개발자 몫이 됩니다.",
+   "이 조합은 동작하지만 Lambda 함수가 곧 소비자 애플리케이션입니다. 묶기, Parquet 변환, 객체 쓰기 코드를 팀이 작성하고 유지해야 하는데, 바로 피하려던 일입니다.",
+   "Data Firehose는 관리형 전송 서비스로, 레코드를 받아 버퍼에 모은 뒤 JSON을 Parquet로 변환해 S3에 씁니다. 소비자 애플리케이션이 필요 없으며, 버퍼링으로 생기는 약간의 지연은 허용됩니다.",
+   "클릭마다 객체를 하나씩 쓰면 아주 작은 파일이 수백만 개 생기고 이벤트마다 S3 요청이 발생해 비용이 늘고 쿼리가 느려집니다. 데이터도 데이터 팀이 요청한 Parquet가 아니라 JSON으로 남습니다."
+  ],
+  "oc": [
+   "kinesis-data-streams",
+   "lambda-event-source-mapping",
+   null,
+   "athena"
+  ],
+  "en": {
+   "q": "A website sends click events in JSON, with peaks of thousands per second. The data team needs these events to arrive in an Amazon S3 bucket in Apache Parquet format for queries in Amazon Athena, and a delay of a few minutes is acceptable. The developers do not want to write or operate consumer applications.\n\nWhich solution requires the LEAST operational effort?",
+   "o": [
+    "Send the events to an Amazon Kinesis Data Streams stream read by a Kinesis Client Library application on Amazon EC2, which writes to S3.",
+    "Send the events to an Amazon SQS queue processed by a Lambda function that batches the messages, converts them to Parquet, and writes to S3.",
+    "Send the events to an Amazon Data Firehose stream with record format conversion to Parquet and the S3 bucket as the destination.",
+    "Write each event as a JSON object to the bucket with `PutObject` from the website and leave format conversion to the Athena queries."
+   ],
+   "why": [
+    "Kinesis Data Streams stores records for consumers that the team must write and operate itself. The Kinesis Client Library application, the instances, and the conversion to Parquet would all be the developers' responsibility.",
+    "This combination works, but the Lambda function is a consumer application: the team would have to write and maintain the code that batches, converts to Parquet, and writes the objects, which is exactly what it wants to avoid.",
+    "Data Firehose is a managed delivery service: it receives the records, buffers them, converts JSON to Parquet, and writes to S3 with no consumer application. Buffering adds a small delay, which the scenario accepts.",
+    "Writing one object per click creates millions of tiny files and one S3 request per event, which raises cost and slows queries. The data would also remain in JSON, not in the Parquet format that the data team asked for."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-017",
+  "hash": "ea757ffd97ee",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "kinesis-data-streams"
+  ],
+  "q": "독립된 소비자 애플리케이션 5개가 `GetRecords` 폴링으로 Amazon Kinesis Data Streams 스트림을 읽습니다. 다섯 번째 애플리케이션이 추가된 뒤 쓰기와 읽기 사이의 평균 지연이 약 1초로 늘었는데, 모든 애플리케이션이 각 샤드의 같은 읽기 용량을 나눠 쓰기 때문입니다. 새 소비자가 더 생기더라도 각 애플리케이션이 자체 읽기 처리량을 갖고 지연이 70ms에 가까워야 합니다.\n\n무엇을 해야 합니까?",
+  "o": [
+   "각 애플리케이션을 향상된 팬아웃 소비자로 등록하고 `SubscribeToShard`로 레코드를 받습니다.",
+   "`UpdateShardCount`로 스트림의 샤드 수를 두 배로 늘리고 애플리케이션의 `GetRecords` 폴링은 유지합니다.",
+   "`IncreaseStreamRetentionPeriod` 작업으로 스트림의 보존 기간을 7일로 늘립니다.",
+   "각 애플리케이션의 폴링 간격을 줄여 샤드마다 `GetRecords`를 더 자주 호출합니다."
+  ],
+  "why": [
+   "향상된 팬아웃에서는 등록한 소비자마다 샤드당 초당 최대 2MB의 전용 처리량을 다른 소비자와 무관하게 받습니다. 레코드는 HTTP/2로 푸시되며 소비자가 1개든 5개든 지연은 보통 약 70ms입니다.",
+   "샤드를 늘리면 스트림 전체 용량은 커지지만 각 샤드에서는 5개 애플리케이션이 같은 읽기 한도를 계속 나눠 씁니다. 소비자가 늘 때마다 지연이 커지는 문제가 남습니다.",
+   "보존 기간은 레코드를 읽거나 다시 처리할 수 있는 기간을 정합니다. 샤드당 읽기 처리량이나 쓰기에서 소비자까지의 전파 지연은 바뀌지 않습니다.",
+   "공유 처리량 방식에서는 모든 `GetRecords` 호출이 샤드의 같은 읽기 한도를 두고 경쟁합니다. 더 자주 폴링하면 경쟁과 읽기 스로틀링만 늘고 어느 애플리케이션도 전용 처리량을 얻지 못합니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "Five independent consumer applications read an Amazon Kinesis Data Streams stream by polling with `GetRecords`. After the fifth application was added, the average delay between writes and reads rose to about 1 second, because all of them share the same read capacity of each shard. The requirement is that each application have its own read throughput and a delay close to 70 ms, even if new consumers are added.\n\nWhat should be done?",
+   "o": [
+    "Register each application as a consumer with enhanced fan-out and receive the records through `SubscribeToShard`.",
+    "Double the number of shards in the stream with `UpdateShardCount` and keep polling with `GetRecords` in the applications.",
+    "Increase the stream's retention period to 7 days with the `IncreaseStreamRetentionPeriod` operation.",
+    "Reduce the polling interval of each application, calling `GetRecords` more frequently on each shard."
+   ],
+   "why": [
+    "With enhanced fan-out, each registered consumer gets dedicated throughput of up to 2 MB per second per shard, independent of the others. Records are pushed over HTTP/2, with a typical delay of about 70 ms, whether there are one or five consumers.",
+    "More shards increase the total capacity of the stream, but on each shard the five applications still share the same read limit. The delay keeps growing with each new consumer, which the requirement aims to avoid.",
+    "Retention defines how long records remain available for reading or reprocessing. It does not change the read throughput per shard or the propagation delay between writes and consumers.",
+    "In the shared throughput model, all `GetRecords` calls compete for the same read limit of the shard. Polling more often increases contention and read throttling without giving any application its own throughput."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-018",
+  "hash": "fc9e696f1550",
+  "task": "1.3",
+  "level": 3,
+  "concepts": [
+   "dynamodb-s3-offload"
+  ],
+  "q": "보험 애플리케이션이 2~25MB 크기의 보험 증권 PDF와 각 증권의 메타데이터(고객, 보험 기간, 상태)를 저장해야 합니다. 화면에서는 증권 번호로 메타데이터를 몇 밀리초 안에 조회하고, PDF는 사용자가 요청할 때만 내려받습니다. 팀은 서버리스이고 내구성이 높으며 GB당 저장 비용이 낮은 솔루션을 원합니다.\n\n이 액세스 패턴에 가장 잘 맞는 조합은 무엇입니까?",
+  "o": [
+   "메타데이터와 PDF를 Amazon DynamoDB 테이블의 한 항목에 저장하고, 파일은 이진 속성에 담습니다.",
+   "메타데이터와 PDF를 증권 번호를 키로 하여 Amazon ElastiCache 클러스터에 저장합니다.",
+   "메타데이터는 Amazon RDS 데이터베이스에, PDF는 Amazon EC2 인스턴스에 연결한 Amazon EBS 볼륨에 저장합니다.",
+   "메타데이터는 Amazon DynamoDB 테이블에, PDF는 Amazon S3에 저장하고 객체 키를 테이블 항목에 기록합니다."
+  ],
+  "why": [
+   "DynamoDB 항목은 모든 속성을 합쳐 400KB까지입니다. 2~25MB PDF는 항목에 담을 수 없어 쓰기가 `ValidationException`으로 실패합니다.",
+   "ElastiCache는 데이터를 메모리에 두는 빠른 캐시이지, 큰 파일을 저렴하게 보관하는 기본 저장소가 아닙니다. 수 GB의 PDF를 메모리에 두면 비싸서 GB당 저비용 조건에 맞지 않습니다.",
+   "EBS 볼륨은 한 가용 영역의 인스턴스에 묶이며 파일을 제공하려면 서버가 필요합니다. 서버리스가 아니게 되고 데이터베이스와 디스크 용량도 프로비저닝해야 합니다.",
+   "증권 번호 조회는 키 기반 액세스라 DynamoDB가 서버 없이 몇 밀리초에 처리합니다. 큰 객체는 내구성이 높고 GB당 저렴한 S3에 두고, 항목에는 필요할 때 내려받을 객체 식별자만 저장합니다."
+  ],
+  "oc": [
+   null,
+   "elasticache",
+   null,
+   null
+  ],
+  "en": {
+   "q": "An insurance application needs to store policies as PDF files, each from 2 MB to 25 MB, along with the metadata of each policy (customer, coverage period, and status). The screens look up the metadata by policy number with latency of a few milliseconds, and the PDF is downloaded only when the user asks for it. The team wants a serverless, durable solution with a low cost per GB stored.\n\nWhich combination BEST fits this access pattern?",
+   "o": [
+    "Metadata and PDF in the same item of an Amazon DynamoDB table, with the file in a binary attribute.",
+    "Metadata and PDF in an Amazon ElastiCache cluster, using the policy number as the key.",
+    "Metadata in an Amazon RDS database and PDF on an Amazon EBS volume attached to an Amazon EC2 instance.",
+    "Metadata in an Amazon DynamoDB table and PDF in Amazon S3, with the object key stored in the table item."
+   ],
+   "why": [
+    "DynamoDB limits each item to 400 KB, including all attributes. A PDF of 2 MB to 25 MB does not fit in an item, and the write would fail with a `ValidationException`.",
+    "ElastiCache keeps data in memory and serves as a fast-access cache, not as primary, inexpensive storage for large files. Keeping gigabytes of PDFs in memory is costly and does not meet the low cost per GB requirement.",
+    "An EBS volume is tied to an instance in one Availability Zone and requires a server to expose the files. The solution is no longer serverless and requires provisioned capacity for the database and the disk.",
+    "Looking up by policy number is a key-based access, which DynamoDB serves in a few milliseconds without servers. Large objects go to S3, which is durable and inexpensive per GB, and the item stores only the object identifier for on-demand download."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-019",
+  "hash": "03dd7b1ddc30",
+  "task": "1.3",
+  "level": 3,
+  "concepts": [
+   "dynamodb-dax"
+  ],
+  "q": "카탈로그 API가 `GetItem`과 `Query`로 Amazon DynamoDB 테이블에서 상품을 읽으며, 읽기 대부분은 같은 인기 항목에 몰립니다. 캠페인 기간에는 마이크로초 수준의 읽기 지연 시간이 필요하고, 최종 일관된 읽기도 괜찮습니다. 코드는 DynamoDB SDK를 사용하며 팀은 코드를 최대한 적게 바꾸려고 합니다.\n\n가장 적합한 솔루션은 무엇입니까?",
+  "o": [
+   "Amazon ElastiCache 클러스터를 두고, 쿼리 유형마다 지연 로딩 로직을 애플리케이션에 작성합니다.",
+   "DynamoDB Accelerator(DAX) 클러스터를 두고 DAX 클라이언트로 접근합니다.",
+   "테이블 읽기 용량에 Auto Scaling을 적용하고 캠페인 기간에는 목표 사용률을 더 낮춥니다.",
+   "카탈로그의 모든 속성을 프로젝션한 글로벌 보조 인덱스를 만들어 API의 모든 읽기에 사용합니다."
+  ],
+  "why": [
+   "ElastiCache도 지연 시간은 짧지만 쿼리마다 캐시 읽기, 누락 시 적재, 무효화를 애플리케이션에서 구현해야 합니다. 팀이 받아들일 수 있는 것보다 코드 변경이 훨씬 큽니다.",
+   "DAX는 DynamoDB API와 호환되는 인메모리 캐시로, 최종 일관된 읽기를 밀리초에서 마이크로초로 줄입니다. DynamoDB 클라이언트를 해당 언어의 DAX 클라이언트로 바꿔 클러스터에 연결하면 `GetItem`과 `Query` 호출은 그대로라 코드 변경이 최소입니다.",
+   "Auto Scaling은 트래픽이 늘 때 스로틀링을 피하도록 프로비저닝 용량을 조절합니다. 읽기 한 건의 지연 시간은 바뀌지 않아 밀리초 수준에 머무르며 요구한 마이크로초에 미치지 못합니다.",
+   "글로벌 보조 인덱스는 다른 조회 키를 제공하며 저장 공간과 용량이 따로 있습니다. 인덱스 읽기의 지연 시간은 테이블과 같은 수준이고 인기 항목의 캐시 역할을 하지 않습니다."
+  ],
+  "oc": [
+   "cache-lazy-loading",
+   null,
+   "dynamodb-capacity-mode",
+   "dynamodb-gsi"
+  ],
+  "en": {
+   "q": "A catalog API reads products from an Amazon DynamoDB table with `GetItem` and `Query`, and most reads repeat the same popular items. During campaigns, the team needs reads with microsecond latency, and eventually consistent reads are acceptable. The code uses the DynamoDB SDK, and the team wants to change it as little as possible.\n\nWhich solution is MOST appropriate?",
+   "o": [
+    "An Amazon ElastiCache cluster, with lazy loading logic written in the application for each type of query.",
+    "A DynamoDB Accelerator (DAX) cluster, accessed with the DAX client in place of the DynamoDB client.",
+    "Auto scaling of the table's read capacity, with a lower utilization target during campaigns.",
+    "A global secondary index that projects all catalog attributes, used for all of the API's reads."
+   ],
+   "why": [
+    "ElastiCache would deliver low latency, but the application would have to implement cache reads, loading on a miss, and invalidation for each query. That is far more code change than the team accepts.",
+    "DAX is an in-memory cache compatible with the DynamoDB API that reduces eventually consistent reads from milliseconds to microseconds. The application swaps the DynamoDB client for the DAX client of its language, connected to the cluster, and the `GetItem` and `Query` calls stay the same, so the code change is minimal.",
+    "Auto scaling adjusts provisioned capacity to avoid throttling when traffic rises. It does not change the latency of each read, which stays in the millisecond range, far from the requested microseconds.",
+    "A global secondary index provides alternative query keys, with its own storage and capacity. Reads from the index have the same order of latency as the table and do not act as a cache for popular items."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-020",
+  "hash": "1f2d7ea3e6fc",
+  "task": "1.3",
+  "level": 3,
+  "concepts": [
+   "s3-lifecycle",
+   "s3-versioning"
+  ],
+  "q": "버전 관리를 켠 Amazon S3 버킷에 멀티파트 업로드로 동영상이 올라오며, 같은 객체 이름이 자주 덮어쓰기됩니다. 쌓인 이전 버전과, 중단된 채 완료되지 않은 업로드의 파트 때문에 요금이 늘고 있습니다. 팀은 각 객체의 현재 버전은 무기한 보관하고, 이전 버전은 교체된 지 30일 뒤에 삭제하며, 미완료 업로드는 7일 뒤에 정리하려고 합니다.\n\n이 요구 사항을 충족하려면 수명 주기 구성에 어떤 작업을 함께 넣어야 합니까?",
+  "o": [
+   "버킷의 모든 객체에 30일 후 `Expiration`을 적용합니다.",
+   "`NoncurrentDays`를 30으로 지정한 `NoncurrentVersionExpiration`",
+   "업로드 시작 7일 후의 `AbortIncompleteMultipartUpload`",
+   "30일 후 S3 Glacier Flexible Retrieval 스토리지 클래스로 `Transition`",
+   "7일 후 S3 Standard-IA 스토리지 클래스로 `NoncurrentVersionTransition`"
+  ],
+  "why": [
+   "버전 관리 버킷에서 `Expiration` 작업은 현재 버전에 적용되어, 삭제 마커를 추가하고 그 버전을 이전 버전으로 만듭니다. 현재 버전을 유지한다는 조건에 어긋나며 미완료 멀티파트 업로드도 지우지 않습니다.",
+   "이 작업은 현재 버전이 아니게 된 날부터 지정한 일수가 지난 이전 버전을 영구 삭제합니다. 교체된 버전은 30일 뒤에 사라지고 각 객체의 현재 버전은 영향을 받지 않습니다.",
+   "객체 만료 작업으로는 미완료 멀티파트 업로드가 지워지지 않아 파트 요금이 계속 나갑니다. 이 작업은 정한 기간 안에 끝나지 않은 업로드를 중단하고 이미 올린 파트를 삭제합니다.",
+   "버전 관리 버킷에서 `Transition`은 현재 버전을 다른 스토리지 클래스로 옮깁니다. 아무것도 삭제하지 않으므로 이전 버전과 미완료 업로드 파트는 계속 저장되고 과금됩니다.",
+   "이 작업은 이전 버전을 더 저렴한 클래스로 옮길 뿐 삭제하지 않으므로 30일이 지나도 계속 쌓입니다. 미완료 멀티파트 업로드의 파트에도 효과가 없습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "An Amazon S3 bucket with versioning enabled receives videos through multipart upload, and the same object names are frequently overwritten. The bill is growing because of accumulated old versions and parts of interrupted uploads that were never completed. The team wants to keep the current version of each object indefinitely, delete old versions 30 days after they are replaced, and clean up incomplete uploads after 7 days.\n\nWhich lifecycle configuration actions meet these requirements? (Select TWO.)",
+   "o": [
+    "`Expiration` after 30 days, applied to all objects in the bucket.",
+    "`NoncurrentVersionExpiration` with `NoncurrentDays` equal to 30.",
+    "`AbortIncompleteMultipartUpload` 7 days after the upload is initiated.",
+    "`Transition` to the S3 Glacier Flexible Retrieval storage class after 30 days.",
+    "`NoncurrentVersionTransition` to the S3 Standard-IA storage class after 7 days."
+   ],
+   "why": [
+    "In a versioned bucket, the `Expiration` action acts on the current version: it adds a delete marker and makes that version noncurrent. This violates the requirement to keep the current version and does not remove incomplete multipart uploads.",
+    "This action permanently deletes noncurrent versions after the specified number of days since they stopped being the current version. Replaced versions disappear after 30 days, and the current version of each object is not affected.",
+    "Object expiration actions do not remove incomplete multipart uploads, whose parts continue to be billed. This action aborts an upload that was not completed within the defined period and deletes the parts already uploaded.",
+    "In a versioned bucket, `Transition` moves the current version to another storage class. It deletes nothing: old versions and parts of incomplete uploads remain stored and billed.",
+    "This action moves noncurrent versions to a cheaper class but does not delete them, so they keep accumulating beyond 30 days. It also has no effect on parts of incomplete multipart uploads."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-021",
+  "hash": "b774fa6bc4dd",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "sdk-pagination"
+  ],
+  "q": "감사 스크립트가 아래 함수로 객체가 약 12,000개인 Amazon S3 접두사의 키를 나열합니다. 함수는 오류나 예외 없이 항상 정확히 1,000개의 키만 반환합니다.\n\n```python\nimport boto3\n\ns3 = boto3.client(\"s3\")\n\ndef list_keys(bucket, prefix):\n    response = s3.list_objects_v2(Bucket=bucket, Prefix=prefix)\n    return [obj[\"Key\"] for obj in response.get(\"Contents\", [])]\n```\n\n함수가 모든 키를 반환하게 하는 변경은 무엇입니까?",
+  "o": [
+   "`IsTruncated`가 참인 동안 `NextContinuationToken`을 `ContinuationToken`에 넣어 호출을 반복합니다.",
+   "호출을 작업의 이전 버전인 `list_objects`로 바꿔, 결과를 페이지로 나누지 않고 접두사의 키 전체를 한 번에 반환받습니다.",
+   "호출에 `MaxKeys=12000`을 넘겨 S3가 접두사의 모든 키를 응답 하나에 반환하게 합니다.",
+   "S3가 나열 속도를 제한하고 있으므로 `adaptive` 재시도 모드와 더 많은 시도 횟수로 클라이언트를 만듭니다."
+  ],
+  "why": [
+   "`ListObjectsV2`는 요청당 최대 1,000개를 반환하고 `IsTruncated`로 결과가 더 있음을 알립니다. 함수는 첫 페이지만 읽으므로, 목록이 끝날 때까지 연속 토큰으로 호출을 반복하거나 SDK 페이지네이터를 써야 합니다.",
+   "`ListObjects` 작업도 요청당 최대 1,000개만 반환하며, 다른 방식의 마커로 페이지를 넘겨야 합니다. 문제를 해결하지 못할 뿐 아니라 이전 버전의 나열 API입니다.",
+   "`MaxKeys`는 응답당 키 수의 상한을 정하지만, 작업은 최대 1,000개까지만 반환합니다. 더 큰 값을 줘도 한도는 그대로라 함수는 여전히 첫 페이지만 봅니다.",
+   "재시도 모드는 스로틀링 등으로 실패한 호출을 SDK가 어떻게 반복할지 정합니다. 여기서는 오류가 없고, 1,000개 응답은 페이지를 나눈 나열의 정상 동작이라 같은 호출을 반복해도 같은 페이지가 옵니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   "retry-backoff"
+  ],
+  "en": {
+   "q": "An audit script uses the function below to list the keys under an Amazon S3 prefix that has about 12,000 objects. The function always returns exactly 1,000 keys, with no error or exception.\n\n```python\nimport boto3\n\ns3 = boto3.client(\"s3\")\n\ndef list_keys(bucket, prefix):\n    response = s3.list_objects_v2(Bucket=bucket, Prefix=prefix)\n    return [obj[\"Key\"] for obj in response.get(\"Contents\", [])]\n```\n\nWhich change makes the function return all the keys?",
+   "o": [
+    "Repeat the call while `IsTruncated` is true, passing `NextContinuationToken` in `ContinuationToken`.",
+    "Replace the call with `list_objects`, the previous version of the operation, which returns the prefix without splitting it into pages.",
+    "Pass `MaxKeys=12000` in the call, so that S3 returns all the keys under the prefix in a single response.",
+    "Create the client with the `adaptive` retry mode and more attempts, because S3 is throttling the listing rate."
+   ],
+   "why": [
+    "`ListObjectsV2` returns up to 1,000 objects per request and indicates with `IsTruncated` that there are more results. The function reads only the first page; the call must be repeated with the continuation token (or an SDK paginator used) until the listing ends.",
+    "The `ListObjects` operation also returns at most 1,000 objects per request and requires pagination, with a different marker mechanism. Besides not solving the problem, it is the old version of the listing API.",
+    "The `MaxKeys` parameter sets the maximum number of keys per response, but the operation returns up to 1,000 keys and never more than that. A larger value does not change the limit, and the function would still see only the first page.",
+    "The retry mode controls how the SDK repeats calls that fail, for example because of throttling. There is no error here: a response with 1,000 keys is the normal behavior of a paginated listing, and repeating the same call would return the same page."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-022",
+  "hash": "f8393a2797c9",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "retry-backoff"
+  ],
+  "q": "작업자 300개로 구성된 배치 작업이 SDK로 AWS 서비스 API를 호출합니다. 개발자가 SDK 재시도를 끄고, `ThrottlingException`을 받을 때마다 즉시 다시 호출하는 반복문을 작성했습니다. 피크 때는 거의 모든 호출이 실패하고 스로틀링이 좀처럼 풀리지 않습니다. 팀은 **자체 코드를 최소화하면서** 작업이 이런 일시적 실패에서 스스로 회복하기를 원합니다.\n\n무엇을 해야 합니까?",
+  "o": [
+   "반복문의 시도 사이에 1초의 고정 대기를 넣고, 모든 작업자에 같은 값을 적용합니다.",
+   "모든 작업자에서 SDK 클라이언트의 연결 제한 시간과 읽기 제한 시간을 60초로 늘립니다.",
+   "작업자 수를 두 배로 늘려 일부 호출이 거부되어도 제때 끝나게 합니다.",
+   "지수 백오프와 지터가 있는 SDK `standard` 재시도 모드를 쓰고 최대 시도 횟수를 정합니다."
+  ],
+  "why": [
+   "모두가 같은 시간만큼 기다리면 작업자들이 계속 동시에 움직입니다. 300개가 같은 순간에 다시 호출해 한도를 물결처럼 반복해서 넘기며, 간격이 늘지도 무작위이지도 않아 부하가 분산되지 않습니다.",
+   "제한 시간은 클라이언트가 연결이나 응답을 얼마나 기다릴지 정합니다. 서비스는 스로틀링 오류를 빨리 돌려주므로 더 기다려도 달라지는 것이 없고 즉시 반복은 계속됩니다.",
+   "스로틀링은 요청 속도가 이미 서비스 한도를 넘었다는 뜻입니다. 대기 없이 반복하는 작업자가 늘면 요청 속도와 거부 비율이 더 올라가 회복이 더 늦어집니다.",
+   "`standard` 모드는 지수 백오프와 지터로 재시도합니다. 대기 시간이 시도마다 늘고 무작위라 작업자들의 재시도가 시간상 흩어져 서비스 부담이 줄며, 시도 횟수 제한이 무한 반복을 막습니다. 직접 작성할 코드는 없습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "A batch job with 300 workers calls an AWS service API through the SDK. A developer disabled the SDK retries and wrote a loop that repeats the call immediately every time it receives a `ThrottlingException`. During peaks, almost all calls fail and the throttling takes a long time to subside. The team wants the job to recover from these transient failures on its own with the least custom code.\n\nWhat should be done?",
+   "o": [
+    "Insert a fixed 1-second wait between the loop's attempts, with the same value on all workers.",
+    "Increase the SDK client's connection and read timeouts to 60 seconds on all workers.",
+    "Double the number of workers so that the job finishes on time even if some calls are rejected.",
+    "Use the SDK's `standard` retry mode, with exponential backoff and jitter, and set a maximum number of attempts."
+   ],
+   "why": [
+    "A fixed wait that is the same for everyone keeps the workers synchronized: all 300 repeat the call at the same moment and exceed the limit again in waves. Without a growing interval or randomness, the load on the service does not spread out.",
+    "Timeouts define how long the client waits for a connection or a response. The service responds quickly with the throttling error, so waiting longer changes nothing, and the immediate repetitions continue.",
+    "Throttling indicates that the request rate already exceeds the service limit. More workers repeating calls without waiting increase that rate and the proportion of rejected calls, delaying recovery even further.",
+    "The `standard` mode retries calls with exponential backoff and jitter: the wait grows with each attempt and is random, which spreads the workers' retries over time and relieves the service. The attempt limit prevents endless loops, and none of this requires custom code."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-023",
+  "hash": "575ce0f1c4c9",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "ai-coding-assistant"
+  ],
+  "q": "한 팀이 Kiro를 사용하며 결제 서비스에 부분 환불 기능을 구현하려고 합니다. 기술 리더는 코드를 생성하기 전에 도구가 아이디어를 인수 기준이 있는 사용자 스토리, 기술 아키텍처 문서, 진행 상황을 추적할 수 있는 구현 작업 목록으로 만들어 주기를 원합니다.\n\n이 필요를 충족하는 Kiro 기능은 무엇입니까?",
+  "o": [
+   "프로젝트의 규칙, 라이브러리, 패턴을 담아 `.kiro/steering/`에 두는 스티어링 파일",
+   "`requirements.md`, `design.md`, `tasks.md`가 단계별로 생성되는 기능 스펙",
+   "결제 서비스의 파일이 수정될 때마다 에이전트 프롬프트를 실행하는 훅",
+   "에이전트가 팀의 외부 도구와 데이터를 쓸 수 있도록 Kiro에 연결한 MCP 서버"
+  ],
+  "why": [
+   "스티어링은 프로젝트에 대한 지속적인 지식을 Kiro에 줘서 어떤 대화에서든 팀의 규칙을 따르게 합니다. 코드를 어떻게 작성할지 안내할 뿐 특정 기능의 요구 사항, 설계, 작업 목록을 만들지는 않습니다.",
+   "스펙은 기능 개발을 세 단계로 정리합니다. 사용자 스토리와 인수 기준을 담은 요구 사항, 기술 아키텍처를 담은 설계, 추적 가능한 개별 작업입니다. 기술 리더가 요청한 스펙 기반 코드 생성 흐름입니다.",
+   "훅은 파일 변경 같은 이벤트가 세션에서 발생하면 셸 명령이나 에이전트 프롬프트를 자동 실행합니다. 반복 작업을 자동화하지만 구현 전에 기능을 계획하는 구조를 만들지 않습니다.",
+   "Model Context Protocol은 에이전트를 외부 도구와 데이터 소스에 연결해 조회하고 실행할 수 있는 범위를 넓힙니다. 코드보다 먼저 있어야 할 요구 사항, 아키텍처, 작업 문서를 만들어 주지는 않습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "A team uses Kiro and is going to implement a partial refund feature in a payments service. Before any code is generated, the tech lead wants the tool to turn the idea into user stories with acceptance criteria, a technical architecture document, and a list of implementation tasks with progress tracking.\n\nWhich Kiro feature meets this need?",
+   "o": [
+    "Steering files in `.kiro/steering/`, with the project's conventions, libraries, and patterns.",
+    "A spec for the feature, with the `requirements.md`, `design.md`, and `tasks.md` files generated in phases.",
+    "A hook that runs an agent prompt whenever a file in the payments service is modified.",
+    "An MCP server connected to Kiro, to give the agent access to the team's external tools and data."
+   ],
+   "why": [
+    "Steering gives Kiro persistent knowledge about the project so that it follows the team's conventions in any conversation. It guides how code should be written but does not produce requirements, design, and tasks for a specific feature.",
+    "Specs formalize the development of a feature in three phases: requirements with user stories and acceptance criteria, design with the technical architecture, and discrete, trackable tasks. This is the spec-driven code generation flow that the lead asked for.",
+    "Hooks automatically run shell commands or agent prompts when an event occurs in the session, such as a file change. They automate repetitive actions but do not structure the planning of a feature before implementation.",
+    "The Model Context Protocol connects the agent to external tools and data sources, expanding what it can query and run. This does not generate the requirements, architecture, and task documents that should precede the code."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-024",
+  "hash": "328bc5ed3458",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "bedrock-inference-api"
+  ],
+  "q": "아래 함수는 Amazon Bedrock 모델을 호출해 지원 요청 티켓을 요약합니다. 회사는 환경 변수 `MODEL_ID`만 바꿔 여러 제공업체의 모델을 번갈아 쓰려고 하지만, 지금은 모델을 바꿀 때마다 요청 본문과 응답 읽기 코드를 다시 작성해야 합니다.\n\n```python\nimport json\nimport os\n\nimport boto3\n\nclient = boto3.client(\"bedrock-runtime\")\n\ndef summarize(text):\n    payload = {\n        \"anthropic_version\": \"bedrock-2023-05-31\",\n        \"max_tokens\": 300,\n        \"messages\": [{\"role\": \"user\", \"content\": text}],\n    }\n    response = client.invoke_model(\n        modelId=os.environ[\"MODEL_ID\"],\n        body=json.dumps(payload),\n    )\n    return json.loads(response[\"body\"].read())\n```\n\n코드가 제공업체별 형식에 의존하지 않게 하는 변경은 무엇입니까?",
+  "o": [
+   "`invoke_model`을 `invoke_model_with_response_stream`으로 바꾸고 받은 조각을 이어 붙여 요약을 만듭니다.",
+   "계정의 모든 모델에 공통 인터페이스를 제공하는`boto3.client(\"bedrock\")`로 클라이언트를 만듭니다.",
+   "`invoke_model`을 `converse`로 바꾸고, `messages`와 `inferenceConfig`를 이 API가 정한 공통 형식으로 보냅니다.",
+   "`invoke_model`에 `contentType`과 `accept`를 `application/json`으로 넘겨 보내는 본문을 정규화합니다."
+  ],
+  "why": [
+   "이 작업은 응답을 조금씩 스트리밍할 뿐, `body`는 여전히 제공업체별 고유 형식을 그대로 받습니다. 코드는 특정 모델의 요청·응답 구조에 계속 묶입니다.",
+   "`bedrock` 클라이언트는 모델 생성, 관리, 평가 같은 서비스 관리 작업에 씁니다. 추론은 `bedrock-runtime` 엔드포인트로 하며, 클라이언트를 바꿔도 메시지 형식은 통일되지 않습니다.",
+   "Converse API는 메시지를 지원하는 모든 Bedrock 모델에 일관된 인터페이스를 제공합니다. 어느 제공업체든 요청과 응답 구조가 같아 코드는 한 번만 작성하고 모델 교체는 `modelId` 변경으로 끝납니다.",
+   "이 매개변수는 요청 본문과 응답의 MIME 유형만 알려 줍니다. JSON 내부 구조는 `anthropic_version` 같은 필드가 있는 모델 제공업체의 형식 그대로라 바꿀 때마다 다시 작성해야 합니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "The function below calls an Amazon Bedrock model to summarize support tickets. The company wants to switch between models from different providers by changing only the `MODEL_ID` environment variable, but today each switch requires rewriting the request body and the response parsing.\n\n```python\nimport json\nimport os\n\nimport boto3\n\nclient = boto3.client(\"bedrock-runtime\")\n\ndef summarize(text):\n    payload = {\n        \"anthropic_version\": \"bedrock-2023-05-31\",\n        \"max_tokens\": 300,\n        \"messages\": [{\"role\": \"user\", \"content\": text}],\n    }\n    response = client.invoke_model(\n        modelId=os.environ[\"MODEL_ID\"],\n        body=json.dumps(payload),\n    )\n    return json.loads(response[\"body\"].read())\n```\n\nWhich change makes the code independent of each provider's format?",
+   "o": [
+    "Replace `invoke_model` with `invoke_model_with_response_stream` and assemble the summary from the chunks received.",
+    "Create the client with `boto3.client(\"bedrock\")`, which exposes a common interface to all models in the account.",
+    "Replace `invoke_model` with `converse`, sending `messages` and `inferenceConfig` in the common format that this API defines.",
+    "Pass `contentType` and `accept` as `application/json` in `invoke_model` to normalize the body that is sent."
+   ],
+   "why": [
+    "This operation returns the response as a stream, piece by piece, but it receives the same `body` in each provider's native format. The code would remain tied to the request and response structure of a specific model.",
+    "The `bedrock` client accesses the service's management operations, such as creating, managing, and evaluating models. Inference is done through the `bedrock-runtime` endpoint, and switching clients does not standardize the message format.",
+    "The Converse API provides a consistent interface for all Bedrock models that support messages. The request and response have the same structure for any provider, so the code is written once and switching models comes down to the `modelId`.",
+    "These parameters only state the MIME type of the request and response bodies. The internal structure of the JSON remains that of the model provider, with fields such as `anthropic_version`, and would have to be rewritten at each switch."
+   ]
+  }
+ }
+]

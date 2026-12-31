@@ -1,0 +1,527 @@
+[
+ {
+  "id": "ld-d1-049",
+  "hash": "74bb114980cf",
+  "task": "1.2",
+  "level": 3,
+  "concepts": [
+   "lambda-vpc",
+   "iam-role"
+  ],
+  "q": "개발자가 기존 AWS Lambda 함수에서 프라이빗 서브넷의 Amazon RDS 데이터베이스를 조회하게 하려고 합니다. 아래 명령을 실행했더니, 함수의 실행 역할에 Amazon EC2의 `CreateNetworkInterface`를 호출할 권한이 없다는 메시지와 함께 호출이 실패합니다. 개발자의 IAM 사용자는 계정의 관리자 액세스 권한을 갖고 있습니다.\n\n```bash\naws lambda update-function-configuration \\\n  --function-name query-orders \\\n  --vpc-config SubnetIds=subnet-0a1b2c3d,subnet-4e5f6a7b,SecurityGroupIds=sg-0f9e8d7c\n```\n\n어떻게 해결해야 합니까?",
+  "o": [
+   "명령을 실행하는 사용자의 자격 증명 기반 정책에 `ec2:CreateNetworkInterface`를 추가합니다.",
+   "두 프라이빗 서브넷에 Lambda 서비스용 인터페이스 VPC 엔드포인트를 만듭니다.",
+   "함수의 실행 역할에 `AWSLambdaVPCAccessExecutionRole` 관리형 정책을 연결합니다.",
+   "RDS 보안 그룹에서 함수의 보안 그룹에 데이터베이스 포트를 열어 줍니다."
+  ],
+  "why": [
+   "사용자는 이미 관리자이며, 네트워크 인터페이스를 만드는 주체도 사용자가 아닙니다. Lambda 서비스가 함수 실행 역할의 권한으로 서브넷에 인터페이스를 만듭니다.",
+   "이 엔드포인트는 VPC 안의 리소스가 인터넷을 거치지 않고 Lambda API를 호출하게 해 줍니다. 함수가 데이터베이스에 접근하는 데 필요한 네트워크 인터페이스를 만들어 주지는 않습니다.",
+   "함수를 VPC에 연결하려면 실행 역할에 `ec2:CreateNetworkInterface`, `ec2:DescribeNetworkInterfaces`, `ec2:DeleteNetworkInterface` 같은 EC2 권한이 필요합니다. 이 관리형 정책에는 이 권한과 로그 권한이 함께 들어 있습니다.",
+   "데이터베이스에 연결하려면 이 규칙도 필요하지만, 지금 오류는 그보다 앞선 VPC 구성 단계에서 납니다. 트래픽 차단이 아니라 네트워크 인터페이스를 만들 IAM 권한의 문제입니다."
+  ],
+  "oc": [
+   null,
+   "interface-endpoint",
+   null,
+   null
+  ],
+  "en": {
+   "q": "A developer needs an existing AWS Lambda function to query an Amazon RDS database in private subnets. She runs the command below, and the call fails with a message that the function's execution role does not have permission to call `CreateNetworkInterface` on Amazon EC2. Her IAM user has administrator access to the account.\n\n```bash\naws lambda update-function-configuration \\\n  --function-name query-orders \\\n  --vpc-config SubnetIds=subnet-0a1b2c3d,subnet-4e5f6a7b,SecurityGroupIds=sg-0f9e8d7c\n```\n\nWhat is the fix?",
+   "o": [
+    "Add `ec2:CreateNetworkInterface` to the identity-based policy of the user who runs the command.",
+    "Create an interface VPC endpoint for the Lambda service in the two private subnets.",
+    "Attach the `AWSLambdaVPCAccessExecutionRole` managed policy to the function's execution role.",
+    "Allow the database port in the RDS security group from the function's security group."
+   ],
+   "why": [
+    "The user is already an administrator, and the user is not the one who creates the network interfaces. The Lambda service uses the permissions of the function's execution role to create the interfaces in the subnets.",
+    "This endpoint lets resources inside the VPC call the Lambda API without going through the internet. It does not give the function the network interfaces that it needs to reach the database.",
+    "To attach a function to a VPC, the execution role needs EC2 permissions such as `ec2:CreateNetworkInterface`, `ec2:DescribeNetworkInterfaces`, and `ec2:DeleteNetworkInterface`. This managed policy provides those permissions along with the logging permissions.",
+    "This rule will be needed for the database connection, but the error happens earlier, during the VPC configuration, and is about an IAM permission to create network interfaces, not blocked traffic."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-050",
+  "hash": "77ce99be1555",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "api-integration"
+  ],
+  "q": "Amazon API Gateway REST API가 요청 검사기와 JSON Schema 모델로 `POST /customers`의 본문을 검증합니다. 본문이 잘못되면 클라이언트는 잘못된 요청이라는 일반적인 메시지만 받습니다. 프런트엔드 팀은 백엔드를 호출하지 않고, 이 400 응답을 회사의 표준 오류 형식에 맞추면서 검증에서 무엇이 실패했는지도 알려 달라고 요청합니다.\n\n개발자는 무엇을 설정해야 합니까?",
+  "o": [
+   "`BAD_REQUEST_BODY` 게이트웨이 응답의 본문 템플릿에 `$context.error.validationErrorString`을 사용합니다.",
+   "상태 400의 통합 응답에 회사 형식으로 본문을 구성하는 VTL 매핑 템플릿을 만듭니다.",
+   "`BAD_REQUEST_PARAMETERS` 게이트웨이 응답의 본문 템플릿에 `$context.error.messageString` 변수를 사용합니다.",
+   "상태 400의 메서드 응답에 오류용 JSON Schema 모델을 연결해 API Gateway가 그 형식의 본문을 만들게 합니다."
+  ],
+  "why": [
+   "`BAD_REQUEST_BODY`는 본문이 검사기를 통과하지 못할 때 API Gateway가 만드는 응답입니다. 이 응답의 템플릿은 단순 변수 치환을 지원하며, `$context.error.validationErrorString`에는 상세한 검증 메시지가 담깁니다.",
+   "통합 응답의 매핑 템플릿은 백엔드가 돌려준 내용을 변환합니다. 잘못된 요청은 API Gateway가 통합을 호출하지도 않고 직접 응답하므로 이 템플릿이 적용되지 않습니다.",
+   "`BAD_REQUEST_PARAMETERS`는 본문이 아니라 헤더나 쿼리 문자열 같은 요청 매개변수 검증이 실패할 때 적용됩니다. 게다가 `$context.error.messageString`에는 따옴표로 감싼 일반 메시지만 담깁니다.",
+   "메서드 응답의 모델은 본문의 예상 형식을 선언할 뿐이며, 문서화와 SDK 생성에 유용합니다. API Gateway가 직접 만드는 오류 응답의 내용은 바뀌지 않습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "An Amazon API Gateway REST API validates the body of `POST /customers` with a request validator and a JSON Schema model. When the body is invalid, the client receives only a generic invalid request message. The front-end team asks for this 400 response to follow the company's standard error format and to describe what failed validation, without the backend being invoked.\n\nWhat should the developer configure?",
+   "o": [
+    "Customize the `BAD_REQUEST_BODY` gateway response with a body template that uses `$context.error.validationErrorString`.",
+    "Create a VTL mapping template in the integration response for status 400 that builds the body in the company format.",
+    "Customize the `BAD_REQUEST_PARAMETERS` gateway response with a body template that uses the `$context.error.messageString` variable.",
+    "Associate an error JSON Schema model with the method response for status 400 so that API Gateway generates the body in that format."
+   ],
+   "why": [
+    "`BAD_REQUEST_BODY` is the response that API Gateway generates when the body fails the validator. The template of this response supports simple variable substitution, and `$context.error.validationErrorString` carries the detailed validation message.",
+    "Integration response mapping templates transform what the backend returns. For an invalid request, API Gateway does not even call the integration and responds on its own, so this template is not applied.",
+    "`BAD_REQUEST_PARAMETERS` applies to failures in validating request parameters, such as headers and query strings, not the body. In addition, `$context.error.messageString` carries only the generic message in quotation marks.",
+    "A method response model only declares the expected format of the body, which is useful for documentation and SDK generation. It does not change the content of error responses that API Gateway itself generates."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-051",
+  "hash": "483181eebe5b",
+  "task": "1.2",
+  "level": 3,
+  "concepts": [
+   "dynamodb-streams"
+  ],
+  "q": "AWS Lambda 함수가 `Contracts` 테이블의 DynamoDB 스트림을 처리해 감사 기록을 남깁니다. 함수는 변경이 있을 때마다 테이블을 추가로 읽지 않고, 수정된 속성의 이전 값과 새 값을 기록해야 합니다. 지금은 스트림 레코드에 키 속성만 담깁니다.\n\n개발자는 무엇을 해야 합니까?",
+  "o": [
+   "스트림을 `KEYS_ONLY`로 두고, 함수가 받는 레코드마다 `ConsistentRead`로 `GetItem`을 호출합니다.",
+   "현재 스트림을 두고, 매핑에 `FilterCriteria`를 추가해 레코드에 `OldImage`와 `NewImage`를 넣습니다.",
+   "스트림을 끄고 `NEW_IMAGE`로 새 스트림을 켠 뒤, 이벤트 소스 매핑이 새 스트림을 가리키게 합니다.",
+   "스트림을 끄고 `NEW_AND_OLD_IMAGES`로 새 스트림을 켠 뒤, 매핑이 새 스트림을 가리키게 합니다."
+  ],
+  "why": [
+   "시나리오에서 금지한 추가 읽기가 필요할 뿐 아니라, `GetItem`은 항목의 현재 상태만 반환합니다. 변경 전 값은 이미 테이블에 없어 이 방법으로 가져올 수 없습니다.",
+   "`FilterCriteria`는 스트림에 이미 담긴 내용을 기준으로 어떤 레코드가 함수를 호출할지 고릅니다. 레코드에 데이터를 더하지는 않으며, 담기는 내용은 스트림 보기 유형이 정합니다.",
+   "`NEW_IMAGE`는 변경 후의 항목 전체를 기록하지만 이전 이미지는 남기지 않습니다. 새 값은 알 수 있어도 감사에 필요한 이전 값이 없습니다.",
+   "`NEW_AND_OLD_IMAGES`는 변경 전과 후의 항목 이미지를 모두 스트림에 기록하므로 테이블을 읽을 필요가 없습니다. `StreamViewType`은 수정할 수 없어 현재 스트림을 끄고 새로 만들어야 합니다."
+  ],
+  "oc": [
+   null,
+   "lambda-event-filtering",
+   null,
+   null
+  ],
+  "en": {
+   "q": "An AWS Lambda function consumes the DynamoDB stream of the `Contracts` table to feed an audit trail. For each change, the function needs to record the previous value and the new value of the modified attributes, without performing additional reads on the table. Today the stream records carry only the key attributes.\n\nWhat should the developer do?",
+   "o": [
+    "Keep the stream as `KEYS_ONLY` and call `GetItem` with `ConsistentRead` for each record that the function receives.",
+    "Keep the current stream and add `FilterCriteria` to the mapping to include `OldImage` and `NewImage` in the records.",
+    "Disable the stream, enable another one with `NEW_IMAGE`, and point the event source mapping to the new stream.",
+    "Disable the stream, enable another one with `NEW_AND_OLD_IMAGES`, and point the mapping to the new stream."
+   ],
+   "why": [
+    "Besides requiring the extra read that the scenario forbids, `GetItem` returns only the current state of the item. The value before the change no longer exists in the table and cannot be retrieved this way.",
+    "`FilterCriteria` chooses which records invoke the function, based on the content that the stream already carries. A filter does not add data to a record. The stream view type defines the content.",
+    "`NEW_IMAGE` writes the entire item as it appears after the change, but not the previous image. The function would know the new value and still lack the old value for the audit.",
+    "`NEW_AND_OLD_IMAGES` writes to the stream the item image both before and after the change, which removes the need to read the table. Because `StreamViewType` cannot be edited, the current stream must be disabled and a new one created."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-052",
+  "hash": "9ec4e1ef058e",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "eventbridge-scheduler"
+  ],
+  "q": "숙박 플랫폼은 예약이 확정되고 48시간 뒤에, 몇 분 이내의 정확도로 알림을 보내야 합니다. 알림 서비스가 이미 처리하고 있는 Amazon SQS 대기열에 메시지를 게시하는 방식입니다. 예약은 하루에 수천 건이며 각각 시각이 다릅니다. 팀은 **운영 부담이 가장 적은** 방법을 원하며, 예약 테이블을 주기적으로 조회하는 작업은 허용하지 않습니다.\n\n이 요구 사항을 충족하는 솔루션은 무엇입니까?",
+  "o": [
+   "예약이 확정될 때 `DelaySeconds`를 172,800초로 설정해 메시지를 대기열에 바로 보냅니다.",
+   "예약이 확정될 때 EventBridge Scheduler에 대기열이 대상인 `at()` 일회성 일정을 만듭니다.",
+   "DynamoDB TTL을 48시간 뒤로 설정한 항목을 쓰고, 테이블 스트림에 삭제가 나타나면 대기열에 게시합니다.",
+   "`rate(1 minute)` EventBridge 규칙으로 함수를 호출해 알림 시각이 지난 예약을 찾습니다."
+  ],
+  "why": [
+   "SQS 메시지는 지연 대기열이든 메시지 타이머든 최대 15분(900초)까지만 지연할 수 있습니다. 48시간 값은 서비스가 거부합니다.",
+   "EventBridge Scheduler는 `at()` 표현식으로 정한 날짜와 시각에 대상을 한 번 호출하는 일회성 일정을 지원합니다. SQS를 대상으로 지정할 수 있고, 지연이 SQS의 15분을 넘을 때 권장되는 방법입니다.",
+   "DynamoDB TTL은 만료되는 순간에 항목을 지우지 않으며, 삭제까지 보통 며칠 이내의 시간이 걸릴 수 있습니다. 알림이 예측할 수 없는 시각에 나가 요구하는 정확도를 벗어납니다.",
+   "동작은 하지만 팀이 제외한 바로 그 주기적 조회 작업입니다. 보낼 것이 없어도 함수가 1분마다 실행되어 테이블을 읽고, 별도의 코드와 인덱스도 필요합니다."
+  ],
+  "oc": [
+   "sqs-queue",
+   null,
+   "dynamodb-ttl",
+   "eventbridge-rule"
+  ],
+  "en": {
+   "q": "A hosting platform needs to send a reminder 48 hours after each confirmed reservation, accurate to within a few minutes, by publishing a message to an Amazon SQS queue that the notification service already consumes. There are thousands of reservations per day, each with its own time. The team wants the LEAST operational effort and will not accept jobs that periodically poll the reservations table.\n\nWhich solution will meet these requirements?",
+   "o": [
+    "Send the message to the queue as soon as the reservation is confirmed, with `DelaySeconds` set to 172,800 seconds.",
+    "When the reservation is confirmed, create a one-time schedule in EventBridge Scheduler with an `at()` expression and the queue as the target.",
+    "Write an item with a DynamoDB TTL of 48 hours and publish to the queue when the deletion appears in the table stream.",
+    "Create an EventBridge rule with `rate(1 minute)` that invokes a function to find the reservations whose reminder is due."
+   ],
+   "why": [
+    "The delay of an SQS message, whether through a delay queue or a message timer, is at most 15 minutes (900 seconds). The service rejects a value of 48 hours.",
+    "EventBridge Scheduler supports one-time schedules, defined with the `at()` expression, that invoke the target once at the specified date and time. It supports SQS as a target and is the recommended choice when the delay exceeds the 15 minutes of SQS.",
+    "DynamoDB TTL does not remove the item at the instant it expires. Deletion can typically take up to a few days. The reminder would go out at an unpredictable time, outside the required accuracy.",
+    "This would work, but it is exactly the periodic polling job that the team ruled out. The function runs every minute, reads the table even when there is nothing to send, and requires its own code and index."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-053",
+  "hash": "358af42e0835",
+  "task": "1.1",
+  "level": 4,
+  "concepts": [
+   "lambda-event-source-mapping",
+   "kinesis-data-streams"
+  ],
+  "q": "AWS Lambda 함수가 샤드 4개인 Kinesis Data Streams 스트림을 처리하면서 레코드마다 HTTP 호출을 합니다. 샤드는 쓰기·읽기 한도에 한참 못 미치는데도, 트래픽이 몰릴 때 `IteratorAge` 지표가 커집니다. 순서는 파티션 키(장치 ID)가 같은 레코드끼리만 지키면 되며, 팀은 스트림과 생산자를 바꾸고 싶어 하지 않습니다.\n\n개발자는 무엇을 해야 합니까?",
+  "o": [
+   "이벤트 소스 매핑의 `ParallelizationFactor`를 늘려 샤드마다 여러 배치를 동시에 처리합니다.",
+   "이벤트 소스 매핑의 `BatchSize`를 늘려 함수를 호출할 때마다 더 많은 레코드를 전달합니다.",
+   "함수를 향상된 팬아웃 소비자로 등록해 샤드마다 전용 읽기 처리량을 확보합니다.",
+   "함수의 예약된 동시성 값을 높여 샤드마다 더 많은 호출이 실행되게 합니다."
+  ],
+  "why": [
+   "`ParallelizationFactor`를 2~10으로 설정하면 Lambda가 같은 샤드의 여러 배치를 동시에 처리하면서도 파티션 키 단위의 순서는 보장합니다. 스트림을 건드리지 않고 처리량이 늘어납니다.",
+   "배치를 키우면 호출 횟수는 줄지만 샤드마다 한 번에 배치 하나만 처리하는 것은 그대로입니다. HTTP 호출도 레코드마다 하므로 레코드당 처리 시간은 줄지 않습니다.",
+   "향상된 팬아웃은 소비자마다 전용 읽기 처리량을 주므로 여러 소비자가 한 샤드를 나눠 읽을 때 도움이 됩니다. 여기서는 읽기가 아니라 배치 처리가 지연의 원인입니다.",
+   "예약된 동시성은 함수 실행 수의 상한이자 보장분입니다. 매핑이 샤드에서 가져가는 배치 수(기본값은 한 번에 하나)는 바뀌지 않습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   "lambda-reserved-concurrency"
+  ],
+  "en": {
+   "q": "An AWS Lambda function consumes a Kinesis Data Streams stream with 4 shards and makes an HTTP call for each record. The `IteratorAge` metric grows during peaks, although the shards are far from their write and read limits. Order must be preserved only among records with the same partition key (the device ID), and the team does not want to change the stream or the producers.\n\nWhat should the developer do?",
+   "o": [
+    "Increase `ParallelizationFactor` on the event source mapping to process concurrent batches per shard.",
+    "Increase `BatchSize` on the event source mapping to deliver more records in each function invocation.",
+    "Register the function as an enhanced fan-out consumer to get dedicated read throughput on each shard.",
+    "Set a higher reserved concurrency value on the function to allow more invocations for each shard."
+   ],
+   "why": [
+    "With a `ParallelizationFactor` of 2 to 10, Lambda processes several batches from the same shard at the same time and still guarantees order at the partition key level. Throughput rises without touching the stream.",
+    "A larger batch reduces the number of invocations, but each shard still has only one batch being processed at a time, and the function still makes one HTTP call per record. The time per record does not drop.",
+    "Enhanced fan-out gives each consumer its own read throughput and helps when several consumers compete for a shard. Here reading is not the bottleneck. The lag comes from processing each batch.",
+    "Reserved concurrency sets a cap and a guarantee for function executions, but it does not change how many batches the mapping takes from each shard, which by default is one at a time."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-054",
+  "hash": "36e4ec5ba92c",
+  "task": "1.3",
+  "level": 4,
+  "concepts": [
+   "s3-lifecycle"
+  ],
+  "q": "병원이 PDF 검사 결과지를 Amazon S3 버킷에 보관합니다. 90일이 지나면 결과지를 거의 조회하지 않지만, 조회할 때는 복원 단계 없이 일반 `GetObject`로 포털에서 바로 열 수 있어야 합니다. 1,825일(5년)이 지나면 결과지를 삭제해야 합니다. 팀은 **스토리지 비용이 가장 낮고** 직접 만든 작업이 없는 방법을 원합니다.\n\n수명 주기 규칙에는 어떤 작업이 있어야 합니까?",
+  "o": [
+   "객체 생성 90일 후 `GLACIER`(S3 Glacier Flexible Retrieval)로 전환",
+   "객체 생성 90일 후 `GLACIER_IR`(S3 Glacier Instant Retrieval)로 전환",
+   "객체 생성 90일 후 `DEEP_ARCHIVE`(S3 Glacier Deep Archive)로 전환",
+   "저장하는 결과지마다 규정 준수 모드의 S3 Object Lock 보존 기간 1,825일 설정",
+   "같은 규칙에 객체 생성 1,825일 후의 `Expiration` 작업 추가"
+  ],
+  "why": [
+   "S3 Glacier Flexible Retrieval의 객체는 아카이브 상태라 실시간으로 접근할 수 없습니다. 먼저 복원해야 하고 몇 분에서 몇 시간이 걸려, 포털에서 바로 열 수 없습니다.",
+   "S3 Glacier Instant Retrieval은 오래 보관하고 드물게 접근하지만 밀리초 단위 검색이 필요한 데이터를 위한 클래스입니다. 복원 없이 `GetObject`로 읽을 수 있으면서 저장 비용은 아카이브 수준입니다.",
+   "S3 Glacier Deep Archive는 저장 비용이 가장 낮지만 객체가 아카이브되어 복원에 몇 시간이 걸립니다. 결과지를 바로 열어야 한다는 요구에 어긋납니다.",
+   "Object Lock은 보존 기간이 끝날 때까지 객체 버전이 삭제되거나 덮어써지지 않게 막습니다. 5년 동안 보호할 뿐, 기간이 끝나도 결과지를 삭제하지는 않습니다.",
+   "수명 주기의 만료 작업을 설정하면 객체가 정한 기간에 이를 때 S3가 직접 삭제합니다. 팀이 예약 함수나 스크립트를 만들지 않아도 5년 뒤 삭제가 이루어집니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "A clinic stores PDF medical reports in an Amazon S3 bucket. After 90 days the reports are rarely accessed, but when they are, the portal must open them immediately with a regular `GetObject`, with no restore step. After 1,825 days (5 years), the reports must be removed. The team wants the LOWEST storage cost and no custom jobs.\n\nWhich actions should the lifecycle rule have? (Select TWO.)",
+   "o": [
+    "Transition to `GLACIER` (S3 Glacier Flexible Retrieval) 90 days after object creation.",
+    "Transition to `GLACIER_IR` (S3 Glacier Instant Retrieval) 90 days after object creation.",
+    "Transition to `DEEP_ARCHIVE` (S3 Glacier Deep Archive) 90 days after object creation.",
+    "S3 Object Lock retention in compliance mode for 1,825 days on each stored report.",
+    "An `Expiration` action in the same rule, 1,825 days after object creation."
+   ],
+   "why": [
+    "Objects in S3 Glacier Flexible Retrieval are archived and are not available for real-time access. They must be restored first, with a wait of minutes to hours. The portal could not open a report immediately.",
+    "S3 Glacier Instant Retrieval is intended for long-lived, rarely accessed data that still requires retrieval in milliseconds. The object remains available to `GetObject` without a restore, at archive storage cost.",
+    "S3 Glacier Deep Archive has the lowest storage cost, but the objects are archived and restoring them takes hours. This breaks the requirement to open a report immediately.",
+    "Object Lock prevents the object version from being deleted or overwritten until the retention period ends. It protects the report for the 5 years, but it does not remove the report when the period ends.",
+    "The lifecycle expiration action makes S3 itself remove objects when they reach the defined age. The deletion after 5 years happens without a scheduled function or a script from the team."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-055",
+  "hash": "394d874bcec6",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "s3-multipart-upload"
+  ],
+  "q": "Amazon EC2 인스턴스의 백업 서비스가 `PutObject` 한 번으로 데이터베이스 덤프 파일을 Amazon S3에 업로드합니다. 파일이 12GB로 커지면서 업로드가 거부되기 시작했습니다. 연결도 불안정해, 팀은 **코드를 가장 적게** 작성하면서 실패한 부분만 다시 보내려고 합니다.\n\n개발자는 무엇을 해야 합니까?",
+  "o": [
+   "버킷에서 S3 Transfer Acceleration을 켜고 `PutObject`가 가속 엔드포인트를 사용하게 합니다.",
+   "서비스에서 `PutObject`용 미리 서명된 URL을 만들어 HTTP PUT 요청으로 파일을 업로드합니다.",
+   "`PutObject`에 쓰는 SDK 클라이언트의 읽기 제한 시간과 최대 시도 횟수를 늘립니다.",
+   "파일을 나눠 멀티파트 업로드를 수행하는 SDK의 상위 수준 전송 관리자를 사용합니다."
+  ],
+  "why": [
+   "Transfer Acceleration은 엣지 로케이션을 거쳐 장거리 업로드를 빠르게 합니다. 단일 작업 업로드의 5GB 한도는 그대로이고, 일부만 다시 보낼 수도 없습니다.",
+   "미리 서명된 URL은 같은 작업의 권한만 위임합니다. 여전히 단일 PUT이라 5GB 한도가 적용되고, 네트워크가 끊기면 파일 전체를 처음부터 다시 올려야 합니다.",
+   "제한 시간과 재시도는 일시적인 오류에 대응하지만 시도할 때마다 객체 전체를 다시 보냅니다. 단일 작업의 한도가 5GB여서 S3는 12GB 파일을 계속 거부합니다.",
+   "단일 PUT은 5GB까지의 객체만 받습니다. 멀티파트 업로드는 객체를 독립된 부분으로 나눠 보내 실패한 부분만 다시 전송하며, SDK의 상위 수준 API는 필요한 작업을 호출 하나로 묶어 줍니다."
+  ],
+  "oc": [
+   null,
+   "presigned-url",
+   "retry-backoff",
+   null
+  ],
+  "en": {
+   "q": "A backup service on an Amazon EC2 instance uploads a database dump file to Amazon S3 with a single `PutObject` call. The file has grown to 12 GB, and the upload has started being rejected. The connection is also unstable, and the team wants to resend only the portion that fails, while writing the LEAST code.\n\nWhat should the developer do?",
+   "o": [
+    "Enable S3 Transfer Acceleration on the bucket and keep `PutObject` pointed at the accelerated endpoint.",
+    "Generate a presigned `PutObject` URL in the service and upload the file with an HTTP PUT request.",
+    "Increase the read timeout and the maximum number of attempts of the SDK client for `PutObject`.",
+    "Use the SDK's high-level transfer manager, which splits the file and performs a multipart upload."
+   ],
+   "why": [
+    "Transfer Acceleration routes traffic through edge locations to speed up long-distance uploads. It does not change the 5 GB limit of a single-operation upload and does not allow resending only one part.",
+    "A presigned URL only delegates authorization for the same operation. It is still a single PUT, subject to the 5 GB limit, and any network failure requires restarting the upload of the entire file.",
+    "Timeouts and retries handle transient failures, but each attempt resends the whole object, and S3 still refuses a 12 GB file in a single operation, whose limit is 5 GB.",
+    "A single PUT accepts objects of up to 5 GB. A multipart upload sends the object in independent parts, resending only a part that fails, and the high-level API of the SDK combines the required operations into a single call."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-056",
+  "hash": "838f5df6cd02",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "ai-coding-assistant"
+  ],
+  "q": "한 팀이 마이크로서비스 리포지토리에서 Kiro를 사용하며, 회사가 관리하는 MCP 서버를 통해 에이전트가 내부 API 문서를 참조하게 하려고 합니다. 리포지토리를 복제하는 모든 개발자는 이 설정을 바로 쓸 수 있어야 하고, 각자의 다른 프로젝트에는 적용되지 않아야 합니다.\n\nMCP 서버는 어디에 구성해야 합니까?",
+  "o": [
+   "각 개발자의 `~/.kiro/settings/mcp.json` 파일에 있는 `mcpServers` 키",
+   "서버 URL을 적고 `always` 포함으로 설정한 `.kiro/steering/` 폴더의 스티어링 파일",
+   "리포지토리에서 버전 관리하는 `.kiro/settings/mcp.json` 파일의 `mcpServers` 키",
+   "MCP 서버 시작 명령을 넣고 파일을 저장할 때 실행되게 한 에이전트 훅"
+  ],
+  "why": [
+   "사용자 수준의 파일이라 그 사람의 모든 워크스페이스에 적용되고 리포지토리 밖에 있습니다. 개발자마다 직접 고쳐야 하며, 다른 프로젝트에도 서버가 나타납니다.",
+   "스티어링 파일은 프로젝트의 표준, 라이브러리, 규칙을 Kiro에 알려 줍니다. 에이전트를 안내할 뿐 MCP 서버를 등록하거나 그 서버의 도구를 제공하지는 않습니다.",
+   "Kiro는 MCP 구성을 두 수준에서 읽습니다. 워크스페이스의 `.kiro/settings/mcp.json`은 해당 프로젝트에만 적용되고, 리포지토리에 들어 있어 복제하면 바로 사용할 수 있습니다.",
+   "훅은 파일 저장 같은 세션 이벤트가 일어날 때 셸 명령이나 프롬프트를 실행합니다. 훅으로 프로세스를 띄워도 서버가 에이전트의 도구 제공원으로 등록되지는 않습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "A team uses Kiro in a microservices repository and wants the agent to consult internal API documentation through an MCP server that the company maintains. Every developer who clones the repository should receive this configuration ready to use, and it must not apply to each person's other projects.\n\nWhere should the MCP server be configured?",
+   "o": [
+    "In the `~/.kiro/settings/mcp.json` file of each developer, under the `mcpServers` key.",
+    "In a steering file in the `.kiro/steering/` folder, with the server URL and `always` inclusion.",
+    "In the `.kiro/settings/mcp.json` file versioned in the repository, under the `mcpServers` key.",
+    "In an agent hook triggered when files are saved, with the command that starts the MCP server."
+   ],
+   "why": [
+    "This is the user-level file. It applies to all of that person's workspaces and lives outside the repository. Each developer would have to edit it by hand, and the server would also appear in other projects.",
+    "Steering files tell Kiro about the project's standards, libraries, and conventions. They guide the agent, but they do not register MCP servers or make the tools of those servers available.",
+    "Kiro reads MCP configuration at two levels. The workspace file `.kiro/settings/mcp.json` applies only to that project and, because it is in the repository, arrives ready for anyone who clones it.",
+    "Hooks run shell commands or prompts when an event happens in the session, such as saving a file. Starting the process from a hook does not register the server as a source of tools for the agent."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-057",
+  "hash": "288dc197184c",
+  "task": "1.2",
+  "level": 3,
+  "concepts": [
+   "lambda-package"
+  ],
+  "q": "한 팀이 AWS Lambda 함수를 Go로 다시 작성하고, Go용 Lambda 런타임 인터페이스 클라이언트가 포함된 네이티브 Linux 바이너리로 컴파일합니다. 함수는 컨테이너 이미지 없이 .zip 파일 아카이브로 배포합니다.\n\nLambda가 바이너리를 시작하려면 함수를 어떻게 구성해야 합니까?",
+  "o": [
+   "런타임은 `provided.al2023`으로 하고, 바이너리를 `main`이라는 이름으로 .zip 루트에 두며 `Handler`를 `main`으로 설정합니다.",
+   "런타임은 `provided.al2023`으로 하고, 바이너리를 `bootstrap`이라는 이름으로 .zip 루트에 두며 실행 권한을 줍니다.",
+   "런타임은 `go1.x`로 하고, 바이너리를 .zip 루트에 두며 `Handler`를 바이너리 파일 이름으로 설정합니다.",
+   "런타임은 `provided.al2023`으로 하고, 바이너리를 `main`이라는 이름으로 계층에 두며 `Handler`를 `/opt/main`으로 설정합니다."
+  ],
+  "why": [
+   "OS 전용 런타임에서 Lambda는 `bootstrap`이라는 실행 파일을 찾습니다. `Handler` 값으로는 이 진입점이 바뀌지 않아 호출이 `Runtime.InvalidEntrypoint`로 실패합니다.",
+   "Go처럼 네이티브 바이너리로 컴파일하는 언어는 OS 전용 런타임을 사용합니다. 진입점은 `bootstrap`이라는 실행 파일이며, Lambda는 배포 패키지의 루트에서 이를 가장 먼저 찾습니다.",
+   "관리형 `go1.x` 런타임은 지원이 중단됐습니다. 문서에서는 Go 함수에 `provided.al2023` 같은 OS 전용 런타임을 쓰고, 바이너리 이름을 그 런타임의 규칙에 맞추도록 안내합니다.",
+   "Lambda가 패키지 루트 다음으로 계층에서도 진입점을 찾기는 하지만 파일 이름이 `bootstrap`이어야 합니다. 다른 이름의 바이너리는 `Handler` 값과 상관없이 시작되지 않습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   "lambda-layer"
+  ],
+  "en": {
+   "q": "A team rewrote an AWS Lambda function in Go and compiles it to a native Linux binary that already includes the Lambda runtime interface client for Go. The function will be deployed as a .zip file archive, without a container image.\n\nHow should the function be configured so that Lambda can start the binary?",
+   "o": [
+    "Runtime `provided.al2023`, with the binary named `main` at the root of the .zip file and the `Handler` field set to `main`.",
+    "Runtime `provided.al2023`, with the binary named `bootstrap` at the root of the .zip file and with execute permission.",
+    "Runtime `go1.x`, with the binary at the root of the .zip file and the `Handler` field set to the binary file name.",
+    "Runtime `provided.al2023`, with the binary named `main` in a layer and the `Handler` field set to `/opt/main`."
+   ],
+   "why": [
+    "In OS-only runtimes, Lambda looks for an executable named `bootstrap`. The value of `Handler` does not change that entry point, and the invocation fails with `Runtime.InvalidEntrypoint`.",
+    "Languages compiled to a native binary, such as Go, use an OS-only runtime. The entry point is an executable file named `bootstrap`, which Lambda looks for first at the root of the deployment package.",
+    "The managed `go1.x` runtime has been deprecated. The documentation directs Go functions to use an OS-only runtime, such as `provided.al2023`, with the binary named as that runtime requires.",
+    "Lambda does also look for the entry point in layers, after the package root, but the file must be named `bootstrap`. A binary with a different name is not started, whatever the `Handler` value is."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-058",
+  "hash": "2d6d1fcba7af",
+  "task": "1.2",
+  "level": 4,
+  "concepts": [
+   "lambda-async-invoke"
+  ],
+  "q": "주문 서비스가 아래 코드로 `calculate-shipping` 함수를 동기 호출합니다. `calculate-shipping`에서 처리되지 않은 예외가 발생하면 `if` 블록이 실행되지 않고, 코드는 곧이어 `KeyError: 'amount'`로 실패합니다.\n\n```python\nresp = lambda_client.invoke(\n    FunctionName=\"calculate-shipping\",\n    InvocationType=\"RequestResponse\",\n    Payload=json.dumps(order),\n)\nif resp[\"StatusCode\"] != 200:\n    raise RuntimeError(\"failed to calculate shipping\")\n\nshipping = json.loads(resp[\"Payload\"].read())\nsave_shipping(order[\"id\"], shipping[\"amount\"])\n```\n\n이렇게 동작하는 이유와 해결 방법은 무엇입니까?",
+  "o": [
+   "오류가 나면 SDK가 조용히 다시 호출합니다. 클라이언트의 재시도를 끄면 예외가 드러납니다.",
+   "함수 오류는 비동기 호출에서만 호출자에게 전달됩니다. `InvocationType`을 `Event`로 바꿉니다.",
+   "오류는 `LogType`이 `Tail`일 때만 반환됩니다. 이 매개변수를 넣고 `LogResult` 필드를 읽습니다.",
+   "함수가 실패해도 Lambda는 상태 200으로 응답합니다. 응답의 `FunctionError` 필드를 확인합니다."
+  ],
+  "why": [
+   "SDK의 재시도는 스로틀링이나 네트워크 오류 같은 서비스 오류를 처리합니다. 함수 코드에서 난 오류는 `Invoke` 작업의 성공 응답으로 돌아오므로 SDK가 다시 호출하지 않습니다.",
+   "`Event`로 호출하면 Lambda는 이벤트를 대기열에 넣고 함수 결과나 오류 없이 바로 202를 반환합니다. 주문 서비스는 같은 호출에서 배송비를 받을 수 없게 됩니다.",
+   "`LogType`을 `Tail`로 하면 실행 로그의 마지막 4KB가 base64로 인코딩되어 `LogResult`에 담깁니다. 디버깅용 기능일 뿐, 함수가 오류로 끝났는지 알려 주는 필드는 아닙니다.",
+   "동기 호출에서는 Lambda가 함수를 실행할 수만 있으면 함수가 오류로 끝나도 상태가 200입니다. 실패 여부는 `FunctionError` 필드에 표시되고 페이로드에는 오류 내용이 담기므로 `amount`가 없습니다."
+  ],
+  "oc": [
+   "retry-backoff",
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "The order service synchronously invokes the `calculate-shipping` function with the code below. When `calculate-shipping` throws an unhandled exception, the `if` block is not triggered, and the code fails shortly afterward with `KeyError: 'amount'`.\n\n```python\nresp = lambda_client.invoke(\n    FunctionName=\"calculate-shipping\",\n    InvocationType=\"RequestResponse\",\n    Payload=json.dumps(order),\n)\nif resp[\"StatusCode\"] != 200:\n    raise RuntimeError(\"failed to calculate shipping\")\n\nshipping = json.loads(resp[\"Payload\"].read())\nsave_shipping(order[\"id\"], shipping[\"amount\"])\n```\n\nWhat explains this behavior, and how can it be fixed?",
+   "o": [
+    "The SDK silently repeats the invocation after the error. Disabling the client's retries makes the exception appear.",
+    "Function errors reach the caller only in asynchronous invocations. Change `InvocationType` to the value `Event`.",
+    "The error is returned only when `LogType` is `Tail`. Include this parameter in the call and read the `LogResult` field.",
+    "Lambda responds with status 200 even when the function fails. Check the `FunctionError` field of the response."
+   ],
+   "why": [
+    "SDK retries handle service errors, such as throttling and network failures. An error thrown by the function code comes back as a successful response of the `Invoke` operation, and the SDK does not repeat it.",
+    "With `Event`, Lambda queues the event and responds with 202 immediately, without the function's result or error. The order service would no longer receive the shipping amount in the same call.",
+    "A `LogType` of `Tail` returns the last 4 KB of the execution log, base64-encoded, in `LogResult`. It is a debugging feature and is not the field that indicates whether the function ended with an error.",
+    "In a synchronous invocation, the status is 200 whenever Lambda is able to run the function, even if the function ends with an error. The `FunctionError` field indicates the failure, and the error details arrive in the payload, which is why it has no `amount`."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-059",
+  "hash": "064a5c379ab1",
+  "task": "1.1",
+  "level": 3,
+  "concepts": [
+   "api-integration"
+  ],
+  "q": "Amazon API Gateway HTTP API가 `HTTP_PROXY` 통합으로 요청을 바꿀 수 없는 레거시 서비스에 전달합니다. 이 서비스에는 API Gateway가 생성한 요청 ID를 담은 `x-correlation-id` 헤더가 필요하며, 일부 클라이언트가 보내는 `x-debug` 헤더는 전달되지 않아야 합니다. 팀은 요청 경로에 AWS Lambda 함수를 두고 싶지 않습니다.\n\n개발자는 무엇을 구성해야 합니까?",
+  "o": [
+   "통합 요청에서 `x-correlation-id`를 추가하고 `x-debug`를 빼는 VTL 매핑 템플릿",
+   "`x-correlation-id` 값을 담아 `HTTP_PROXY` 통합의 URI에서 참조하는 스테이지 변수",
+   "`append:header.x-correlation-id`와 `remove:header.x-debug`를 쓰는 매개변수 매핑",
+   "ID를 컨텍스트로 반환하고 `x-debug` 헤더가 있는 요청은 거부하는 Lambda 권한 부여자"
+  ],
+  "why": [
+   "VTL 매핑 템플릿은 요청 본문을 변환하는 REST API의 기능입니다. HTTP API는 본문 변환을 지원하지 않아 이런 템플릿이 없습니다.",
+   "스테이지 변수는 백엔드 주소처럼 스테이지마다 고정된 값을 담습니다. 요청마다 다른 ID를 담지 못하고, URI에서 참조한다고 헤더가 추가되거나 제거되지도 않습니다.",
+   "HTTP API의 매개변수 매핑은 요청이 통합에 닿기 전에 헤더, 쿼리 문자열, 경로를 바꿉니다. `append:header.x-correlation-id`에는 `$context.requestId`를 지정할 수 있고, `remove:header.x-debug`는 해당 헤더를 없앱니다.",
+   "권한 부여자는 요청 허용 여부를 정하고 컨텍스트 데이터를 반환할 수 있지만 헤더를 다시 쓰지는 않습니다. 헤더만 빼는 대신 클라이언트를 거부하게 되고, 경로에 Lambda 함수도 생깁니다."
+  ],
+  "oc": [
+   null,
+   "api-gateway-stage",
+   null,
+   "api-authorizer"
+  ],
+  "en": {
+   "q": "An Amazon API Gateway HTTP API forwards requests through an `HTTP_PROXY` integration to a legacy service that cannot be changed. The service requires the `x-correlation-id` header with the request ID generated by API Gateway, and it must not receive the `x-debug` header, which some clients send. The team does not want to put an AWS Lambda function in the request path.\n\nWhat should the developer configure?",
+   "o": [
+    "A VTL mapping template in the integration request that adds `x-correlation-id` and omits `x-debug`.",
+    "A stage variable with the value of `x-correlation-id`, referenced in the URI of the `HTTP_PROXY` integration.",
+    "Parameter mapping on the integration, with `append:header.x-correlation-id` and `remove:header.x-debug`.",
+    "A Lambda authorizer that returns the ID in the context and denies requests that carry the `x-debug` header."
+   ],
+   "why": [
+    "VTL mapping templates are a REST API feature used to transform the request body. HTTP APIs do not offer body transformation and do not have this type of template.",
+    "A stage variable holds a fixed value per stage, such as the address of the backend. It does not carry a different ID for each request, and referencing it in the URI does not create or remove headers.",
+    "In HTTP APIs, parameter mapping changes headers, query strings, and the path before the request reaches the integration. The key `append:header.x-correlation-id` can receive `$context.requestId`, and `remove:header.x-debug` strips the header.",
+    "An authorizer decides whether a request is allowed and can return context data, but it does not rewrite headers. Besides rejecting clients instead of only removing the header, it puts a Lambda function in the path."
+   ]
+  }
+ },
+ {
+  "id": "ld-d1-060",
+  "hash": "b18cdfda686f",
+  "task": "1.3",
+  "level": 4,
+  "concepts": [
+   "dynamodb-ttl",
+   "dynamodb-streams",
+   "lambda-event-filtering"
+  ],
+  "q": "DynamoDB `Quotes` 테이블은 TTL로 만료된 견적을 삭제합니다. 감사 요구 사항에 따라, 테이블 스트림에 연결된 AWS Lambda 함수는 TTL이 삭제한 항목만 Amazon S3에 보관해야 합니다. 사용자가 `DeleteItem`으로 삭제한 견적은 이미 만료된 것이라도 보관해서는 안 됩니다.\n\n이벤트 소스 매핑 필터는 TTL이 수행한 삭제를 어떻게 식별해야 합니까?",
+  "o": [
+   "`userIdentity`의 `type`이 `Service`, `principalId`가 `dynamodb.amazonaws.com`인 레코드를 고릅니다.",
+   "TTL 프로세스만 이 유형의 이벤트를 스트림에 쓰므로 `eventName`이 `REMOVE`인 레코드를 선택합니다.",
+   "`REMOVE` 레코드 중 `OldImage`의 TTL 속성 값이 현재 시각보다 이른 것을 선택합니다.",
+   "`REMOVE` 레코드 중 `ApproximateCreationDateTime`이 항목의 TTL 속성 값과 같은 것을 선택합니다."
+  ],
+  "why": [
+   "TTL이 항목을 삭제하면 스트림 레코드의 `userIdentity` 필드에 `type`은 `Service`, `principalId`는 `dynamodb.amazonaws.com`으로 기록됩니다. 사용자가 삭제한 레코드에는 이 표시가 없어 필터에서 제외됩니다.",
+   "`REMOVE`는 `DeleteItem`을 포함해 모든 항목 삭제에 붙는 이벤트 이름입니다. 감사에서 금지한, 사용자가 지운 견적까지 보관하게 됩니다.",
+   "TTL은 만료 후 며칠 이내에 항목을 삭제합니다. 그 사이에 사용자가 이미 만료된 견적을 지우면, 시각 비교로는 TTL 삭제로 잘못 판단합니다.",
+   "`ApproximateCreationDateTime`은 변경이 스트림에 기록된 대략적인 시각입니다. TTL은 만료되고 얼마 뒤에 항목을 지우므로 이 시각은 TTL 속성 값과 일치하지 않습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "The DynamoDB `Quotes` table uses TTL to remove expired quotes. Because of an audit requirement, an AWS Lambda function connected to the table stream must archive to Amazon S3 only the items removed by TTL. Quotes that users delete with `DeleteItem` must not be archived, even if they had already expired.\n\nHow should the event source mapping filter identify the deletions made by TTL?",
+   "o": [
+    "Select the records whose `userIdentity` has `type` equal to `Service` and `principalId` `dynamodb.amazonaws.com`.",
+    "Select the records whose `eventName` is `REMOVE`, because only the TTL process writes this type of event to the stream.",
+    "Select the `REMOVE` records in which the TTL attribute in `OldImage` is earlier than the current time.",
+    "Select the `REMOVE` records whose `ApproximateCreationDateTime` equals the value of the item's TTL attribute."
+   ],
+   "why": [
+    "When TTL deletes an item, the stream record contains the `userIdentity` field with `type` equal to `Service` and `principalId` equal to `dynamodb.amazonaws.com`. Deletions made by users do not carry this mark, so the filter leaves them out.",
+    "`REMOVE` is the event name for any item deletion, including those made with `DeleteItem`. The filter would also archive quotes deleted by users, which the audit forbids.",
+    "TTL removes items up to a few days after expiration. In that interval, a user can delete an already expired quote, and the time comparison would treat it as a TTL deletion.",
+    "`ApproximateCreationDateTime` is the approximate moment when the change was written to the stream. Because TTL deletes the item some time after expiration, this time does not match the TTL attribute."
+   ]
+  }
+ }
+]

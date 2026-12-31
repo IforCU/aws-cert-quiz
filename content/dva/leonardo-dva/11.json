@@ -1,0 +1,537 @@
+[
+ {
+  "id": "ld-d2-051",
+  "hash": "23e5e6f3a712",
+  "task": "2.1",
+  "level": 3,
+  "concepts": [
+   "cognito-identity-pool"
+  ],
+  "q": "한 여행 웹 애플리케이션이 계정이 없는 방문자도 브라우저에서 Amazon S3 버킷의 `reviews/` 접두사에 사진을 바로 올릴 수 있게 하려고 합니다. 앱은 현재 사용자 풀로 로그인한 사용자만 처리하는 Amazon Cognito 자격 증명 풀을 사용합니다. 코드가 `Logins` 파라미터 없이 `GetId`를 호출하면, 이 자격 증명 풀은 인증되지 않은 접근을 지원하지 않는다는 `NotAuthorizedException`이 발생합니다.\n\n최소 권한을 지키면서 팀이 해야 할 일은 무엇입니까?",
+  "o": [
+   "이 버킷 접두사의 `s3:PutObject`만 가진 IAM 사용자 `visitor`의 액세스 키를 JavaScript에 넣습니다.",
+   "사용자 풀에 공용 사용자 `visitor`를 만들고, 앱이 이 사용자로 로그인해 인증 역할을 받게 합니다.",
+   "자격 증명 풀의 인증 역할에 이 접두사의 `s3:PutObject`를 추가하고 `Logins` 없이 다시 호출합니다.",
+   "자격 증명 풀에서 게스트 접근을 켜고, 이 접두사의 `s3:PutObject`만 가진 비인증 역할을 연결합니다."
+  ],
+  "why": [
+   "IAM 사용자의 액세스 키는 장기 자격 증명이며, 브라우저에 보낸 코드에서 누구나 꺼낼 수 있습니다. 자격 증명 풀은 바로 이런 키 대신 임시 자격 증명을 주려고 있는 것입니다.",
+   "이 사용자의 암호가 브라우저 코드에 있어야 하고 모든 방문자가 같은 신원을 공유합니다. 게다가 가입 사용자의 권한이 담긴 인증 역할을 받게 되어 최소 권한에 어긋납니다.",
+   "인증 역할은 `Logins`에 공급자 토큰을 제시한 자격 증명에만 주어집니다. 게스트 접근을 켜지 않으면 역할의 정책이 어떻든 `Logins` 없는 호출은 계속 거부됩니다.",
+   "게스트 접근(인증되지 않은 자격 증명)을 켜면 자격 증명 풀이 어느 공급자로도 인증하지 않은 사용자에게 고유 식별자와 AWS 임시 자격 증명을 줍니다. 게스트의 기본 역할은 인증 역할과 분리되어 있어 접두사 업로드 권한만 담을 수 있습니다."
+  ],
+  "oc": [
+   null,
+   "cognito-user-pool",
+   null,
+   null
+  ],
+  "en": {
+   "q": "A travel web application wants to let visitors without an account upload photos, directly from the browser, to the `reviews/` prefix of an Amazon S3 bucket. The app uses an Amazon Cognito identity pool that currently serves only users who sign in through the user pool. When the code calls `GetId` without the `Logins` parameter, it receives `NotAuthorizedException` stating that unauthenticated access is not supported for this identity pool.\n\nWhat should the team do while maintaining least privilege?",
+   "o": [
+    "Embed in the JavaScript the access keys of an IAM user `visitor` that has only `s3:PutObject` on that bucket prefix.",
+    "Create a generic user `visitor` in the user pool and make the app sign in as that user to receive the authenticated role.",
+    "Add `s3:PutObject` on that prefix to the authenticated role of the identity pool and repeat the call without `Logins`.",
+    "Enable guest access on the identity pool and associate an unauthenticated role that has only `s3:PutObject` on that prefix."
+   ],
+   "why": [
+    "IAM user access keys are long-term credentials, and anyone could extract them from code sent to the browser. The identity pool exists precisely to deliver temporary credentials instead of them.",
+    "The password of this user would have to be in the browser code, and all visitors would share the same identity. They would also receive the authenticated role, with the permissions of registered users, which violates least privilege.",
+    "The authenticated role is delivered only to identities that present a provider token in `Logins`. Without guest access enabled, the call without `Logins` is still rejected, whatever the policy of that role is.",
+    "Guest access (unauthenticated identities) lets the identity pool give a unique identifier and temporary AWS credentials to users who do not authenticate with any provider. The default guest role is separate from the authenticated one, so it can contain only the permission to upload to the prefix."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-052",
+  "hash": "a90b0dec7937",
+  "task": "2.2",
+  "level": 4,
+  "concepts": [
+   "kms-key-policy",
+   "s3-server-side-encryption"
+  ],
+  "q": "계정 B에서 `report-reader` 역할로 실행되는 AWS Lambda 함수가 계정 A의 Amazon S3 버킷에서 객체를 다운로드해야 합니다. 객체는 계정 A의 고객 관리형 키를 사용하는 SSE-KMS로 암호화되어 있습니다. 버킷 정책은 이 역할에 `s3:GetObject`를 이미 허용하지만, 복호화 단계에서 액세스 거부로 다운로드가 실패합니다.\n\n최소 권한으로 다운로드를 허용하려면 어떤 조치를 함께 수행해야 합니까?",
+  "o": [
+   "계정 A에서 계정 B의 `report-reader` 역할에 대해 `kms:Decrypt` 작업을 담은 정책 문을 버킷 정책에 추가합니다.",
+   "계정 A에서 계정 B의 `report-reader` 역할에 `kms:Decrypt`를 허용하는 정책 문을 키 정책에 추가합니다.",
+   "계정 A에서 버킷의 기본 암호화를 AWS 관리형 키 `aws/s3`로 바꾸고 기존 객체를 다시 씁니다.",
+   "계정 B에서 계정 A 키의 ARN에 `kms:Decrypt`를 허용하는 IAM 정책을 `report-reader` 역할에 연결합니다.",
+   "계정 B에서 계정 A의 키와 같은 별칭의 KMS 키를 만들고 `report-reader` 역할에 접근 권한을 줍니다."
+  ],
+  "why": [
+   "버킷 정책은 S3 작업을 허용합니다. KMS 키 사용은 키 정책이 IAM 정책의 도움을 받아 결정하므로, 버킷 정책에 `kms:Decrypt`를 넣어도 키를 쓸 수 없습니다.",
+   "키 정책은 키를 소유한 계정에 있으며 누가 키에 접근할 수 있는지 정합니다. 다른 계정이 쓰려면 외부 계정이나 그 계정의 특정 역할에 작업을 허용해야 하고, 역할을 지정하면 최소 권한이 유지됩니다.",
+   "AWS 관리형 키를 쓰는 SSE-KMS 객체는 계정 간에 공유할 수 없습니다. 그 키의 정책이 외부 보안 주체를 받지 않기 때문입니다. 교차 계정 접근에는 고객 관리형 키가 필요하며, 이미 그 키를 쓰고 있습니다.",
+   "교차 계정 접근에서는 키 정책만으로 부족합니다. 외부 계정의 IAM 정책이 키 ARN을 `Resource`로 지정해 역할에 권한을 위임해야 합니다. 양쪽이 모두 있어야 Lambda가 객체의 데이터 키를 복호화할 수 있습니다.",
+   "별칭이 같아도 같은 키가 되지 않습니다. 계정 B 쪽 키는 키 구성 요소가 달라 계정 A 쪽 키로 보호한 데이터를 복호화하지 못합니다. ARN 없는 별칭 이름은 자기 계정 안에서만 해석됩니다."
+  ],
+  "oc": [
+   "resource-based-policy",
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "An AWS Lambda function in account B, with the role `report-reader`, needs to download objects from an Amazon S3 bucket in account A. The objects are encrypted with SSE-KMS by using a customer managed key of account A. The bucket policy already allows `s3:GetObject` to this role, but the download fails with access denied at the decryption step.\n\nWhich changes will allow the download with least privilege? (Select TWO.)",
+   "o": [
+    "In account A, add to the bucket policy a statement with the `kms:Decrypt` action for the `report-reader` role of account B.",
+    "In account A, add to the key policy a statement that allows `kms:Decrypt` to the `report-reader` role of account B.",
+    "In account A, change the default encryption of the bucket to the AWS managed key `aws/s3` and rewrite the existing objects.",
+    "In account B, attach to the `report-reader` role an IAM policy that allows `kms:Decrypt` on the ARN of the key in account A.",
+    "In account B, create a KMS key with the same alias as the key in account A and give the `report-reader` role access to it."
+   ],
+   "why": [
+    "The bucket policy authorizes S3 actions. Use of a KMS key is decided by the key policy, with the support of IAM policies, so a `kms:Decrypt` action in the bucket policy does not grant access to the key.",
+    "The key policy is in the account that owns the key and determines who can have access to it. For use by another account, it must grant the operation to the external account or to a specific role in it, and naming the role keeps least privilege.",
+    "Objects encrypted with SSE-KMS by using the AWS managed key cannot be shared across accounts, because the policy of that key does not accept external principals. Cross-account access requires a customer managed key, which the scenario already uses.",
+    "For cross-account access, the key policy alone is not enough: an IAM policy in the external account must delegate the permission to the role, with the key ARN in `Resource`. Only with both parts can Lambda decrypt the data key of the objects.",
+    "An identical alias does not make the keys equivalent. The key in account B has different key material and does not decrypt data protected by the key of account A. An alias name without an ARN is also resolved only within the caller's own account."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-053",
+  "hash": "b938b922067b",
+  "task": "2.2",
+  "level": 4,
+  "concepts": [
+   "ecs-service",
+   "secrets-manager"
+  ],
+  "q": "AWS Fargate에서 실행되는 Amazon ECS 서비스의 아래 컨테이너 정의에는 데이터베이스 암호가 평문으로 들어 있습니다. 팀은 자격 증명을 AWS Secrets Manager 보안 암호 `prod/orders/db`에 저장했습니다. 이 보안 암호는 `username`과 `password` 키를 가진 JSON이며, 서비스의 기본 키로 암호화되어 있습니다. 컨테이너는 애플리케이션 코드 변경 없이 계속 `DB_PASSWORD` 변수에서 암호를 읽어야 합니다.\n\n```json\n{\n  \"name\": \"api\",\n  \"image\": \"111122223333.dkr.ecr.sa-east-1.amazonaws.com/orders:1.8.2\",\n  \"environment\": [\n    { \"name\": \"DB_HOST\", \"value\": \"orders.cluster-c1x2.sa-east-1.rds.amazonaws.com\" },\n    { \"name\": \"DB_PASSWORD\", \"value\": \"Plaintext-Passw0rd\" }\n  ]\n}\n```\n\n팀은 어떤 조치를 함께 수행해야 합니까?",
+  "o": [
+   "애플리케이션 코드가 사용하는 태스크 역할에 이 보안 암호의 `secretsmanager:GetSecretValue`를 부여합니다.",
+   "`environment`에서 `DB_PASSWORD`를 빼고 `secrets`에 선언하며, `valueFrom`은 보안 암호 ARN 뒤에 `:password::`를 붙인 값으로 합니다.",
+   "암호를 Amazon S3 버킷의 `.env` 파일에 저장하고 컨테이너의 `environmentFiles` 파라미터에서 참조합니다.",
+   "ECS가 암호를 컨테이너에 전달하도록 `repositoryCredentials`의 `credentialsParameter` 필드에 보안 암호 ARN을 지정합니다.",
+   "태스크 실행 역할에 이 보안 암호의 `secretsmanager:GetSecretValue`를 부여합니다."
+  ],
+  "why": [
+   "태스크 역할은 애플리케이션 코드가 AWS를 호출할 때의 권한입니다. 보안 암호 주입은 그보다 앞서 컨테이너가 시작될 때 ECS가 태스크 실행 역할로 수행합니다. 코드가 Secrets Manager를 호출하지 않으므로 이 권한은 쓰이지 않습니다.",
+   "컨테이너 정의의 `secrets` 파라미터는 컨테이너가 시작될 때 값을 환경 변수로 주입합니다. `valueFrom`에서는 보안 암호 ARN 뒤에 JSON 키, 버전 스테이지, 버전 ID를 붙일 수 있으며, `:password::`는 `AWSCURRENT` 버전의 `password` 키만 고릅니다.",
+   "`environmentFiles`는 S3의 파일에서 변수를 불러오는 기능으로 일반 구성에 씁니다. 암호가 Secrets Manager 밖의 파일에 평문으로 남고, 교체도 보안 암호 전용 접근 제어도 없습니다.",
+   "`repositoryCredentials`는 프라이빗 이미지 레지스트리의 사용자 이름과 암호가 담긴 보안 암호를 가리키며, ECS가 이미지를 가져올 때 씁니다. 컨테이너 안에 환경 변수를 만들지 않습니다.",
+   "ECS가 컨테이너를 시작할 때 실행 역할로 값을 가져오므로, 태스크 정의에는 Secrets Manager 권한이 있는 실행 역할이 필요합니다. `kms:Decrypt`는 고객 관리형 키를 쓰는 보안 암호에만 필요해 여기서는 필요 없습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "The container definition below, from an Amazon ECS service on AWS Fargate, contains the database password in plaintext. The team stored the credentials in the AWS Secrets Manager secret `prod/orders/db`, a JSON document with the keys `username` and `password`, encrypted with the default key of the service. The container must continue to read the password from the `DB_PASSWORD` variable, with no change to the application code.\n\n```json\n{\n  \"name\": \"api\",\n  \"image\": \"111122223333.dkr.ecr.sa-east-1.amazonaws.com/orders:1.8.2\",\n  \"environment\": [\n    { \"name\": \"DB_HOST\", \"value\": \"orders.cluster-c1x2.sa-east-1.rds.amazonaws.com\" },\n    { \"name\": \"DB_PASSWORD\", \"value\": \"Plaintext-Passw0rd\" }\n  ]\n}\n```\n\nWhich actions should the team take? (Select TWO.)",
+   "o": [
+    "Grant `secretsmanager:GetSecretValue` on the secret to the task role, which is used by the application code.",
+    "Remove `DB_PASSWORD` from `environment` and declare it in `secrets`, with `valueFrom` set to the secret ARN followed by `:password::`.",
+    "Write the password to a `.env` file in an Amazon S3 bucket and reference it in the `environmentFiles` parameter of the container.",
+    "Specify the secret ARN in `repositoryCredentials`, in the `credentialsParameter` field, so that ECS passes the password to the container.",
+    "Grant `secretsmanager:GetSecretValue` on the secret to the task execution role."
+   ],
+   "why": [
+    "The task role grants permissions to the calls that the application code makes to AWS. Secret injection happens earlier, when the container starts, and ECS performs it with the task execution role. Because the code will not call Secrets Manager, this permission is not used.",
+    "The `secrets` parameter of the container definition injects the value as an environment variable when the container starts. In `valueFrom`, the secret ARN can be followed by the JSON key, version stage, and version ID. `:password::` selects only the `password` key of the `AWSCURRENT` version.",
+    "`environmentFiles` loads variables from a file in S3 and is meant for ordinary configuration. The password would remain in plaintext in a file, outside Secrets Manager, without rotation or secret-specific access control.",
+    "`repositoryCredentials` points to a secret with the user name and password of a private image registry, which ECS uses to pull the image. It does not create environment variables inside the container.",
+    "The task definition needs an execution role with Secrets Manager permission, because ECS uses it to retrieve the value when it starts the container. `kms:Decrypt` would be needed only if the secret used a customer managed key, which is not the case."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-054",
+  "hash": "15fbb6d9427d",
+  "task": "2.3",
+  "level": 3,
+  "concepts": [
+   "sensitive-info-filter",
+   "bedrock-guardrails"
+  ],
+  "q": "한 콜센터가 이미 게시한 가드레일과 `Converse` API를 사용해 통화 녹취록을 요약합니다. 지금은 모델이 생성한 요약에 고객의 전화번호나 이메일 주소가 들어 있으면, 상담원은 기본 차단 메시지만 받고 요약을 받지 못합니다. 제품 부서는 이 값을 `{PHONE}`, `{EMAIL}` 같은 유형 식별자로 바꾼 요약이 전달되기를 원합니다.\n\n이 요청을 충족하는 가드레일 변경은 무엇입니까?",
+  "o": [
+   "민감 정보 필터에서 이 엔터티의 작업을 `BLOCK`에서 `NONE`으로 바꿉니다.",
+   "민감 정보 필터에서 이 엔터티의 작업을 `BLOCK`에서 `ANONYMIZE`로 바꿉니다.",
+   "모델 응답에 적용하는 콘텐츠 필터의 강도를 `HIGH`에서 `LOW`로 낮춥니다.",
+   "애플리케이션의 모든 호출에서 `guardrailConfig`의 `trace`를 `disabled`로 보냅니다."
+  ],
+  "why": [
+   "`NONE`이면 가드레일은 정보를 감지해 추적에 기록만 하고 콘텐츠에는 조치하지 않습니다. 요약은 전달되지만 실제 전화번호와 이메일 주소가 그대로 남습니다.",
+   "차단 모드에서는 가드레일이 콘텐츠 전체를 버리고 설정한 메시지를 돌려줍니다. `ANONYMIZE`를 쓰면 감지한 정보를 마스킹해 `{EMAIL}` 같은 PII 유형으로 바꾸고 모델 응답의 나머지는 유지합니다.",
+   "콘텐츠 필터는 증오, 폭력 같은 유해 콘텐츠 범주를 다루며 강도는 그 감지의 민감도를 조절합니다. 전화번호와 이메일 처리는 민감 정보 필터의 몫입니다.",
+   "`trace` 파라미터는 응답에 가드레일 평가의 세부 정보를 담을지 정합니다. 끄더라도 설정된 작업은 그대로여서 전화번호나 이메일이 든 응답은 계속 차단됩니다."
+  ],
+  "oc": [
+   null,
+   null,
+   "bedrock-guardrails",
+   null
+  ],
+  "en": {
+   "q": "A contact center uses the `Converse` API with an already published guardrail to summarize call transcripts. Currently, whenever the summary generated by the model contains the customer's phone number or email address, the agent receives only the default blocked message and gets no summary. The product department wants the summary to be delivered with these values replaced by the identifier of their type, such as `{PHONE}` and `{EMAIL}`.\n\nWhich adjustment to the guardrail will meet this request?",
+   "o": [
+    "Change the action for these entities in the sensitive information filter from `BLOCK` to `NONE`.",
+    "Change the action for these entities in the sensitive information filter from `BLOCK` to `ANONYMIZE`.",
+    "Reduce the strength of the content filters applied to model responses from `HIGH` to `LOW`.",
+    "Send `trace` as `disabled` in the `guardrailConfig` of each call that the application makes."
+   ],
+   "why": [
+    "With `NONE`, the guardrail only detects the information and records it in the trace, without acting on the content. The summary would be delivered, but with the real phone number and email address.",
+    "In blocking mode, the guardrail discards the whole content and returns the configured message. With `ANONYMIZE`, it masks the detected information and replaces it with the PII type, such as `{EMAIL}`, keeping the rest of the model response.",
+    "Content filters handle categories of harmful content, such as hate and violence, and the strength sets the sensitivity of that detection. They do not control what happens to phone numbers and email addresses, which the sensitive information filter handles.",
+    "The `trace` parameter defines whether the response includes the details of the guardrail evaluation. Disabling it does not change the configured action: a response with a phone number or email address would still be blocked."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-055",
+  "hash": "93afe1418d2a",
+  "task": "2.3",
+  "level": 4,
+  "concepts": [
+   "sensitive-info-filter",
+   "bedrock-guardrails"
+  ],
+  "q": "고객 상담 어시스턴트가 이메일 주소를 마스킹하는 가드레일과 함께 `Converse` API를 호출하며, 고객에게 보이는 텍스트에는 주소 대신 `{EMAIL}`이 표시됩니다. 디버깅을 쉽게 하려고 애플리케이션은 `trace`를 `enabled`로 보내고 응답 객체 전체를 Amazon CloudWatch Logs 로그 그룹에 기록합니다. 감사에서 이 로그 그룹에 고객의 실제 이메일 주소가 발견되었습니다. 계정의 모델 호출 로깅은 꺼져 있습니다.\n\n원인과 알맞은 해결 방법은 무엇입니까?",
+  "o": [
+   "가드레일 추적의 `match` 필드에 원래 값이 담깁니다. 애플리케이션은 추적을 빼고 응답의 최종 텍스트만 기록해야 합니다.",
+   "마스킹은 입력에만 적용됩니다. 응답이 마스킹된 채 로그에 남도록 `outputAction`을 `ANONYMIZE`로 설정해야 합니다.",
+   "이메일은 가드레일의 기본 제공 PII 유형이 아닙니다. 값을 마스킹하려면 사용자 지정 정규식 필터를 만들어야 합니다.",
+   "Amazon Bedrock이 원본 요청을 이 로그 그룹에 기록합니다. 로그 대상을 Amazon S3로 바꿔야 합니다."
+  ],
+  "why": [
+   "마스킹은 모델에 보내고 모델이 돌려주는 콘텐츠에 적용됩니다. 가드레일 추적에서 감지된 PII 엔터티의 `match` 필드에는 애플리케이션 로직이 쓰도록 설계상 원래 값이 들어 있어, 응답 전체를 기록하면 이 값이 로그에 남습니다. 추적의 `modelOutput` 필드에도 모델 출력이 담기므로 `match`만 빼서는 부족할 수 있고, 마스킹된 텍스트만 기록해야 안전합니다.",
+   "`outputAction`은 모델 응답에 대한 작업을 정하며, 마스킹은 이미 동작해 고객에게 `{EMAIL}`이 보입니다. 실제 주소는 응답 객체의 다른 부분에 있고 이 설정으로는 바뀌지 않습니다.",
+   "이메일은 민감 정보 필터가 제공하는 PII 유형이며, 표시된 텍스트가 감지가 동작함을 보여 줍니다. 정규식 필터는 내부 고객 코드처럼 회사 고유의 패턴에 씁니다.",
+   "Bedrock은 모델 호출 로깅이 켜져 있을 때만, 설정한 대상에 요청과 응답을 기록합니다. 계정에서 이 기능은 꺼져 있고, 문제의 로그 그룹에는 애플리케이션이 쓴 내용만 들어갑니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   "bedrock-invocation-logging"
+  ],
+  "en": {
+   "q": "A customer service assistant calls the `Converse` API with a guardrail that masks email addresses, and the text shown to the customer contains `{EMAIL}` instead of the address. To make debugging easier, the application sends `trace` as `enabled` and writes the entire response object to its Amazon CloudWatch Logs log group. An audit found real customer email addresses in this log group. Model invocation logging is disabled in the account.\n\nWhat is the cause and the appropriate fix?",
+   "o": [
+    "The guardrail trace carries the original value in the `match` field. The application should log only the final text of the response, without the trace.",
+    "Masking covers only the input. `outputAction` must be set to `ANONYMIZE` so that the logged response is written to the log masked.",
+    "Email is not a built-in PII type in the guardrail. A custom regex filter must be created to mask the value.",
+    "Amazon Bedrock writes the original request to this log group. The log destination must be changed to Amazon S3."
+   ],
+   "why": [
+    "Masking applies to the content sent to the model and returned by it. In the guardrail trace, the `match` field of each detected PII entity contains the original value, by design, for use by application logic. By logging the entire response, the application puts this value in the log. Removing only `match` might not be enough, because the trace also carries the model output in the `modelOutput` field. The safe choice is to log only the masked text.",
+    "`outputAction` defines the action on the model response, and it is already masking: the customer sees `{EMAIL}`. The real address appears in another part of the response object, which this setting does not change.",
+    "Email is one of the PII types offered by the sensitive information filter, and the displayed text proves that detection works. Regex filters are for patterns specific to the company, such as an internal customer code.",
+    "Bedrock writes requests and responses only when model invocation logging is enabled, and only to the destination configured for it. The feature is disabled in the account, and the log group in question receives only what the application writes."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-056",
+  "hash": "1efb8aa34a5d",
+  "task": "2.3",
+  "level": 4,
+  "concepts": [
+   "bedrock-model-access"
+  ],
+  "q": "Amazon ECS의 프로덕션 서비스가 서드 파티 라이브러리를 사용합니다. 이 라이브러리는 `AWS_BEARER_TOKEN_BEDROCK` 변수에서 읽은 API 키로만 Amazon Bedrock에 인증합니다. 팀은 프로토타입 단계에서 콘솔에서 장기 API 키를 생성했습니다. 회사의 보안 기준은 프로덕션에서 장기 자격 증명을 금지하고, Bedrock 접근이 태스크 역할의 권한을 따라야 한다고 요구합니다.\n\n팀은 무엇을 해야 합니까?",
+  "o": [
+   "장기 키를 AWS Secrets Manager 보안 암호에 저장하고 30일마다 교체하도록 예약합니다.",
+   "Amazon ECS 태스크 역할의 자격 증명으로 실행 시점에 단기 API 키를 생성합니다.",
+   "장기 키를 새로 생성하고 `iam:ServiceSpecificCredentialAgeDays` 조건으로 유효 기간을 90일로 제한합니다.",
+   "ECS가 태스크 역할에 전달하는 임시 자격 증명의 세션 토큰을 변수에 넣습니다."
+  ],
+  "why": [
+   "Secrets Manager에 두면 키가 코드에서는 사라지지만, 그 키를 위해 만든 IAM 사용자의 장기 자격 증명이라는 점은 그대로입니다. 권한도 태스크 역할이 아니라 그 사용자의 정책을 따르며, 문서는 이런 키를 탐색 용도로만 권장합니다.",
+   "단기 키는 최대 12시간과 키를 만든 세션의 기간 중 짧은 쪽까지 유효하며, 생성에 사용한 IAM 보안 주체(여기서는 태스크 역할)의 권한을 물려받아 프로덕션에 권장됩니다. 요청 전마다 AWS 토큰 생성기를 호출하면 유효한 동안은 캐시된 키를, 만료되면 새 키를 주며, 현재 값을 라이브러리에 넘기는 일은 애플리케이션이 합니다.",
+   "이 조건 키는 생성할 수 있는 장기 키의 만료 기간을 제한합니다. 키는 여전히 IAM 사용자에 묶인 장기 자격 증명이어서 프로덕션에서 금지됩니다.",
+   "세션 토큰은 SigV4로 요청에 서명할 때 쓰는 임시 자격 증명의 세 요소 중 하나입니다. Bedrock API 키가 아니며 bearer 토큰으로 받아들여지지 않습니다."
+  ],
+  "oc": [
+   "secrets-manager",
+   null,
+   null,
+   "sts-assume-role"
+  ],
+  "en": {
+   "q": "A production service on Amazon ECS uses a third-party library that authenticates to Amazon Bedrock only with an API key, read from the `AWS_BEARER_TOKEN_BEDROCK` variable. During the prototype, the team generated a long-term API key in the console. The company's security standard forbids long-term credentials in production and requires that access to Bedrock follow the permissions of the task role.\n\nWhat should the team do?",
+   "o": [
+    "Store the long-term key in an AWS Secrets Manager secret and schedule its replacement every 30 days.",
+    "Generate short-term API keys at runtime by using the credentials of the Amazon ECS task role.",
+    "Generate another long-term key and limit its validity to 90 days with the `iam:ServiceSpecificCredentialAgeDays` condition.",
+    "Fill the variable with the session token of the temporary credentials that ECS delivers to the task role."
+   ],
+   "why": [
+    "Secrets Manager removes the key from the code, but it remains a long-term credential associated with an IAM user created only for it. Permissions follow that user's policies, not those of the task role, and the documentation recommends this kind of key only for exploration.",
+    "A short-term key lasts up to 12 hours or the duration of the session that generated it, whichever is shorter, and inherits the permissions of the IAM principal used to generate it, here the task role. It is the recommended option for production. Called before each request, the AWS token generator returns the cached key while it is valid and generates another when it expires. The application must pass the current value to the third-party library.",
+    "This condition key limits the expiration period of long-term keys that can be created. The key is still long-term and tied to an IAM user, which the company standard forbids in production.",
+    "The session token is one of the three parts of temporary credentials used to sign requests with SigV4. It is not a Bedrock API key and is not accepted as a bearer token."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-057",
+  "hash": "fb86c0e1df4d",
+  "task": "2.1",
+  "level": 3,
+  "concepts": [
+   "cognito-user-pool"
+  ],
+  "q": "React 단일 페이지 애플리케이션(SPA)이 implicit grant를 사용해 Amazon Cognito 사용자 풀의 관리형 로그인으로 사용자를 인증합니다. 보안 검토에서 두 가지 문제가 지적되었습니다. 토큰이 리디렉션 URL에 담긴 채 브라우저에 전달되고, 애플리케이션은 전부 브라우저에서 실행되므로 어떤 보안 암호도 지킬 수 없습니다.\n\n팀은 어떤 구성을 함께 적용해야 합니까?",
+  "o": [
+   "앱 클라이언트에서 클라이언트 보안 암호를 생성해, SPA가 브라우저에 전달하는 JavaScript 번들에 넣습니다.",
+   "앱 클라이언트에서 authorization code grant만 허용하고, SPA가 코드를 토큰으로 교환할 때 PKCE를 사용하게 합니다.",
+   "implicit grant를 브라우저 리디렉션에 의존하지 않는 client credentials grant로 바꿉니다.",
+   "implicit grant를 유지하고 앱 클라이언트에 허용하는 범위를 `openid`만으로 줄입니다.",
+   "클라이언트 보안 암호 없이 만든 퍼블릭 앱 클라이언트로 사용자 풀에서 SPA를 식별합니다."
+  ],
+  "why": [
+   "클라이언트 보안 암호는 이를 보관할 서버가 있는 기밀 클라이언트용입니다. JavaScript 번들에 넣으면 어떤 사용자든 꺼낼 수 있어 더는 비밀이 아닙니다.",
+   "authorization code grant에서는 리디렉션 URL에 코드만 담기고, 애플리케이션이 토큰 엔드포인트에서 이 코드를 토큰으로 교환합니다. 퍼블릭 클라이언트용 확장인 PKCE는 가로챈 코드를 다른 쪽이 교환하지 못하게 합니다. 이 방식만 켜면 URL로 토큰이 전달되지 않습니다.",
+   "client credentials grant는 사용자가 아닌 애플리케이션에 권한을 줍니다. 머신 간 호출용이고 클라이언트 보안 암호가 있는 앱 클라이언트가 필요하며, SPA를 쓰는 사람을 인증하지 않습니다.",
+   "범위를 줄이면 토큰으로 할 수 있는 일은 제한되지만, implicit grant는 여전히 토큰을 리디렉션 URL에 붙여 가로채기에 노출합니다. 문서는 이 방식을 레거시로 취급합니다.",
+   "퍼블릭 클라이언트는 브라우저나 기기에서 실행되며 신뢰할 수 있는 서버 측 자원이 없어 클라이언트 보안 암호를 두지 않습니다. 기존 앱 클라이언트에는 보안 암호를 추가하거나 제거할 수 없으므로, 없이 만든 앱 클라이언트를 써야 합니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "A React single-page application (SPA) authenticates users through the managed login of an Amazon Cognito user pool by using the implicit grant. A security review identified two problems: the tokens reach the browser in the redirect URL itself, and the application, because it runs entirely in the browser, cannot keep any secret.\n\nWhich configurations should the team adopt? (Select TWO.)",
+   "o": [
+    "Generate a client secret on the app client and embed it in the JavaScript bundle that the SPA delivers to the browser.",
+    "Allow only the authorization code grant on the app client and make the SPA use PKCE when it exchanges the code for tokens.",
+    "Replace the implicit grant with the client credentials grant, which does not depend on a browser redirect.",
+    "Keep the implicit grant and reduce the scopes allowed on the app client to only `openid`.",
+    "Use a public app client, created without a client secret, to identify the SPA in the user pool."
+   ],
+   "why": [
+    "A client secret is for confidential clients, which have a server that can keep it. Inside the JavaScript bundle, any user can extract it, and it stops being a secret.",
+    "In the authorization code grant, the redirect URL carries only a code, which the application exchanges for tokens at the token endpoint. PKCE, an extension of this flow for public clients, prevents an intercepted code from being redeemed by another party. Leaving only this grant enabled eliminates token delivery through the URL.",
+    "The client credentials grant authorizes an application, not a user. It is for machine-to-machine calls and requires an app client with a client secret. It does not authenticate the people who use the SPA.",
+    "Reducing scopes limits what the token authorizes, but the implicit grant still appends the tokens to the redirect URL, where they can be intercepted. The documentation treats this grant as legacy.",
+    "A public client runs in the browser or on a device and, having no trusted resources on a server, has no client secret. Because a secret cannot be added to or removed from an existing app client, the SPA should use an app client created without one."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-058",
+  "hash": "96480b874b4b",
+  "task": "2.1",
+  "level": 3,
+  "concepts": [
+   "cloudfront-signed-url"
+  ],
+  "q": "한 강의 플랫폼이 24시간 동안 유효한 서명된 URL로 Amazon CloudFront를 통해 동영상을 배포합니다. URL은 배포의 신뢰할 수 있는 키 그룹에 공개 키가 등록된 키 페어의 개인 키로 서명합니다. 회사 정책에 따라 이 키 페어를 매년 교체해야 하며, 교체 때문에 이미 발급되어 아직 만료되지 않은 URL이 무효가 되면 안 됩니다.\n\n이 요구 사항을 충족하는 절차는 무엇입니까?",
+  "o": [
+   "키 그룹의 공개 키를 새 키로 교체한 다음, 곧바로 애플리케이션이 새 개인 키로 URL에 서명하게 합니다.",
+   "새 공개 키만 담은 키 그룹으로 배포를 하나 더 만들고, 애플리케이션이 키를 바꿀 때 DNS를 그쪽으로 돌립니다.",
+   "키 그룹에 새 공개 키를 추가하고 새 개인 키로 서명한 뒤, 이전 URL이 만료되면 이전 키를 제거합니다.",
+   "계정 루트 사용자로 CloudFront 키 페어를 만들고, 키 그룹을 신뢰할 수 있는 서명자인 AWS 계정으로 대체합니다."
+  ],
+  "why": [
+   "키 그룹에서 이전 공개 키를 빼면 CloudFront는 그 개인 키로 만든 서명을 더 이상 검증하지 않습니다. 최근 24시간에 발급한 URL이 만료 전에 작동을 멈춥니다.",
+   "새 배포는 새 공개 키만 알기 때문에 아직 유효한 이전 URL을 거부합니다. 배포를 다시 만들고 DNS를 바꾸는 작업도 교체에 필요한 것보다 훨씬 큽니다.",
+   "URL을 무효화하지 않는 교체의 문서화된 절차입니다. 먼저 새 공개 키를 추가만 하고, 애플리케이션이 새 개인 키로 서명하게 한 다음, 이전 키로 서명한 URL의 만료 시간이 지나면 이전 공개 키를 키 그룹에서 뺍니다.",
+   "계정을 서명자로 쓰면 키 페어를 루트 사용자와 콘솔로 관리해야 해 자동화할 수 없어, 문서는 키 그룹을 권장합니다. 키 그룹을 없애면 현재 키로 서명한 URL도 무효가 됩니다."
+  ],
+  "oc": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "en": {
+   "q": "A course platform distributes videos through Amazon CloudFront with signed URLs that are valid for 24 hours. The URLs are signed with the private key of a key pair whose public key is in a trusted key group of the distribution. Company policy requires this key pair to be replaced every year, and the replacement must not invalidate URLs that have already been issued and have not yet expired.\n\nWhich procedure will meet these requirements?",
+   "o": [
+    "Replace the public key in the key group with the new one and, right after that, make the application sign URLs with the new private key.",
+    "Create another distribution with a key group that has only the new public key, and point DNS to it when the application switches keys.",
+    "Add the new public key to the key group, sign with the new private key, and remove the old one when the old URLs expire.",
+    "Create a CloudFront key pair with the account root user and replace the key group with the AWS account as a trusted signer."
+   ],
+   "why": [
+    "When the old public key is removed from the key group, CloudFront stops validating signatures made with the corresponding private key. URLs issued in the last 24 hours would stop working before they expire.",
+    "The new distribution knows only the new public key, so old URLs that are still valid would be rejected there. Recreating the distribution and changing DNS is also far more work than the rotation requires.",
+    "This is the documented procedure for rotating without invalidating URLs: first only add the new public key, then have the application sign with the new private key, and after the URLs signed with the previous key have expired, remove the old public key from the key group.",
+    "Using the account as a signer requires the root user and the console to manage key pairs, which prevents automation, and that is why the documentation recommends key groups. Removing the key group would also invalidate URLs signed with the current key."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-059",
+  "hash": "343b03ed152c",
+  "task": "2.2",
+  "level": 3,
+  "concepts": [
+   "s3-server-side-encryption"
+  ],
+  "q": "한 보험사가 자체 데이터 센터의 HSM에서 암호화 키를 생성해 보관합니다. 고객 계약에 따라, Amazon S3 버킷에 업로드하는 문서의 키를 AWS가 어느 시점에도 저장해서는 안 됩니다. 팀은 애플리케이션에 암호화 라이브러리를 넣고 싶지도 않아, 객체의 암호화와 복호화를 S3가 직접 해야 합니다.\n\n이 요구 사항을 충족하는 암호화 옵션은 무엇입니까?",
+  "o": [
+   "SSE-C를 사용하고, 객체를 쓰고 읽는 모든 요청에서 애플리케이션이 HTTPS로 키를 보냅니다.",
+   "보험사의 HSM에서 키 구성 요소를 가져온 `EXTERNAL` 오리진의 AWS KMS 키로 SSE-KMS를 사용합니다.",
+   "보험사의 HSM에 남아 있는 키를 사용해 Amazon S3 Encryption Client로 클라이언트 측에서 암호화합니다.",
+   "SSE-S3를 사용하고, `x-amz-server-side-encryption` 헤더가 없는 쓰기를 거부하는 버킷 정책을 둡니다."
+  ],
+  "why": [
+   "고객 제공 키를 사용하는 서버 측 암호화에서는 S3가 객체를 암호화하고 복호화하되 키는 저장하지 않아, 모든 요청에 HTTPS로 키를 보내야 합니다. 2026년 4월부터 새 버킷은 기본적으로 SSE-C를 차단하므로 `PutBucketEncryption`으로 허용해야 합니다.",
+   "키 구성 요소를 가져오면 원본은 AWS 밖에 있지만 KMS가 사본을 저장하고 사용합니다. AWS가 키를 저장해서는 안 된다는 요구에 어긋납니다.",
+   "키가 AWS에 전달되지 않는 것은 맞지만, 암호화 라이브러리를 써서 애플리케이션이 암호화하고 복호화합니다. 팀은 이 일을 S3가 하기를 원합니다.",
+   "SSE-S3의 키는 S3가 생성, 저장, 관리합니다. 버킷 정책은 서버 측 암호화 사용을 강제할 뿐 누가 키를 보관하는지는 바꾸지 않습니다."
+  ],
+  "oc": [
+   null,
+   "kms-key-types",
+   "client-side-encryption",
+   null
+  ],
+  "en": {
+   "q": "An insurance company generates and keeps its encryption keys in an HSM in its own data center. For documents uploaded to an Amazon S3 bucket, the customer contract requires that AWS not store the key at any time. The team also does not want to include encryption libraries in the application: S3 itself must encrypt and decrypt the objects.\n\nWhich encryption option will meet these requirements?",
+   "o": [
+    "SSE-C, with the application sending the key over HTTPS in every request that writes or reads the objects.",
+    "SSE-KMS with an AWS KMS key of origin `EXTERNAL`, whose key material is imported from the insurer's HSM.",
+    "Client-side encryption with the Amazon S3 Encryption Client, using a key that stays in the insurer's HSM.",
+    "SSE-S3, with a bucket policy that denies writes without the `x-amz-server-side-encryption` header."
+   ],
+   "why": [
+    "With server-side encryption with customer-provided keys, S3 encrypts and decrypts the objects but never stores the key: it must be sent in every request, always over HTTPS. Note that since April 2026, new buckets block SSE-C by default, and it must be enabled with `PutBucketEncryption`.",
+    "With imported key material, the company keeps the original outside AWS, but KMS stores and uses a copy of it. This contradicts the requirement that AWS not store the key.",
+    "The key would indeed never reach AWS, but the application encrypts and decrypts, with an encryption library. The team wants S3 to do this work.",
+    "With SSE-S3, the keys are created, stored, and managed by S3 itself. The bucket policy only enforces the use of server-side encryption. It does not change who keeps the key."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-060",
+  "hash": "f3660eefad20",
+  "task": "2.2",
+  "level": 3,
+  "concepts": [
+   "ec2-key-pair"
+  ],
+  "q": "한 핀테크 회사의 개발자들이 퍼블릭 IP 주소가 있는 Amazon EC2의 개발용 Linux 인스턴스에 가끔 SSH로 접속합니다. 지금은 모두가 이메일로 돌려 쓰는 같은 `.pem` 파일을 사용합니다. 회사는 SSH를 포기하지 않으면서 영구적이고 공유되는 SSH 키를 없애고, 누가 어느 인스턴스에 접속할 수 있는지 IAM 정책으로 제어하며, 모든 접속 요청이 AWS CloudTrail에 기록되게 하려고 합니다.\n\n이 요구 사항을 충족하는 구성은 무엇입니까?",
+  "o": [
+   "`aws ec2 create-key-pair`로 개발자별 키 페어를 만들고, 사용자 데이터로 각 공개 키를 인스턴스의 `authorized_keys`에 기록합니다.",
+   "`.pem` 파일을 AWS Secrets Manager 보안 암호에 저장하고 승인된 개발자에게만 `secretsmanager:GetSecretValue`를 허용합니다.",
+   "개발자별 인증서를 AWS Certificate Manager로 가져오고, 인스턴스의 SSH 데몬이 이 인증서를 받아들이도록 구성합니다.",
+   "각 개발자의 인스턴스에 `ec2-instance-connect:SendSSHPublicKey`를 허용하고, 키 설치 없이 EC2 Instance Connect로 접속합니다."
+  ],
+  "why": [
+   "사람마다 키는 따로지만 모두 영구 키이고 인스턴스에 설치됩니다. 누가 어디에 접속하는지는 IAM 정책이 아니라 `authorized_keys` 내용에 달리고, 접속은 CloudTrail 기록을 남기지 않습니다.",
+   "파일이 이메일로 돌지는 않지만 모두가 쓰는 영구 키 하나라는 점은 그대로입니다. CloudTrail에는 접속 요청이 아니라 보안 암호 읽기가 기록되고, 인스턴스별 제어도 없습니다.",
+   "ACM은 로드 밸런서나 CloudFront 배포 같은 통합 서비스의 TLS 인증서를 관리합니다. 인스턴스의 SSH 데몬에 자격 증명을 배포하거나 접속할 사람을 제어하지 않습니다.",
+   "EC2 Instance Connect는 SSH 공개 키를 인스턴스 메타데이터에 보내며, 키는 접속을 열 수 있게 60초 동안 유지됩니다. 누가 어느 인스턴스에 키를 보낼 수 있는지는 `ec2-instance-connect:SendSSHPublicKey` 작업을 담은 IAM 정책으로 정하고, 접속 요청은 CloudTrail에 남습니다."
+  ],
+  "oc": [
+   null,
+   "secrets-manager",
+   "certificate-manager",
+   null
+  ],
+  "en": {
+   "q": "Developers at a fintech company occasionally use SSH to access development Linux instances with public IP addresses on Amazon EC2. Today everyone uses the same `.pem` file, which circulates by email. The company wants to stop using permanent and shared SSH keys, control with IAM policies who can connect to each instance, and have every connection request recorded in AWS CloudTrail, without giving up SSH.\n\nWhich configuration will meet these requirements?",
+   "o": [
+    "Create a key pair per developer with `aws ec2 create-key-pair` and write each public key to `authorized_keys` on the instances through user data.",
+    "Store the `.pem` file in an AWS Secrets Manager secret and allow `secretsmanager:GetSecretValue` only to authorized developers.",
+    "Import a certificate per developer into AWS Certificate Manager and configure the SSH daemon of the instances to accept these certificates.",
+    "Allow `ec2-instance-connect:SendSSHPublicKey` on each developer's instances and connect through EC2 Instance Connect, with no installed keys."
+   ],
+   "why": [
+    "Each person would have their own key, but all keys would be permanent and installed on the instances. Who connects to which instance would depend on the content of `authorized_keys`, not on IAM policies, and connections would generate no CloudTrail records.",
+    "The file would no longer circulate by email, but it would still be a single permanent key used by everyone. CloudTrail would record the reading of the secret, not the connection requests, and there would be no per-instance control.",
+    "ACM manages TLS certificates for integrated services, such as load balancers and CloudFront distributions. It does not distribute credentials to the SSH daemon of an instance or control who can connect.",
+    "EC2 Instance Connect pushes an SSH public key to the instance metadata, where it stays for 60 seconds, enough to open the connection. IAM policies with the `ec2-instance-connect:SendSSHPublicKey` action define who can push the key and to which instances, and connection requests are recorded in CloudTrail."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-061",
+  "hash": "f2b4d9ef7af7",
+  "task": "2.2",
+  "level": 3,
+  "concepts": [
+   "api-gateway-stage"
+  ],
+  "q": "한 병원 체인의 Amazon API Gateway REST API가 요청 본문으로 검사 결과(PHI)를 받습니다. 감사에서 프로덕션 스테이지의 Amazon CloudWatch Logs 실행 로그에 이 본문이 평문으로 남아 있는 것이 발견되었습니다. 팀은 여전히 호출마다 호출자, 시각, 상태, 지연 시간을 기록해야 합니다.\n\n**개발 작업이 가장 적은** 방법으로 문제를 해결하는 변경은 무엇입니까?",
+  "o": [
+   "스테이지에서 데이터 추적을 끄고, 필요한 `$context` 변수만 담은 형식의 액세스 로그를 사용합니다.",
+   "API 프로덕션 스테이지의 실행 로그 그룹에 고객 관리형 AWS KMS 키를 연결합니다.",
+   "실행 로그 그룹의 보존 기간을 1일로 줄이고 이전 이벤트는 Amazon S3 버킷으로 내보냅니다.",
+   "스테이지에 AWS WAF 웹 ACL을 연결하고 `RedactedFields` 설정으로 웹 ACL 로그의 민감한 필드를 가립니다."
+  ],
+  "why": [
+   "데이터 추적은 API Gateway가 요청과 응답의 전체 데이터를 실행 로그에 쓰게 해 민감 정보가 남을 수 있으므로, 문서는 프로덕션 API에서 쓰지 말라고 권장합니다. 액세스 로그는 팀이 고른 `$context` 변수만으로 누가 어떻게 API에 접근했는지 기록합니다.",
+   "KMS 키는 로그 그룹의 저장 데이터를 암호화합니다. 로그를 읽고 키를 쓸 권한이 있으면 PHI가 든 본문이 여전히 보이며, 본문도 계속 기록됩니다.",
+   "보존 기간을 줄이면 이벤트가 빨리 삭제되지만 요청 본문은 호출마다 계속 기록됩니다. 내보내면 PHI가 한 곳에 더 복사됩니다.",
+   "`RedactedFields`는 AWS WAF가 생성하는 로그에서 URI 경로나 헤더 같은 필드를 가립니다. API Gateway가 스테이지 실행 로그에 쓰는 내용은 바뀌지 않습니다."
+  ],
+  "oc": [
+   null,
+   "kms-key-policy",
+   null,
+   null
+  ],
+  "en": {
+   "q": "The Amazon API Gateway REST API of a clinic chain receives exam results (PHI) in request bodies. An audit found these bodies, in plaintext, in the Amazon CloudWatch Logs execution logs of the production stage. The team still needs to record, for each call, who called, the time, the status, and the latency.\n\nWhich change will solve the problem with the LEAST effort?",
+   "o": [
+    "Disable data tracing on the stage and use access logging with a format that includes only the necessary `$context` variables.",
+    "Associate a customer managed AWS KMS key with the execution log group of the API's production stage.",
+    "Reduce the retention of the execution log group to 1 day and export older events to an Amazon S3 bucket.",
+    "Associate an AWS WAF web ACL with the stage and hide sensitive fields in the web ACL logs with the `RedactedFields` setting."
+   ],
+   "why": [
+    "Data tracing makes API Gateway write the full request and response data to the execution logs, which can record sensitive data, so the documentation recommends not using it for production APIs. Access logging records who accessed the API and how, with only the `$context` variables that the team chooses.",
+    "A KMS key encrypts the log group data at rest. Anyone with permission to read the logs and use the key would still see the bodies with PHI, which would continue to be written.",
+    "Short retention deletes events sooner, but request bodies would still be written on every call. Exporting would also copy the PHI to one more place.",
+    "`RedactedFields` hides fields, such as the URI path or a header, in the logs that AWS WAF itself generates. It does not change what API Gateway writes to the execution logs of the stage."
+   ]
+  }
+ },
+ {
+  "id": "ld-d2-062",
+  "hash": "03d6743e2893",
+  "task": "2.3",
+  "level": 3,
+  "concepts": [
+   "ai-coding-assistant"
+  ],
+  "q": "한 프리랜서 개발자가 AWS Builder ID로 로그인하는 유료 개인 구독으로 Kiro IDE를 사용해 고객사의 독점 코드를 작업합니다. 계약은 코드, 프롬프트, 생성된 응답을 모델 훈련이나 서비스 개선에 사용하지 못하게 합니다. 개발자는 같은 구독을 계속 쓰려고 합니다.\n\n계약을 지키려면 개발자는 무엇을 해야 합니까?",
+  "o": [
+   "개인이든 기업이든 유료 구독자의 콘텐츠는 이미 서비스 개선에서 제외되므로 아무것도 하지 않습니다.",
+   "Kiro의 원격 측정 및 콘텐츠 설정에서 서비스 개선을 위한 콘텐츠 수집 항목을 해제합니다.",
+   "고객 관리형 AWS KMS 키를 만들어 저장되는 콘텐츠를 암호화하도록 Kiro에 지정합니다.",
+   "글로벌 교차 리전 추론 없이 단일 리전에서 추론이 실행되는 모델을 선택합니다."
+  ],
+  "why": [
+   "수집에서 자동으로 제외되는 것은 기업 사용자뿐입니다. AWS Builder ID를 쓰는 유료 개인 구독자라도 옵션을 끄지 않으면 콘텐츠가 서비스 개선에 사용될 수 있습니다.",
+   "프리 티어 사용자와 개인 구독자의 질문, 기타 입력, 응답, 생성 코드는 사용자가 거부하지 않으면 모델 훈련을 포함한 서비스 개선에 쓰일 수 있습니다. Settings의 Telemetry and Content에서 콘텐츠 수집을 해제하면 됩니다.",
+   "고객 관리형 키는 기업용 Kiro 관리자를 위한 옵션이며 저장 데이터를 보호합니다. 저장 콘텐츠를 암호화해도 서비스 개선에 사용할 수 있는지는 달라지지 않습니다.",
+   "추론 위치는 요청이 처리되는 곳을 나타냅니다. Kiro가 콘텐츠를 저장하는 위치나 그 콘텐츠를 서비스 개선에 쓸 수 있는지는 바뀌지 않습니다."
+  ],
+  "oc": [
+   null,
+   null,
+   "kms-key-types",
+   null
+  ],
+  "en": {
+   "q": "A freelance developer uses the Kiro IDE with a paid individual subscription, signing in with AWS Builder ID, to work on a client's proprietary code. The contract prohibits the code, the prompts, and the generated responses from being used to train models or improve the service. She intends to keep the same subscription.\n\nWhat should she do to comply with the contract?",
+   "o": [
+    "Nothing, because content from paid subscribers, individual or enterprise, is already excluded from service improvement.",
+    "In the Kiro telemetry and content settings, clear the option that collects content for service improvement.",
+    "Create a customer managed AWS KMS key and provide it to Kiro to encrypt the stored content.",
+    "Choose a model whose inference runs in a single Region, without global cross-Region inference."
+   ],
+   "why": [
+    "Only enterprise users are automatically excluded from collection. Content from individual subscribers, even paying ones with AWS Builder ID, can be used for service improvement as long as the person has not turned off that option.",
+    "For Free Tier users and individual subscribers, Kiro can use questions, other inputs, responses, and generated code for service improvement, which includes model training, unless the person opts out. This is done in Settings, under Telemetry and Content, by clearing content collection.",
+    "A customer managed key is an option for administrators of enterprise Kiro and protects data at rest. Encrypting stored content does not determine whether the content can be used for service improvement.",
+    "The inference location indicates where requests are processed. It does not change where Kiro stores the content or whether that content can be used for service improvement."
+   ]
+  }
+ }
+]
