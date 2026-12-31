@@ -1,0 +1,2286 @@
+[
+  {
+    "id": "d2-001",
+    "domain": 2,
+    "skill": "2.1.7",
+    "topic": "IAM e STS",
+    "type": "single",
+    "question": "Uma função Lambda da conta 111122223333, que usa o perfil de execução `sync-estoque-role`, chama `AssumeRole` para obter credenciais do perfil `leitura-catalogo`, que fica em outra conta (444455556666). A chamada falha com `AccessDenied`, informando que a sessão do perfil de execução não está autorizada a executar `sts:AssumeRole` nesse recurso. A política de confiança de `leitura-catalogo` é a mostrada abaixo. Qual é a causa mais provável do erro?",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Principal\": { \"AWS\": \"arn:aws:iam::111122223333:root\" },\n      \"Action\": \"sts:AssumeRole\"\n    }\n  ]\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "A política de confiança cita `:root`, o que autoriza apenas o usuário root da conta 111122223333 a assumir o perfil.",
+        "explanation": "Incorreta. O ARN terminado em `:root` representa a conta inteira, não o usuário root: a conta 444455556666 confia na conta 111122223333 e deixa para ela decidir quais principais podem assumir o perfil. A confiança está certa; o que falta é a permissão do lado de quem chama."
+      },
+      {
+        "key": "B",
+        "text": "O perfil `sync-estoque-role` não tem política de identidade que permita `sts:AssumeRole` sobre o perfil `leitura-catalogo`.",
+        "explanation": "Correta. Quando a política de confiança cita a conta, ela apenas delega: o principal que chama ainda precisa de uma política de identidade que permita `sts:AssumeRole` com o ARN do perfil de destino em `Resource`. Sem isso, o STS nega a chamada mesmo com a confiança configurada corretamente."
+      },
+      {
+        "key": "C",
+        "text": "A política de confiança deveria ter como principal o serviço `lambda.amazonaws.com`, pois quem chama é uma função Lambda.",
+        "explanation": "Incorreta. O principal de serviço `lambda.amazonaws.com` aparece na confiança do perfil de execução, para que o serviço Lambda o assuma. Aqui quem chama o STS é a sessão do perfil `sync-estoque-role`, um principal da conta 111122223333, que a política mostrada já cobre."
+      },
+      {
+        "key": "D",
+        "text": "O perfil `leitura-catalogo` não tem política de permissões que autorize a leitura dos dados do catálogo na conta de destino.",
+        "explanation": "Incorreta. As permissões do perfil de destino só são avaliadas depois que ele é assumido, nas chamadas feitas com as credenciais temporárias. O erro do cenário acontece antes, na própria chamada `AssumeRole`."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'outra conta' + 'política de confiança' → falta `sts:AssumeRole` na política de identidade de quem chama",
+    "reference": "Troubleshoot IAM roles — https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_roles.html"
+  },
+  {
+    "id": "d2-002",
+    "domain": 2,
+    "skill": "2.1.6",
+    "topic": "IAM e STS",
+    "type": "single",
+    "question": "Uma equipe vai configurar, pela AWS CLI, uma notificação de eventos no bucket `uploads-notas` para invocar a função Lambda `processa-nota` sempre que um objeto for criado. O bucket e a função estão na mesma conta, e o Amazon S3 ainda não tem permissão para invocar a função. Qual alteração concede essa permissão com privilégio mínimo?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Anexar ao perfil de execução da função uma política de identidade que permita `lambda:InvokeFunction` no ARN da função `processa-nota`.",
+        "explanation": "Incorreta. O perfil de execução define o que o código da função pode fazer em outros serviços depois de iniciado. Ele não diz quem pode invocar a função, então o S3 continuaria sem autorização."
+      },
+      {
+        "key": "B",
+        "text": "Adicionar à política do bucket uma declaração que permita `lambda:InvokeFunction` ao principal de serviço `lambda.amazonaws.com`.",
+        "explanation": "Incorreta. A política do bucket controla o acesso ao bucket e aos objetos, com ações do S3. A autorização para invocar a função fica na função, e o principal que precisa dela é o S3, não o Lambda."
+      },
+      {
+        "key": "C",
+        "text": "Criar um perfil do IAM confiável para `s3.amazonaws.com` com `lambda:InvokeFunction` e informá-lo na configuração da notificação.",
+        "explanation": "Incorreta. A configuração de notificação do S3 para Lambda recebe o ARN da função, os eventos e os filtros; não há campo de perfil do IAM. O S3 invoca a função com base na política baseada em recurso dela."
+      },
+      {
+        "key": "D",
+        "text": "Conceder `lambda:InvokeFunction` a `s3.amazonaws.com` na política baseada em recurso da função, com `aws:SourceArn` e `aws:SourceAccount`.",
+        "explanation": "Correta. Um serviço da AWS que invoca a função precisa de permissão na política baseada em recurso dela (por exemplo, com `add-permission`). `aws:SourceArn` limita a permissão ao bucket `uploads-notas`, e `aws:SourceAccount` garante que o bucket é da conta da equipe, já que o ARN de bucket não traz o ID da conta."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'ainda não tem permissão para invocar a função' + 'privilégio mínimo' → política baseada em recurso da função com `aws:SourceArn` e `aws:SourceAccount`",
+    "reference": "Granting Event Function access to AWS services — https://docs.aws.amazon.com/lambda/latest/dg/permissions-function-services.html"
+  },
+  {
+    "id": "d2-003",
+    "domain": 2,
+    "skill": "2.1.3",
+    "topic": "IAM e STS",
+    "type": "single",
+    "question": "Um script de deploy usa a AWS CLI em uma instância do Amazon EC2 que tem um instance profile associado. Os comandos executados com `--profile prod` precisam rodar em outra conta com o perfil `deploy-prod`, e a equipe não pode armazenar access keys na instância. O arquivo `~/.aws/config` contém o trecho abaixo. Qual configuração deve ocupar a linha que falta?",
+    "code": {
+      "lang": "text",
+      "text": "[profile prod]\nrole_arn = arn:aws:iam::444455556666:role/deploy-prod\nregion = sa-east-1\n<linha que falta>"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "`source_profile = default`",
+        "explanation": "Incorreta. `source_profile` aponta para outro profile nomeado que precisa conter credenciais próprias. Na prática, a equipe teria de gravar access keys de longa duração na instância, o que o cenário proíbe."
+      },
+      {
+        "key": "B",
+        "text": "`mfa_serial = arn:aws:iam::111122223333:mfa/deploy`",
+        "explanation": "Incorreta. `mfa_serial` acrescenta o código de MFA à chamada que assume o perfil e pede digitação interativa. Não informa de onde vêm as credenciais de origem e travaria um script automatizado."
+      },
+      {
+        "key": "C",
+        "text": "`credential_source = Ec2InstanceMetadata`",
+        "explanation": "Correta. Com `credential_source = Ec2InstanceMetadata`, a CLI usa as credenciais temporárias do perfil ligado ao instance profile para chamar `sts:AssumeRole` no `role_arn`. Ela guarda em cache e renova as credenciais do perfil assumido, sem nenhuma access key em disco."
+      },
+      {
+        "key": "D",
+        "text": "`web_identity_token_file = /var/run/secrets/token`",
+        "explanation": "Incorreta. `web_identity_token_file` serve para assumir o perfil com um token de um provedor OIDC (`AssumeRoleWithWebIdentity`). Uma instância EC2 com instance profile não recebe esse token, então não há o que apresentar ao STS."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'instance profile' + 'não pode armazenar access keys' → `credential_source = Ec2InstanceMetadata`",
+    "reference": "Using an IAM role in the AWS CLI — https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-role.html"
+  },
+  {
+    "id": "d2-004",
+    "domain": 2,
+    "skill": "2.3.1",
+    "topic": "IAM e STS",
+    "type": "single",
+    "question": "Em uma conta da AWS recém-criada, uma função Lambda chama `Converse` em um modelo de terceiros do Amazon Bedrock que tem product ID no AWS Marketplace e que nunca foi usado nessa conta. O perfil de execução já permite `bedrock:InvokeModel` nos recursos necessários, mas a chamada retorna `AccessDeniedException`. A equipe de segurança exige que o perfil de produção não receba permissões de assinatura. Qual ação libera o uso do modelo com privilégio mínimo?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Pedir a um principal com `aws-marketplace:Subscribe`, `aws-marketplace:Unsubscribe` e `aws-marketplace:ViewSubscriptions` que invoque o modelo uma vez na conta.",
+        "explanation": "Correta. Na primeira invocação de um modelo serverless com product ID, o Bedrock tenta habilitá-lo automaticamente, e isso exige as permissões do AWS Marketplace em quem faz a chamada. É uma etapa única por conta: depois de habilitado, o modelo é invocado só com `bedrock:InvokeModel`, e o perfil de produção fica sem permissões de assinatura."
+      },
+      {
+        "key": "B",
+        "text": "Acrescentar `bedrock:InvokeModelWithResponseStream` ao perfil de execução, porque a operação `Converse` exige as duas ações de invocação em modelos de terceiros.",
+        "explanation": "Incorreta. `Converse` exige `bedrock:InvokeModel`; `bedrock:InvokeModelWithResponseStream` é a ação usada por `ConverseStream`. Acrescentá-la não conclui a habilitação do modelo, que é o que está faltando nessa conta."
+      },
+      {
+        "key": "C",
+        "text": "Anexar ao perfil de execução da função a permissão `aws-marketplace:Subscribe` com `Resource` igual a `*`, mantendo-a para as próximas invocações do modelo.",
+        "explanation": "Incorreta. Isso faria a habilitação automática funcionar, mas deixa no perfil de produção uma permissão de assinatura que só é necessária na primeira vez em que o modelo é usado na conta. É exatamente o que a equipe de segurança proibiu."
+      },
+      {
+        "key": "D",
+        "text": "Criar um endpoint da VPC de interface para `bedrock-runtime`, associar a função à VPC e liberar a invocação do modelo na endpoint policy desse endpoint.",
+        "explanation": "Incorreta. O endpoint de interface muda o caminho de rede até o Bedrock, e a endpoint policy apenas restringe o que passa por ele. Nenhum dos dois habilita o modelo na conta, que é a causa do `AccessDeniedException`."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'nunca foi usado nessa conta' + 'não receba permissões de assinatura' → habilitação única por um principal com permissões do AWS Marketplace",
+    "reference": "Request access to models — https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html"
+  },
+  {
+    "id": "d2-005",
+    "domain": 2,
+    "skill": "2.1.1",
+    "topic": "Cognito e federação",
+    "type": "single",
+    "question": "Um aplicativo móvel de fotos autentica os usuários em um user pool do Amazon Cognito. A próxima versão deve enviar as imagens direto do dispositivo para um bucket do Amazon S3 com o SDK da AWS, usando credenciais temporárias da AWS e sem criar endpoints novos no backend. Qual solução atende a esses requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Enviar o ID token emitido pelo user pool no cabeçalho `Authorization` de cada requisição `PutObject` feita ao S3.",
+        "explanation": "Incorreta. O ID token é um JWT que identifica o usuário para a aplicação ou para um authorizer. O S3 autentica requisições com credenciais da AWS e Signature Version 4, e não aceita esse token no lugar delas."
+      },
+      {
+        "key": "B",
+        "text": "Criar um grupo no user pool com um perfil do IAM associado e assinar as requisições ao S3 com o access token do usuário.",
+        "explanation": "Incorreta. O perfil associado a um grupo do user pool só se transforma em credenciais quando um identity pool troca o token do usuário por credenciais temporárias. O access token, sozinho, não assina chamadas a serviços da AWS."
+      },
+      {
+        "key": "C",
+        "text": "Configurar o user pool como provedor de identidade de um identity pool e usar as credenciais do perfil autenticado.",
+        "explanation": "Correta. O identity pool troca o token do user pool por credenciais temporárias da AWS, limitadas pelo perfil do IAM dos usuários autenticados. Com elas, o SDK no dispositivo assina as chamadas ao S3 sem nenhum backend intermediário."
+      },
+      {
+        "key": "D",
+        "text": "Gerar uma access key de um usuário do IAM restrito ao bucket e distribuí-la na configuração do aplicativo.",
+        "explanation": "Incorreta. Uma access key embutida no aplicativo é uma credencial de longa duração, igual para todos os usuários e extraível do pacote instalado. O cenário pede credenciais temporárias."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'direto do dispositivo' + 'credenciais temporárias da AWS' → identity pool com o user pool como provedor de identidade",
+    "reference": "Accessing AWS services using an identity pool after sign-in — https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-integrating-user-pools-with-identity-pools.html"
+  },
+  {
+    "id": "d2-006",
+    "domain": 2,
+    "skill": "2.1.2",
+    "topic": "Cognito e federação",
+    "type": "single",
+    "question": "Uma aplicação web obtém credenciais da AWS por um identity pool do Amazon Cognito e acessa a tabela `Anotacoes` do DynamoDB, cuja partition key guarda o identity ID do dono do item. A política abaixo está anexada ao perfil dos usuários autenticados. Qual chave de condição deve substituir `CHAVE_DE_CONDICAO` para que cada usuário leia e grave apenas os próprios itens?",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": [\n        \"dynamodb:GetItem\",\n        \"dynamodb:Query\",\n        \"dynamodb:PutItem\",\n        \"dynamodb:UpdateItem\"\n      ],\n      \"Resource\": \"arn:aws:dynamodb:sa-east-1:111122223333:table/Anotacoes\",\n      \"Condition\": {\n        \"ForAllValues:StringEquals\": {\n          \"CHAVE_DE_CONDICAO\": [\"${cognito-identity.amazonaws.com:sub}\"]\n        }\n      }\n    }\n  ]\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "`dynamodb:LeadingKeys`",
+        "explanation": "Correta. `dynamodb:LeadingKeys` representa o valor da partition key dos itens da requisição. Com `ForAllValues:StringEquals` e a variável `${cognito-identity.amazonaws.com:sub}`, a política só permite operações em itens cuja partition key é o identity ID de quem chama. A documentação atual recomenda acrescentar também uma condição `Null` com `dynamodb:LeadingKeys` igual a `false`: `ForAllValues` resulta em verdadeiro quando a chave não está na requisição, como em um `Scan`, ação que esta política não libera."
+      },
+      {
+        "key": "B",
+        "text": "`dynamodb:Attributes`",
+        "explanation": "Incorreta. `dynamodb:Attributes` lista os atributos de nível superior acessados pela requisição. Serve para liberar ou esconder atributos (colunas), não para limitar quais itens o usuário alcança."
+      },
+      {
+        "key": "C",
+        "text": "`dynamodb:Select`",
+        "explanation": "Incorreta. `dynamodb:Select` representa o parâmetro `Select` da requisição, por exemplo para exigir `SPECIFIC_ATTRIBUTES`. Ele complementa restrições de atributos e não compara a partition key com a identidade do usuário."
+      },
+      {
+        "key": "D",
+        "text": "`dynamodb:ReturnValues`",
+        "explanation": "Incorreta. `dynamodb:ReturnValues` representa o parâmetro `ReturnValues` da requisição e é usado para impedir que uma gravação devolva o item inteiro. Não restringe o acesso aos itens do próprio usuário."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'partition key' + 'apenas os próprios itens' → `dynamodb:LeadingKeys`",
+    "reference": "Using IAM policy conditions for fine-grained access control — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/specifying-conditions.html"
+  },
+  {
+    "id": "d2-007",
+    "domain": 2,
+    "skill": "2.1.5",
+    "topic": "Cognito e federação",
+    "type": "single",
+    "question": "Uma single-page application obtém credenciais temporárias da AWS em um identity pool do Amazon Cognito. Os métodos de uma REST API do Amazon API Gateway estão configurados com o tipo de autorização `AWS_IAM`. O que a aplicação e o perfil dos usuários autenticados precisam ter para que as chamadas à API sejam aceitas?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Enviar o ID token do usuário no cabeçalho `Authorization` de cada chamada; o perfil deve permitir `execute-api:Invoke`.",
+        "explanation": "Incorreta. Enviar o ID token em `Authorization` é o que um authorizer do tipo `COGNITO_USER_POOLS` espera. Com `AWS_IAM`, o API Gateway procura uma assinatura feita com credenciais da AWS e rejeita a chamada que traz apenas um JWT."
+      },
+      {
+        "key": "B",
+        "text": "Enviar o identity ID do usuário no cabeçalho `x-api-key` de cada chamada; o perfil deve permitir `apigateway:GET`.",
+        "explanation": "Incorreta. O cabeçalho `x-api-key` carrega uma API key de um plano de uso, que mede e limita consumo e não autentica o chamador. Já `apigateway:GET` é permissão da API de gerenciamento do API Gateway, não da execução dos métodos."
+      },
+      {
+        "key": "C",
+        "text": "Enviar o session token no cabeçalho `X-Amz-Security-Token`, sem assinatura; o perfil deve permitir `execute-api:Invoke`.",
+        "explanation": "Incorreta. O session token acompanha a requisição quando as credenciais são temporárias, mas não substitui a assinatura. Sem a assinatura calculada com a secret key, o API Gateway não consegue autenticar quem chama."
+      },
+      {
+        "key": "D",
+        "text": "Assinar cada chamada com Signature Version 4 usando as credenciais temporárias; o perfil deve permitir `execute-api:Invoke`.",
+        "explanation": "Correta. Com `AWS_IAM`, o cliente assina a requisição com Signature Version 4 usando as credenciais recebidas do identity pool, e o API Gateway autoriza a chamada se a política do perfil permitir `execute-api:Invoke` no ARN do método."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'credenciais temporárias da AWS' + 'tipo de autorização' → assinatura SigV4 e `execute-api:Invoke`",
+    "reference": "Control access to a REST API with IAM permissions — https://docs.aws.amazon.com/apigateway/latest/developerguide/permissions.html"
+  },
+  {
+    "id": "d2-008",
+    "domain": 2,
+    "skill": "2.1.4",
+    "topic": "Acesso temporário a objetos",
+    "type": "single",
+    "question": "Uma função Lambda gera, com o código abaixo, um link de download que é enviado por e-mail aos clientes e deveria valer por 7 dias. Os clientes que abrem o link no dia seguinte recebem HTTP 403, embora o objeto exista e o link funcione logo depois de gerado. Qual é a causa mais provável?",
+    "code": {
+      "lang": "python",
+      "text": "import boto3\n\ns3 = boto3.client(\"s3\")\n\ndef handler(event, context):\n    url = s3.generate_presigned_url(\n        \"get_object\",\n        Params={\"Bucket\": \"relatorios-fiscais\", \"Key\": event[\"key\"]},\n        ExpiresIn=604800,\n    )\n    return {\"url\": url}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "O valor de `ExpiresIn` passa do máximo de 12 horas aceito pelo SDK com Signature Version 4 e é reduzido a esse limite.",
+        "explanation": "Incorreta. O limite de 12 horas vale para URLs criadas pelo console do S3. Pela AWS CLI e pelos SDKs, o prazo pode chegar a 7 dias (604.800 segundos), então o valor usado no código é aceito."
+      },
+      {
+        "key": "B",
+        "text": "A URL foi assinada com as credenciais temporárias do perfil de execução e perde a validade assim que elas expiram.",
+        "explanation": "Correta. Dentro do Lambda, o cliente do SDK assina com as credenciais temporárias do perfil de execução. Uma presigned URL assinada com credenciais temporárias expira junto com elas, mesmo que `ExpiresIn` peça mais tempo. Para links de 7 dias é preciso assinar com credenciais de longa duração ou gerar o link no momento do download."
+      },
+      {
+        "key": "C",
+        "text": "Uma presigned URL do S3 só pode ser usada uma vez, e o teste feito logo após a geração consumiu o link do cliente.",
+        "explanation": "Incorreta. A presigned URL pode ser usada várias vezes enquanto estiver válida; o S3 não a invalida no primeiro acesso. O teste inicial não explica a falha do dia seguinte."
+      },
+      {
+        "key": "D",
+        "text": "A política do bucket não permite `s3:GetObject` a principais anônimos, exigência para links com mais de 24 horas.",
+        "explanation": "Incorreta. A presigned URL carrega a assinatura de quem a gerou, e o S3 avalia as permissões desse principal. Não é preciso liberar leitura anônima no bucket, e não existe regra ligada a 24 horas."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'deveria valer por 7 dias' + 'no dia seguinte' → URL assinada com credenciais temporárias, que expiraram",
+    "reference": "Download and upload objects with presigned URLs — https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html"
+  },
+  {
+    "id": "d2-009",
+    "domain": 2,
+    "skill": "2.1.4",
+    "topic": "Acesso temporário a objetos",
+    "type": "multiple",
+    "question": "Uma plataforma de cursos entrega vídeos em HLS, com centenas de segmentos por aula, a partir de um bucket do Amazon S3 atrás de uma distribuição do Amazon CloudFront. Somente assinantes autenticados podem assistir, as URLs que o player já usa não podem mudar e ninguém deve conseguir baixar os arquivos direto do S3. Quais ações atendem a esses requisitos? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Após o login, emitir signed cookies do CloudFront e exigir um trusted key group no cache behavior dos vídeos.",
+        "explanation": "Correta. Signed cookies são indicados para liberar vários arquivos restritos de uma vez, como todos os segmentos de um vídeo em HLS, e quando as URLs atuais não podem mudar. O navegador envia os cookies em cada requisição, e o CloudFront valida a assinatura com as chaves do trusted key group."
+      },
+      {
+        "key": "B",
+        "text": "Após o login, gerar uma signed URL do CloudFront para cada segmento e reescrever as playlists com essas URLs.",
+        "explanation": "Incorreta. Signed URLs servem melhor para restringir arquivos individuais. Aqui seria preciso assinar centenas de URLs por aula e alterar as playlists, o que muda as URLs que o player já usa."
+      },
+      {
+        "key": "C",
+        "text": "Após o login, gerar presigned URLs do S3 para os segmentos e entregá-las ao player no lugar das URLs atuais.",
+        "explanation": "Incorreta. Presigned URLs do S3 apontam para o bucket, não para a distribuição: o player baixaria direto do S3, com URLs diferentes das atuais, contrariando dois requisitos."
+      },
+      {
+        "key": "D",
+        "text": "Configurar origin access control (OAC) e uma política de bucket que só permita a distribuição do CloudFront.",
+        "explanation": "Correta. Com OAC, o CloudFront assina as requisições à origem, e a política do bucket permite apenas o principal de serviço `cloudfront.amazonaws.com` em nome daquela distribuição. O bucket deixa de responder a acessos diretos."
+      },
+      {
+        "key": "E",
+        "text": "Manter os objetos públicos e negar, na política de bucket, requisições sem o cabeçalho `Referer` do site.",
+        "explanation": "Incorreta. O cabeçalho `Referer` é informado pelo cliente e pode ser forjado. Os objetos continuariam acessíveis direto no S3 para quem enviasse o cabeçalho esperado, e não haveria vínculo com a assinatura do usuário."
+      }
+    ],
+    "correct": [
+      "A",
+      "D"
+    ],
+    "trigger": "'centenas de segmentos' + 'não podem mudar' + 'direto do S3' → signed cookies do CloudFront e OAC",
+    "reference": "Decide to use signed URLs or signed cookies — https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html · Restrict access to an Amazon S3 origin — https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html"
+  },
+  {
+    "id": "d2-010",
+    "domain": 2,
+    "skill": "2.2.1",
+    "topic": "KMS e criptografia",
+    "type": "multiple",
+    "question": "Um bucket do Amazon S3 guarda extratos de clientes enviados por várias aplicações. Uma auditoria exige que os objetos novos sejam criptografados em repouso com uma chave cuja política de acesso e rotação a empresa controle, e que qualquer requisição feita sem TLS seja rejeitada. O código de upload das aplicações não pode ser alterado. Quais ações atendem aos requisitos? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Manter a criptografia padrão SSE-S3 do bucket e habilitar o versionamento dos objetos.",
+        "explanation": "Incorreta. Com SSE-S3 os objetos são criptografados, mas as chaves são gerenciadas pelo próprio S3: a empresa não define política de chave nem rotação. O versionamento protege contra sobrescrita e exclusão, não trata de criptografia."
+      },
+      {
+        "key": "B",
+        "text": "Definir a criptografia padrão do bucket como SSE-KMS com uma chave gerenciada pelo cliente.",
+        "explanation": "Correta. A criptografia padrão é aplicada pelo S3 aos objetos novos sem mudar o código de upload, e uma chave do KMS gerenciada pelo cliente dá à empresa o controle da política da chave e da rotação. As aplicações só precisam de permissão para usar a chave."
+      },
+      {
+        "key": "C",
+        "text": "Desbloquear o SSE-C no bucket e fornecer uma chave própria em cada requisição de upload.",
+        "explanation": "Incorreta. No SSE-C a aplicação envia a chave em toda requisição de leitura e gravação, o que obriga a alterar o código de upload e a gerenciar as chaves fora da AWS. Além disso, o SSE-C vem bloqueado por padrão em buckets novos."
+      },
+      {
+        "key": "D",
+        "text": "Criar um gateway endpoint da VPC para o S3 e rotear por ele o tráfego das aplicações.",
+        "explanation": "Incorreta. O gateway endpoint dá um caminho privado da VPC até o S3, mas não obriga o uso de TLS nem impede requisições HTTP vindas de outros caminhos. O requisito é rejeitar toda requisição sem TLS."
+      },
+      {
+        "key": "E",
+        "text": "Adicionar à política do bucket um `Deny` para requisições com `aws:SecureTransport` igual a `false`.",
+        "explanation": "Correta. A chave de condição `aws:SecureTransport` indica se a requisição chegou por HTTPS. Um `Deny` explícito quando ela é `false` faz o S3 rejeitar qualquer acesso por HTTP, seja qual for a permissão de quem chama."
+      }
+    ],
+    "correct": [
+      "B",
+      "E"
+    ],
+    "trigger": "'a empresa controle' + 'sem TLS' → SSE-KMS com chave gerenciada pelo cliente e `Deny` com `aws:SecureTransport`",
+    "reference": "Security best practices for Amazon S3 — https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html"
+  },
+  {
+    "id": "d2-011",
+    "domain": 2,
+    "skill": "2.2.3",
+    "topic": "KMS e criptografia",
+    "type": "single",
+    "question": "Uma clínica envia laudos de exames para um bucket do Amazon S3. A norma interna exige que cada arquivo seja criptografado antes de sair da aplicação, de modo que o S3 nunca receba o conteúdo em texto claro, e que a chave mestra fique no AWS KMS. Qual abordagem atende a esses requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Enviar os arquivos com SSE-KMS, indicando em cada upload uma chave do KMS gerenciada pelo cliente.",
+        "explanation": "Incorreta. SSE-KMS é criptografia do lado do servidor: a aplicação envia o conteúdo em texto claro (protegido apenas pelo TLS no trânsito) e o S3 o criptografa ao gravar. O requisito é que o S3 nunca receba o texto claro."
+      },
+      {
+        "key": "B",
+        "text": "Enviar os arquivos com DSSE-KMS, que aplica duas camadas de criptografia com chaves do AWS KMS.",
+        "explanation": "Incorreta. DSSE-KMS aplica duas camadas de criptografia, mas as duas são feitas pelo S3, no servidor. O conteúdo ainda chega ao serviço em texto claro, o que a norma interna proíbe."
+      },
+      {
+        "key": "C",
+        "text": "Enviar os arquivos com SSE-C, fornecendo em cada requisição uma chave gerada pela própria aplicação.",
+        "explanation": "Incorreta. No SSE-C a chave é do cliente, mas quem criptografa é o S3: a aplicação envia o conteúdo em texto claro junto com a chave em cada requisição. Além disso, a chave não fica no AWS KMS, como o cenário exige."
+      },
+      {
+        "key": "D",
+        "text": "Enviar os arquivos com o Amazon S3 Encryption Client, usando uma chave do KMS como wrapping key.",
+        "explanation": "Correta. O Amazon S3 Encryption Client criptografa cada objeto localmente, com uma data key única, antes do `PutObject`; o S3 recebe o objeto já cifrado e não participa da criptografia. A chave do KMS protege as data keys, o que mantém a chave mestra no AWS KMS."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'antes de sair da aplicação' + 'nunca receba o conteúdo em texto claro' → criptografia do lado do cliente com o Amazon S3 Encryption Client",
+    "reference": "Protecting data by using client-side encryption — https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingClientSideEncryption.html"
+  },
+  {
+    "id": "d2-012",
+    "domain": 2,
+    "skill": "2.2.4",
+    "topic": "KMS e criptografia",
+    "type": "single",
+    "question": "Um serviço em contêiner precisa criptografar localmente arquivos de cerca de 200 MB antes de gravá-los em um sistema de arquivos compartilhado. A chave usada deve ser protegida por uma chave simétrica do AWS KMS, e o conteúdo dos arquivos não pode ser enviado ao KMS. Qual sequência o desenvolvedor deve implementar?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Chamar `Encrypt` para cada bloco de 4.096 bytes do arquivo e gravar em sequência os blocos cifrados que o KMS devolver.",
+        "explanation": "Incorreta. `Encrypt` aceita até 4.096 bytes de texto claro e serve para dados pequenos, como uma senha. Dividir o arquivo em blocos enviaria todo o conteúdo ao KMS, o que o cenário proíbe, com dezenas de milhares de chamadas por arquivo."
+      },
+      {
+        "key": "B",
+        "text": "Chamar `GenerateRandom` para obter 32 bytes, cifrar o arquivo com eles e gravar esses bytes ao lado do arquivo cifrado.",
+        "explanation": "Incorreta. `GenerateRandom` devolve apenas bytes aleatórios, sem nenhuma cópia protegida por uma chave do KMS. Gravar esses bytes em texto claro ao lado do arquivo deixa a chave exposta a quem acessar o sistema de arquivos."
+      },
+      {
+        "key": "C",
+        "text": "Chamar `GenerateDataKey`, cifrar o arquivo com a chave em texto claro e gravar a cópia cifrada da chave com o arquivo.",
+        "explanation": "Correta. `GenerateDataKey` devolve uma data key em texto claro e uma cópia dela criptografada pela chave do KMS. O serviço cifra o arquivo localmente com a chave em texto claro, apaga-a da memória e guarda só a cópia cifrada; para ler, chama `Decrypt` sobre essa cópia. O conteúdo do arquivo nunca vai ao KMS."
+      },
+      {
+        "key": "D",
+        "text": "Chamar `GenerateDataKeyWithoutPlaintext`, cifrar o arquivo com a chave devolvida e gravar essa chave com o arquivo.",
+        "explanation": "Incorreta. `GenerateDataKeyWithoutPlaintext` devolve somente a cópia criptografada da data key. Ela não pode ser usada para cifrar o arquivo sem antes passar por `Decrypt`; a operação serve para quem vai precisar da chave só mais tarde."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'arquivos de cerca de 200 MB' + 'não pode ser enviado ao KMS' → envelope encryption com `GenerateDataKey`",
+    "reference": "GenerateDataKey — https://docs.aws.amazon.com/kms/latest/APIReference/API_GenerateDataKey.html"
+  },
+  {
+    "id": "d2-013",
+    "domain": 2,
+    "skill": "2.2.2",
+    "topic": "Certificados e TLS",
+    "type": "single",
+    "question": "Um desenvolvedor solicitou no AWS Certificate Manager (ACM), na região sa-east-1, um certificado público para `loja.exemplo.com.br`. O certificado foi emitido e já é usado em um Application Load Balancer. Ao configurar o mesmo domínio como nome alternativo em uma distribuição do Amazon CloudFront, o certificado não aparece para seleção. Qual é a causa?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Para uso com o CloudFront, o certificado do ACM precisa ser solicitado ou importado na região us-east-1.",
+        "explanation": "Correta. O CloudFront só usa certificados do ACM que estejam na região US East (N. Virginia), us-east-1, seja qual for a região dos demais recursos. O certificado de sa-east-1 continua servindo ao load balancer, e é preciso solicitar outro em us-east-1 para a distribuição."
+      },
+      {
+        "key": "B",
+        "text": "O CloudFront aceita apenas certificados com chave ECDSA, e o ACM emitiu este certificado com chave RSA de 2048 bits.",
+        "explanation": "Incorreta. O CloudFront aceita certificados com pares de chaves RSA e ECDSA, então o tipo de chave não impede a seleção. O que decide se o certificado do ACM aparece para a distribuição é a região em que ele foi solicitado."
+      },
+      {
+        "key": "C",
+        "text": "O CloudFront só lista certificados do ACM validados por e-mail, e este foi validado por um registro DNS.",
+        "explanation": "Incorreta. O método de validação (DNS ou e-mail) só comprova o controle do domínio na emissão. Depois de emitido, o certificado serve aos serviços integrados da mesma forma, qualquer que tenha sido a validação."
+      },
+      {
+        "key": "D",
+        "text": "O certificado só aparece depois que o domínio tiver um registro alias no Route 53 apontando para a distribuição.",
+        "explanation": "Incorreta. O registro alias direciona o tráfego do domínio para a distribuição e é criado depois, em outra etapa. A lista de certificados do CloudFront não depende de registros no Route 53."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'na região sa-east-1' + 'não aparece para seleção' → certificado do ACM para o CloudFront precisa estar em us-east-1",
+    "reference": "Requirements for using SSL/TLS certificates with CloudFront — https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html"
+  },
+  {
+    "id": "d2-014",
+    "domain": 2,
+    "skill": "2.2.5",
+    "topic": "Certificados e TLS",
+    "type": "single",
+    "question": "Uma desenvolvedora vai acessar por SSH instâncias Linux do Amazon EC2 em um ambiente de desenvolvimento. A política da empresa determina que a chave privada seja gerada na estação de trabalho dela, nunca seja criada por terceiros e nunca trafegue pela rede. Como ela deve preparar o par de chaves para as instâncias?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Executar `aws ec2 create-key-pair` com `--key-type ed25519` e salvar o `KeyMaterial` retornado em um arquivo `.pem`.",
+        "explanation": "Incorreta. Com `create-key-pair`, é o Amazon EC2 que gera o par: ele guarda a chave pública e devolve a chave privada na resposta, uma única vez. A chave privada seria criada fora da estação e trafegaria pela rede."
+      },
+      {
+        "key": "B",
+        "text": "Gerar o par com `ssh-keygen` na estação e enviar somente a chave pública ao EC2 com `aws ec2 import-key-pair`.",
+        "explanation": "Correta. O EC2 aceita a importação da chave pública de um par RSA ou ED25519 criado com uma ferramenta de terceiros, como o `ssh-keygen`. A chave privada nasce e permanece na estação; a AWS recebe apenas a chave pública, que é instalada nas instâncias."
+      },
+      {
+        "key": "C",
+        "text": "Gerar o par com `ssh-keygen` no AWS CloudShell e baixar o arquivo da chave privada para a estação de trabalho.",
+        "explanation": "Incorreta. O CloudShell é um ambiente de shell hospedado na AWS. A chave privada seria gerada fora da estação e precisaria ser transferida pela rede, o que viola as duas regras da empresa."
+      },
+      {
+        "key": "D",
+        "text": "Solicitar um certificado público no ACM e usar o certificado emitido como par de chaves ao iniciar as instâncias.",
+        "explanation": "Incorreta. Os certificados do ACM servem para TLS em serviços integrados, como load balancers e o CloudFront. Eles não são pares de chaves do EC2 e não podem ser indicados como chave de acesso SSH ao iniciar uma instância."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'gerada na estação de trabalho dela' + 'nunca trafegue pela rede' → gerar localmente e importar só a chave pública com `import-key-pair`",
+    "reference": "Create a key pair for your Amazon EC2 instance — https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/create-key-pairs.html"
+  },
+  {
+    "id": "d2-015",
+    "domain": 2,
+    "skill": "2.2.7",
+    "topic": "Segredos e dados sensíveis",
+    "type": "multiple",
+    "question": "Uma função Lambda lê de uma variável de ambiente, em texto claro, a senha de um banco Amazon Aurora PostgreSQL. A equipe precisa que a senha seja trocada automaticamente a cada 30 dias sem novo deploy da função e quer evitar uma chamada à API do serviço de segredos em cada invocação. Quais ações atendem a esses requisitos? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Guardar a credencial em um segredo do AWS Secrets Manager com rotação automática configurada.",
+        "explanation": "Correta. O Secrets Manager faz a rotação automática: na data programada, troca a credencial no segredo e no banco. Como a função passa a buscar o valor em tempo de execução, a troca não exige alterar a configuração nem publicar a função de novo."
+      },
+      {
+        "key": "B",
+        "text": "Criptografar a variável de ambiente da função com uma chave do AWS KMS gerenciada pelo cliente.",
+        "explanation": "Incorreta. A chave do KMS protege o valor da variável em repouso, mas a senha continua fixa na configuração da função. Cada troca ainda exigiria atualizar a variável, e nada passa a rotacionar a credencial no banco."
+      },
+      {
+        "key": "C",
+        "text": "Ler o segredo pela AWS Parameters and Secrets Lambda Extension, que mantém um cache local com TTL.",
+        "explanation": "Correta. A extensão atende às leituras por um endpoint HTTP local e guarda o segredo em cache (300 segundos por padrão, ajustável com `SECRETS_MANAGER_TTL`). A função só chama o Secrets Manager quando o cache expira, e passa a usar a senha nova pouco depois de uma rotação."
+      },
+      {
+        "key": "D",
+        "text": "Chamar `GetSecretValue` com o SDK no início do handler, a cada evento que a função receber.",
+        "explanation": "Incorreta. Funciona com a rotação, mas faz uma chamada ao Secrets Manager em toda invocação, com mais latência e custo. É exatamente o que a equipe quer evitar."
+      },
+      {
+        "key": "E",
+        "text": "Mover a senha para um parâmetro `SecureString` do Parameter Store, lido uma vez em cada cold start.",
+        "explanation": "Incorreta. O Parameter Store guarda o valor criptografado, mas não troca a senha no banco; para credenciais com rotação automática, a recomendação é o Secrets Manager. Além disso, ler apenas no cold start deixaria os ambientes já ativos com a senha antiga depois de uma troca."
+      }
+    ],
+    "correct": [
+      "A",
+      "C"
+    ],
+    "trigger": "'trocada automaticamente a cada 30 dias' + 'evitar uma chamada' → Secrets Manager com rotação e extensão do Lambda com cache",
+    "reference": "Use Secrets Manager secrets in Lambda Event Functions — https://docs.aws.amazon.com/lambda/latest/dg/with-secrets-manager.html"
+  },
+  {
+    "id": "d2-016",
+    "domain": 2,
+    "skill": "2.2.6",
+    "topic": "Segredos e dados sensíveis",
+    "type": "single",
+    "question": "Um checkout web atrás do Amazon CloudFront envia por POST um formulário com o número do cartão do cliente. A requisição passa por servidores web, filas e logs até chegar ao serviço de pagamentos, e todo o trajeto já usa HTTPS. A empresa quer que apenas o serviço de pagamentos consiga ler o número do cartão e que os demais componentes vejam só o valor cifrado. Qual solução atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Definir a viewer protocol policy como `HTTPS only` e exigir TLS 1.2 ou superior na conexão do CloudFront com a origem.",
+        "explanation": "Incorreta. HTTPS protege os dados em trânsito entre dois pontos, e o trajeto já o utiliza. Em cada componente a requisição é decifrada, de modo que servidores web, filas e logs continuariam vendo o número do cartão em texto claro."
+      },
+      {
+        "key": "B",
+        "text": "Associar à distribuição uma web ACL do AWS WAF com uma regra que bloqueie corpos de requisição com números de cartão.",
+        "explanation": "Incorreta. O AWS WAF inspeciona requisições para permitir ou bloquear tráfego. Bloquear o corpo com o número do cartão impediria o próprio checkout, e o WAF não cifra campos para os componentes seguintes."
+      },
+      {
+        "key": "C",
+        "text": "Configurar field-level encryption no CloudFront para o campo do cartão e dar a chave privada só ao serviço de pagamentos.",
+        "explanation": "Correta. Com field-level encryption, o CloudFront cifra na borda os campos indicados do POST com uma chave pública, e eles seguem cifrados por toda a aplicação. Só o componente que tem a chave privada correspondente, aqui o serviço de pagamentos, consegue ler o número do cartão."
+      },
+      {
+        "key": "D",
+        "text": "Habilitar criptografia em repouso com chaves do AWS KMS nas filas e nos log groups por onde a requisição passa.",
+        "explanation": "Incorreta. A criptografia em repouso protege o que fica armazenado, mas é transparente para quem tem permissão de ler a fila ou o log group. Os componentes intermediários continuariam recebendo o número do cartão em texto claro."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'apenas o serviço de pagamentos' + 'só o valor cifrado' → field-level encryption do CloudFront",
+    "reference": "Use field-level encryption to help protect sensitive data — https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/field-level-encryption.html"
+  },
+  {
+    "id": "d2-017",
+    "domain": 2,
+    "skill": "2.3.5",
+    "topic": "Segredos e dados sensíveis",
+    "type": "single",
+    "question": "Uma equipe habilitou o model invocation logging do Amazon Bedrock com destino em um log group do CloudWatch Logs. Os prompts registrados trazem e-mails e números de cartão de clientes. Os engenheiros de suporte consultam esse log group no Logs Insights e não podem ver esses dados, mas uma auditora precisa vê-los em investigações. Qual solução exige o menor esforço, sem alterar a aplicação?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Criptografar o log group com uma chave do AWS KMS gerenciada pelo cliente e retirar do suporte o acesso de leitura a ele.",
+        "explanation": "Incorreta. A criptografia do log group protege os dados em repouso, mas é tudo ou nada: quem consulta o log group vê os eventos inteiros. Retirar o acesso deixaria o suporte sem os logs de que precisa, e nada mascararia os e-mails e cartões dentro dos eventos."
+      },
+      {
+        "key": "B",
+        "text": "Desabilitar o model invocation logging e orientar o suporte a usar os eventos de `InvokeModel` do AWS CloudTrail.",
+        "explanation": "Incorreta. Desabilitar o model invocation logging encerra a coleta dos dados de requisição e resposta que a auditora precisa investigar. Os eventos do CloudTrail servem para auditar quem chamou cada operação e não substituem esse registro; o suporte também ficaria sem os logs que consulta hoje."
+      },
+      {
+        "key": "C",
+        "text": "Criar um subscription filter com uma função Lambda que remova os dados e regrave os eventos em outro log group.",
+        "explanation": "Incorreta. Funcionaria, mas exige escrever e manter código de detecção de dados sensíveis, além de duplicar os logs em dois log groups com permissões distintas. Há um recurso nativo do CloudWatch Logs que faz o mascaramento sem código."
+      },
+      {
+        "key": "D",
+        "text": "Criar uma data protection policy no log group para mascarar esses dados e conceder `logs:Unmask` só à auditora.",
+        "explanation": "Correta. A data protection policy usa identificadores de dados gerenciados para detectar e mascarar dados sensíveis em todos os pontos de saída, inclusive no Logs Insights. Só quem tem a permissão `logs:Unmask` vê o valor original. O mascaramento vale para eventos ingeridos depois da criação da política."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'não podem ver esses dados' + 'uma auditora precisa vê-los' → data protection policy no log group e `logs:Unmask`",
+    "reference": "Help protect sensitive log data with masking — https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/mask-sensitive-log-data.html"
+  },
+  {
+    "id": "d2-018",
+    "domain": 2,
+    "skill": "2.3.2",
+    "topic": "Segurança de IA",
+    "type": "multiple",
+    "question": "Um serviço no Amazon ECS com Fargate roda em sub-redes privadas de uma VPC sem internet gateway nem NAT gateway e precisa chamar `InvokeModel` no Amazon Bedrock na região us-east-1. A empresa exige conectividade privada com o serviço e que, por esse caminho, apenas as ações de invocação de modelos sejam permitidas. Quais ações atendem a esses requisitos? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Criar um gateway endpoint da VPC para o Bedrock e incluir a rota correspondente nas tabelas de rotas.",
+        "explanation": "Incorreta. Gateway endpoints existem apenas para o Amazon S3 e o DynamoDB. O Bedrock é acessado de forma privada por endpoints de interface, baseados no AWS PrivateLink."
+      },
+      {
+        "key": "B",
+        "text": "Criar um endpoint da VPC de interface para `com.amazonaws.us-east-1.bedrock-runtime` com DNS privado.",
+        "explanation": "Correta. O endpoint de interface (AWS PrivateLink) do serviço `bedrock-runtime` permite chamar as operações de inferência sem internet gateway, NAT ou IP público. Com o DNS privado habilitado, o SDK continua usando o nome regional padrão do serviço, sem mudança de código."
+      },
+      {
+        "key": "C",
+        "text": "Criar um NAT gateway em uma sub-rede pública nova e liberar a saída HTTPS no security group do serviço.",
+        "explanation": "Incorreta. O NAT gateway depende de um internet gateway e leva as chamadas ao endpoint público do Bedrock. O cenário pede conectividade privada, e o NAT também não limita quais ações da API passam por ele."
+      },
+      {
+        "key": "D",
+        "text": "Anexar ao endpoint uma endpoint policy que permita só `bedrock:InvokeModel` e `bedrock:InvokeModelWithResponseStream`.",
+        "explanation": "Correta. A endpoint policy é uma política baseada em recurso anexada ao endpoint de interface. A política padrão libera acesso total ao Bedrock pelo endpoint; uma política personalizada restringe o que passa por ele às ações de invocação."
+      },
+      {
+        "key": "E",
+        "text": "Associar às chamadas um guardrail com filtro de informações sensíveis para manter os dados na rede privada.",
+        "explanation": "Incorreta. Um guardrail avalia o conteúdo de prompts e respostas, por exemplo para mascarar PII. Ele não altera o caminho de rede das chamadas nem restringe quais ações da API podem ser usadas."
+      }
+    ],
+    "correct": [
+      "B",
+      "D"
+    ],
+    "trigger": "'sem internet gateway nem NAT gateway' + 'apenas as ações de invocação' → endpoint de interface `bedrock-runtime` com endpoint policy",
+    "reference": "Use interface VPC endpoints (AWS PrivateLink) to create a private connection between your VPC and Amazon Bedrock — https://docs.aws.amazon.com/bedrock/latest/userguide/vpc-interface-endpoints.html"
+  },
+  {
+    "id": "d2-019",
+    "domain": 2,
+    "skill": "2.3.3",
+    "topic": "Segurança de IA",
+    "type": "single",
+    "question": "O código abaixo atende um chat de suporte. A equipe de segurança já publicou a versão 3 de um guardrail do Amazon Bedrock, que bloqueia ataques de prompt e mascara PII, e informou o ID ao desenvolvedor. Qual alteração faz com que o guardrail avalie a entrada do usuário e a resposta do modelo nessa chamada?",
+    "code": {
+      "lang": "python",
+      "text": "import boto3\n\nclient = boto3.client(\"bedrock-runtime\")\n\ndef responder(pergunta):\n    return client.converse(\n        modelId=MODEL_ID,\n        messages=[{\"role\": \"user\", \"content\": [{\"text\": pergunta}]}],\n        inferenceConfig={\"maxTokens\": 512},\n    )"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Adicionar `guardrailConfig` à chamada, com o ID em `guardrailIdentifier` e a versão 3 em `guardrailVersion`.",
+        "explanation": "Correta. Na Converse API, o guardrail é aplicado pelo parâmetro `guardrailConfig`, que recebe o ID e a versão do guardrail (e, se desejado, `trace`). Com ele, o Bedrock avalia o prompt e a resposta do modelo com as políticas que a equipe de segurança já definiu."
+      },
+      {
+        "key": "B",
+        "text": "Adicionar um bloco `system` à chamada com o ID e a versão do guardrail, para que o modelo aplique as políticas.",
+        "explanation": "Incorreta. O bloco `system` é apenas texto de instrução para o modelo. Citar o ID ali não aciona o guardrail: nenhuma política de filtro é avaliada pelo serviço, e uma instrução pode ser contornada por um ataque de prompt."
+      },
+      {
+        "key": "C",
+        "text": "Adicionar o ID e a versão do guardrail em `additionalModelRequestFields`, que são repassados ao modelo na chamada.",
+        "explanation": "Incorreta. `additionalModelRequestFields` leva parâmetros de inferência específicos do modelo que não fazem parte dos campos comuns da Converse API. O guardrail não é configurado por esse campo."
+      },
+      {
+        "key": "D",
+        "text": "Chamar `create_guardrail` no cliente `bedrock` antes de cada `converse`, repetindo as políticas definidas pela equipe.",
+        "explanation": "Incorreta. `create_guardrail` cria um guardrail novo a cada chamada, mas não o aplica a nenhuma inferência. O guardrail já existe e só precisa ser referenciado na requisição."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'já publicou a versão 3' + 'avalie a entrada do usuário e a resposta do modelo' → `guardrailConfig` na chamada `converse`",
+    "reference": "Include a guardrail with the Converse API — https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-converse-api.html"
+  },
+  {
+    "id": "d2-020",
+    "domain": 2,
+    "skill": "2.3.4",
+    "topic": "Segurança de IA",
+    "type": "single",
+    "question": "Um agente configurado no harness do Amazon Bedrock AgentCore atende clientes de um serviço por assinatura e tem uma ferramenta `cancelarAssinatura`. O agente também lê e-mails recebidos pela central de suporte, que podem conter instruções maliciosas. A empresa quer que o cancelamento só seja executado depois do consentimento explícito do cliente na conversa, mesmo que o modelo seja induzido a chamar a ferramenta. Qual solução atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Incluir no system prompt do harness a regra de pedir a confirmação do cliente antes de chamar `cancelarAssinatura`.",
+        "explanation": "Incorreta. O system prompt orienta o modelo, mas não é um controle garantido: um texto malicioso lido de um e-mail pode levar o agente a ignorar a regra e chamar a ferramenta sem perguntar."
+      },
+      {
+        "key": "B",
+        "text": "Definir `cancelarAssinatura` como ferramenta do tipo `inline_function` e executá-la na aplicação só após a confirmação do cliente.",
+        "explanation": "Correta. Uma ferramenta `inline_function` é executada no código da aplicação, não pelo harness: quando o modelo a chama, o harness pausa e devolve a chamada, encerrando o turno com `stopReason` igual a `tool_use`. A aplicação pergunta ao cliente, só executa o cancelamento se ele confirmar e devolve o `toolResult` na mesma sessão. É o padrão que a documentação indica para aprovações human-in-the-loop. No Amazon Bedrock Agents Classic, que não aceita mais novos cadastros, o recurso equivalente é a user confirmation do action group."
+      },
+      {
+        "key": "C",
+        "text": "Configurar um hook `beforeToolCall` com destino em um tópico do Amazon SNS que avise o cliente antes de cada cancelamento.",
+        "explanation": "Incorreta. Um hook com destino no Amazon SNS é apenas notificação: a publicação não bloqueia o loop do agente nem devolve uma decisão, o que só um destino do AWS Lambda consegue fazer. A ferramenta seria executada sem esperar a resposta do cliente."
+      },
+      {
+        "key": "D",
+        "text": "Expor a ferramenta por um AgentCore Gateway e criar no Policy uma regra que só permita cancelar a assinatura do próprio cliente.",
+        "explanation": "Incorreta. O Policy in AgentCore intercepta as chamadas de ferramenta que passam pelo Gateway e as permite ou nega de forma determinística, conforme a identidade e os parâmetros da chamada. Essa regra limita qual assinatura pode ser cancelada, mas não cria uma etapa de consentimento: uma chamada induzida por um e-mail malicioso para a assinatura do próprio cliente seria permitida."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'consentimento explícito do cliente' + 'mesmo que o modelo seja induzido' → ferramenta `inline_function`: o harness pausa e a aplicação executa só após a confirmação",
+    "reference": "Tools — https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-tools.html"
+  },
+  {
+    "id": "d2-021",
+    "domain": 2,
+    "skill": "2.1.7",
+    "topic": "IAM e STS",
+    "type": "single",
+    "question": "A Finlytica, um SaaS de análise de custos, atende centenas de clientes a partir da própria conta da AWS (`999988887777`) e assume, em cada conta cliente, um perfil do IAM criado pelo cliente. Uma equipe criou o perfil com a política de confiança abaixo. A revisão de segurança apontou que outro cliente da Finlytica, ao informar o ARN deste perfil no cadastro dele, poderia fazer o SaaS ler os dados da equipe. O que deve ser acrescentado à política de confiança?",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Principal\": { \"AWS\": \"arn:aws:iam::999988887777:root\" },\n      \"Action\": \"sts:AssumeRole\"\n    }\n  ]\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Uma condição `StringEquals` em `aws:PrincipalOrgID` com o ID da organização do AWS Organizations à qual a conta da equipe pertence.",
+        "explanation": "Incorreta. `aws:PrincipalOrgID` só deixa passar principais de contas que pertencem à organização indicada. A conta da Finlytica não faz parte da organização da equipe, então a condição bloquearia o próprio SaaS em vez de separar um cliente do outro."
+      },
+      {
+        "key": "B",
+        "text": "Uma condição `IpAddress` em `aws:SourceIp` com a faixa de endereços IP públicos de onde partem as chamadas da Finlytica.",
+        "explanation": "Incorreta. `aws:SourceIp` restringe a origem de rede da chamada. Como a Finlytica faz as chamadas de todos os clientes a partir da mesma infraestrutura, o pedido feito em nome do outro cliente sairia da mesma faixa de IP e seria aceito."
+      },
+      {
+        "key": "C",
+        "text": "Uma condição `StringEquals` em `sts:ExternalId` com o identificador único que a Finlytica gerou para a conta desta equipe.",
+        "explanation": "Correta. O external ID resolve o problema do confused deputy entre contas: a Finlytica gera um valor único por cliente e o envia no `AssumeRole`. Com a condição na política de confiança, o perfil só é assumido quando o SaaS está atuando em nome deste cliente; o outro cliente tem outro valor e a chamada falha."
+      },
+      {
+        "key": "D",
+        "text": "Uma condição `Bool` em `aws:MultiFactorAuthPresent` igual a `true` para todas as chamadas de `sts:AssumeRole` que a Finlytica fizer.",
+        "explanation": "Incorreta. Essa chave exige que quem assume o perfil tenha se autenticado com MFA, o que serve para pessoas, não para um serviço automatizado. Além disso, ela não diz em nome de qual cliente a Finlytica está agindo, que é a falha apontada."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'centenas de clientes' + 'outro cliente da Finlytica' + 'política de confiança' → condição `sts:ExternalId` com valor único por cliente (confused deputy)",
+    "reference": "The confused deputy problem — https://docs.aws.amazon.com/IAM/latest/UserGuide/confused-deputy.html"
+  },
+  {
+    "id": "d2-022",
+    "domain": 2,
+    "skill": "2.1.2",
+    "topic": "IAM e STS",
+    "type": "multiple",
+    "question": "Uma equipe quer que a ação `dynamodb:DeleteTable` só seja aceita de quem se autenticou com MFA, inclusive quando os desenvolvedores usam a AWS CLI com as chaves de acesso de longa duração dos seus usuários do IAM. Cada usuário já tem um dispositivo MFA virtual atribuído e uma política que permite as ações do DynamoDB. Quais duas medidas, juntas, atendem ao requisito? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Acrescentar uma declaração `Deny` para `dynamodb:DeleteTable` com a condição `Bool` em `aws:MultiFactorAuthPresent` igual a `false`.",
+        "explanation": "Incorreta. A chave `aws:MultiFactorAuthPresent` não existe em requisições feitas com credenciais de longa duração. Com o operador `Bool` simples, a condição não casa quando a chave está ausente, o `Deny` não se aplica e a chamada da CLI com as chaves de acesso continua passando sem MFA."
+      },
+      {
+        "key": "B",
+        "text": "Antes de excluir, chamar `aws sts get-session-token` com `--serial-number` e `--token-code` e usar as credenciais temporárias devolvidas.",
+        "explanation": "Correta. O `GetSessionToken` com o número de série do dispositivo e o código TOTP devolve credenciais temporárias que carregam a informação de MFA. É com elas que o desenvolvedor consegue chamar pela CLI uma operação protegida por condição de MFA."
+      },
+      {
+        "key": "C",
+        "text": "Antes de excluir, chamar `aws sts get-session-token` apenas com `--duration-seconds 900` e usar as credenciais temporárias devolvidas.",
+        "explanation": "Incorreta. Sem `--serial-number` e `--token-code`, o `GetSessionToken` devolve credenciais temporárias que não carregam autenticação por MFA. A exclusão feita com elas continuaria sem MFA e seria negada pela política."
+      },
+      {
+        "key": "D",
+        "text": "Acrescentar uma declaração `Deny` para `dynamodb:DeleteTable` com a condição `BoolIfExists` em `aws:MultiFactorAuthPresent` igual a `false`.",
+        "explanation": "Correta. Com `BoolIfExists`, o `Deny` vale tanto para credenciais temporárias sem MFA quanto para chaves de acesso de longa duração, em que a chave de condição nem aparece. É a combinação que a documentação recomenda para negar tudo o que não foi autenticado com MFA."
+      },
+      {
+        "key": "E",
+        "text": "Antes de excluir, chamar `aws sts get-caller-identity` com o perfil do usuário para vincular o dispositivo MFA à sessão da CLI.",
+        "explanation": "Incorreta. O `GetCallerIdentity` só devolve a conta, o ARN e o ID de quem está chamando. Ele não recebe código de MFA nem altera as credenciais em uso, então a exclusão seguiria sendo feita com as chaves de longa duração."
+      }
+    ],
+    "correct": [
+      "B",
+      "D"
+    ],
+    "trigger": "'só seja aceita de quem se autenticou com MFA' + 'chaves de acesso de longa duração' → `Deny` com `BoolIfExists` em `aws:MultiFactorAuthPresent` + `GetSessionToken` com número de série e código",
+    "reference": "AWS: Allows MFA-authenticated IAM users to manage their own credentials on the Security credentials page — https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_examples_aws_my-sec-creds-self-manage.html"
+  },
+  {
+    "id": "d2-023",
+    "domain": 2,
+    "skill": "2.1.1",
+    "topic": "Cognito e federação",
+    "type": "single",
+    "question": "Uma aplicação web autentica os usuários em um user pool do Amazon Cognito, e o back-end valida os tokens JWT emitidos por ele. Um novo cliente corporativo exige que seus funcionários entrem com as credenciais do provedor de identidade SAML 2.0 da própria empresa, sem criar senhas novas. A equipe quer que o back-end continue validando um único formato de token, com a menor mudança de código. Qual solução atende a esses requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Cadastrar o provedor SAML no IAM e fazer a aplicação chamar `AssumeRoleWithSAML` com a asserção de cada funcionário do cliente.",
+        "explanation": "Incorreta. `AssumeRoleWithSAML` troca a asserção por credenciais temporárias da AWS, que servem para chamar serviços da AWS. O back-end não receberia um JWT do user pool e teria de ganhar outra forma de identificar o usuário."
+      },
+      {
+        "key": "B",
+        "text": "Adicionar o provedor SAML ao user pool, mapear os atributos da asserção e habilitar o provedor no app client da aplicação.",
+        "explanation": "Correta. O user pool atua como ponte: para o provedor da empresa ele é o service provider, lê a asserção SAML, cria o perfil do usuário federado e emite os mesmos tokens de ID, de acesso e de atualização. O back-end continua validando só tokens do user pool, e os funcionários usam as credenciais corporativas."
+      },
+      {
+        "key": "C",
+        "text": "Adicionar o provedor SAML a um identity pool do Cognito e enviar ao back-end as credenciais temporárias obtidas pelo navegador.",
+        "explanation": "Incorreta. Um identity pool troca a asserção SAML por credenciais temporárias da AWS ligadas a um perfil do IAM. Ele não emite tokens do user pool, então o back-end passaria a lidar com um segundo tipo de prova de identidade."
+      },
+      {
+        "key": "D",
+        "text": "Importar os funcionários do cliente para o user pool com um arquivo CSV e exigir a definição de senha no primeiro acesso.",
+        "explanation": "Incorreta. A importação por CSV cria usuários locais no user pool, que precisam definir uma senha própria. O token continuaria único, mas o requisito de entrar com as credenciais do provedor da empresa, sem senha nova, não seria atendido."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'provedor de identidade SAML 2.0 da própria empresa' + 'um único formato de token' → provedor SAML federado no user pool, que emite os tokens",
+    "reference": "User pool sign-in with third party identity providers — https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-identity-federation.html"
+  },
+  {
+    "id": "d2-024",
+    "domain": 2,
+    "skill": "2.1.4",
+    "topic": "Acesso temporário a objetos",
+    "type": "single",
+    "question": "Um portal de laudos recebe exames em vídeo de centenas de megabytes. Hoje o navegador envia o arquivo a uma API do API Gateway integrada a uma função do Lambda, que grava no S3, e os envios maiores falham por excederem o limite de payload. Os usuários se autenticam no sistema próprio do portal, e o navegador não pode receber credenciais da AWS. Cada envio deve poder gravar apenas a chave escolhida pelo back-end e por poucos minutos. Qual solução atende aos requisitos com a menor mudança?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Fazer a função devolver um presigned URL de `PutObject` da chave escolhida, com expiração curta, para o navegador enviar direto ao S3.",
+        "explanation": "Correta. O presigned URL de upload permite gravar um objeto sem que a outra parte tenha credenciais ou permissões da AWS: vale para a chave definida na geração, expira no prazo indicado e é limitado pelas permissões de quem o gerou. O vídeo deixa de passar pela API e pela função."
+      },
+      {
+        "key": "B",
+        "text": "Criar um identity pool do Cognito com acesso de convidado e conceder ao perfil não autenticado `s3:PutObject` no prefixo de envios do bucket.",
+        "explanation": "Incorreta. O acesso de convidado entrega credenciais temporárias da AWS ao navegador de qualquer visitante, e a permissão valeria para o prefixo inteiro, não só para a chave escolhida pelo back-end. O requisito de não entregar credenciais ao navegador é violado."
+      },
+      {
+        "key": "C",
+        "text": "Aumentar a memória e o timeout da função e passar a enviar o vídeo codificado em Base64 no corpo da requisição feita à API.",
+        "explanation": "Incorreta. Memória e timeout não alteram o limite de tamanho do payload da requisição, e a codificação em Base64 ainda aumenta o volume enviado. Os envios grandes continuariam falhando."
+      },
+      {
+        "key": "D",
+        "text": "Habilitar o S3 Transfer Acceleration no bucket e fazer a função gravar o vídeo pelo endpoint acelerado em vez do endpoint regional.",
+        "explanation": "Incorreta. O Transfer Acceleration acelera a transferência entre clientes distantes e o bucket. O vídeo continuaria atravessando a API e a função antes de chegar ao S3, e o limite de payload seguiria sendo atingido."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'excederem o limite de payload' + 'não pode receber credenciais da AWS' + 'apenas a chave escolhida pelo back-end' → presigned URL de `PutObject` com upload direto ao S3",
+    "reference": "Uploading objects with presigned URLs — https://docs.aws.amazon.com/AmazonS3/latest/userguide/PresignedUrlUploadObject.html"
+  },
+  {
+    "id": "d2-025",
+    "domain": 2,
+    "skill": "2.2.4",
+    "topic": "KMS e criptografia",
+    "type": "single",
+    "question": "Um serviço usa o código abaixo com uma chave simétrica do AWS KMS. A função `proteger` funciona, mas toda chamada a `revelar` falha com `InvalidCiphertextException`. O perfil de execução tem `kms:Encrypt` e `kms:Decrypt` na chave, e o blob é gravado e lido do banco sem nenhuma alteração. Qual é a causa da falha?",
+    "code": {
+      "lang": "python",
+      "text": "kms = boto3.client(\"kms\")\n\ndef proteger(cpf, id_cliente):\n    r = kms.encrypt(\n        KeyId=\"alias/cadastro\",\n        Plaintext=cpf.encode(),\n        EncryptionContext={\"cliente\": id_cliente},\n    )\n    return r[\"CiphertextBlob\"]\n\ndef revelar(blob):\n    r = kms.decrypt(CiphertextBlob=blob, KeyId=\"alias/cadastro\")\n    return r[\"Plaintext\"].decode()"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "O `decrypt` recebe um alias em `KeyId`, e a descriptografia com chave simétrica só aceita o ARN completo da chave usada no `encrypt`.",
+        "explanation": "Incorreta. O parâmetro `KeyId` do `Decrypt` aceita ID da chave, ARN da chave, nome do alias ou ARN do alias, e para chaves simétricas ele é até opcional, porque o KMS lê a chave nos metadados do blob. O alias não causa a falha."
+      },
+      {
+        "key": "B",
+        "text": "O `encrypt` devolve o blob codificado em Base64, e o código precisa decodificá-lo antes de entregá-lo ao parâmetro `CiphertextBlob`.",
+        "explanation": "Incorreta. No SDK, o `CiphertextBlob` é devolvido e recebido como bytes; a codificação em Base64 é tratada pelo próprio SDK. O cuidado com Base64 aparece na AWS CLI, não neste código, e o enunciado diz que o blob não foi alterado."
+      },
+      {
+        "key": "C",
+        "text": "O perfil de execução precisa também de `kms:GenerateDataKey`, porque o `decrypt` gera uma chave de dados para conseguir abrir o blob.",
+        "explanation": "Incorreta. O `Decrypt` exige apenas `kms:Decrypt` e não gera chave de dados. Além disso, falta de permissão produz erro de acesso negado, não `InvalidCiphertextException`."
+      },
+      {
+        "key": "D",
+        "text": "O `decrypt` omite o `EncryptionContext` usado no `encrypt`, e esse contexto fica vinculado ao texto cifrado como um dado autenticado.",
+        "explanation": "Correta. O contexto de criptografia é usado como dado autenticado adicional e fica vinculado criptograficamente ao texto cifrado: para descriptografar é preciso informar exatamente o mesmo contexto, com as mesmas maiúsculas e minúsculas. Sem ele, o KMS rejeita a chamada com `InvalidCiphertextException`."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'InvalidCiphertextException' + 'sem nenhuma alteração' → `decrypt` sem o mesmo `EncryptionContext` do `encrypt`",
+    "reference": "Decrypt — https://docs.aws.amazon.com/kms/latest/APIReference/API_Decrypt.html"
+  },
+  {
+    "id": "d2-026",
+    "domain": 2,
+    "skill": "2.2.2",
+    "topic": "Certificados e TLS",
+    "type": "multiple",
+    "question": "Uma API REST Regional do API Gateway, publicada no domínio personalizado `api.parceiros.example.com`, deve aceitar apenas chamadas de sistemas parceiros que apresentem um certificado de cliente emitido pela CA Privada da AWS da empresa. A equipe não quer escrever código de validação de certificados nem deixar outro caminho de entrada para a API. Quais duas ações atendem ao requisito? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Desabilitar o endpoint `execute-api` padrão da API, de modo que ela só responda pelo domínio personalizado.",
+        "explanation": "Correta. Por padrão, a API continua acessível pelo endpoint `execute-api`, que não exige o certificado de cliente. Desabilitá-lo garante que os clientes só cheguem à API pelo domínio personalizado com TLS mútuo."
+      },
+      {
+        "key": "B",
+        "text": "Gerar um certificado de cliente SSL no API Gateway e associá-lo ao estágio de produção da API.",
+        "explanation": "Incorreta. O certificado gerado pelo API Gateway serve para o caminho inverso: o back-end HTTP usa a chave pública dele para confirmar que a requisição veio do API Gateway. Ele não valida o certificado apresentado por quem chama a API."
+      },
+      {
+        "key": "C",
+        "text": "Importar o certificado raiz da CA no ACM e usá-lo como certificado do servidor no domínio personalizado.",
+        "explanation": "Incorreta. O certificado do servidor no domínio personalizado prova aos clientes a identidade da API e precisa corresponder ao nome do domínio. Ele não faz o API Gateway exigir nem validar um certificado apresentado pelo cliente."
+      },
+      {
+        "key": "D",
+        "text": "Enviar a um bucket do S3 um truststore `.pem` com a cadeia da CA e ativar o TLS mútuo no domínio personalizado.",
+        "explanation": "Correta. O TLS mútuo do API Gateway é configurado no domínio personalizado Regional com um truststore em arquivo `.pem` no S3, contendo a cadeia de confiança da CA, que pode ser pública ou privada. O API Gateway passa a aceitar só certificados de cliente emitidos por uma CA dessa cadeia, sem código da equipe."
+      },
+      {
+        "key": "E",
+        "text": "Exigir chave de API em todos os métodos e distribuir a cada parceiro uma chave ligada a um plano de uso.",
+        "explanation": "Incorreta. Chaves de API com plano de uso identificam o cliente para aplicar cotas e throttling. Elas não envolvem certificados e não comprovam que o chamador possui um certificado emitido pela CA da empresa."
+      }
+    ],
+    "correct": [
+      "A",
+      "D"
+    ],
+    "trigger": "'certificado de cliente emitido pela CA Privada' + 'nem deixar outro caminho de entrada' → TLS mútuo no domínio personalizado com truststore no S3 + desabilitar o endpoint `execute-api` padrão",
+    "reference": "Require client certificates for your API with mutual TLS authentication in API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-mutual-tls.html"
+  },
+  {
+    "id": "d2-027",
+    "domain": 2,
+    "skill": "2.3.3",
+    "topic": "Segurança de IA",
+    "type": "single",
+    "question": "Um assistente de atendimento busca trechos em uma base de documentos e depois envia a pergunta a um modelo hospedado fora do Amazon Bedrock. A empresa já tem um guardrail do Amazon Bedrock Guardrails com filtros de conteúdo e detecção de PII e quer avaliar a pergunta do usuário com ele antes da busca, sem invocar nenhum modelo de base. Qual abordagem atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Chamar a API `Converse` com `guardrailConfig` e `maxTokens` igual a 1 em `inferenceConfig`, descartando a resposta gerada.",
+        "explanation": "Incorreta. O `guardrailConfig` da `Converse` aplica o guardrail durante uma invocação de modelo. Mesmo limitando a saída a um token, um modelo de base do Bedrock seria invocado, o que o requisito proíbe."
+      },
+      {
+        "key": "B",
+        "text": "Chamar a API `InvokeModel` com os cabeçalhos `X-Amzn-Bedrock-GuardrailIdentifier` e `X-Amzn-Bedrock-GuardrailVersion`.",
+        "explanation": "Incorreta. Esses cabeçalhos existem e aplicam o guardrail à entrada e à saída de uma chamada `InvokeModel`, ou seja, junto com a invocação de um modelo de base do Bedrock. O cenário pede a avaliação sem invocar modelo."
+      },
+      {
+        "key": "C",
+        "text": "Chamar a API `GetGuardrail` para obter as políticas configuradas e aplicá-las à pergunta no código da aplicação.",
+        "explanation": "Incorreta. `GetGuardrail` devolve a configuração do guardrail, não avalia texto. A equipe teria de reimplementar os filtros de conteúdo e a detecção de PII, em vez de usar o guardrail que já existe."
+      },
+      {
+        "key": "D",
+        "text": "Chamar a API `ApplyGuardrail` com o identificador e a versão do guardrail, passando a pergunta com `source` igual a `INPUT`.",
+        "explanation": "Correta. A `ApplyGuardrail` avalia qualquer texto com um guardrail já configurado sem invocar modelos de base, em qualquer ponto do fluxo da aplicação, inclusive antes da busca. O campo `source` com `INPUT` indica que o conteúdo veio do usuário."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'modelo hospedado fora do Amazon Bedrock' + 'antes da busca' + 'sem invocar nenhum modelo de base' → API `ApplyGuardrail` com `source` `INPUT`",
+    "reference": "Use the ApplyGuardrail API in your application — https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-independent-api.html"
+  },
+  {
+    "id": "d2-028",
+    "domain": 2,
+    "skill": "2.1.3",
+    "topic": "IAM e STS",
+    "type": "single",
+    "question": "Um serviço em contêiner no Amazon ECS com Fargate lê itens de uma tabela do DynamoDB usando a chave de acesso de um usuário do IAM, definida em variáveis de ambiente na definição de tarefa. A equipe precisa eliminar as credenciais de longa duração sem alterar o código, que usa a cadeia padrão de credenciais do SDK, e sem conceder a permissão aos outros serviços do cluster. Qual solução atende a esses requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Remover as variáveis e conceder a leitura da tabela ao perfil de execução da tarefa, indicado em `executionRoleArn`.",
+        "explanation": "Incorreta. O perfil de execução da tarefa dá permissões aos agentes do ECS e do Fargate para agir em seu nome, como baixar a imagem do ECR e buscar segredos referenciados na definição de tarefa. Essas credenciais não são entregues ao código da aplicação dentro do contêiner."
+      },
+      {
+        "key": "B",
+        "text": "Guardar a chave de acesso no Secrets Manager e injetá-la no contêiner pelo campo `secrets` da definição de tarefa.",
+        "explanation": "Incorreta. O campo `secrets` tira a chave do texto da definição de tarefa, mas ela continua sendo uma credencial de longa duração de um usuário do IAM, que é exatamente o que a equipe precisa eliminar."
+      },
+      {
+        "key": "C",
+        "text": "Remover as variáveis e associar à definição de tarefa um perfil de tarefa, em `taskRoleArn`, com leitura da tabela.",
+        "explanation": "Correta. O perfil de tarefa é o que permite ao código da aplicação no contêiner usar outros serviços da AWS: o ECS entrega credenciais temporárias desse perfil aos contêineres da tarefa, e a cadeia padrão do SDK as encontra sem mudança de código. A permissão fica restrita às tarefas dessa definição."
+      },
+      {
+        "key": "D",
+        "text": "Remover as variáveis e anexar a leitura da tabela ao perfil de instância das instâncias de contêiner do cluster.",
+        "explanation": "Incorreta. No Fargate, perfis de instância do EC2 não ficam disponíveis para os contêineres da tarefa. E, em um cluster com instâncias do EC2, o perfil de instância daria a mesma permissão a todos os serviços que rodam nelas."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'ECS com Fargate' + 'cadeia padrão de credenciais do SDK' + 'sem conceder a permissão aos outros serviços' → perfil de tarefa (`taskRoleArn`), não o perfil de execução",
+    "reference": "Amazon ECS task IAM role — https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html"
+  },
+  {
+    "id": "d2-029",
+    "domain": 2,
+    "skill": "2.1.6",
+    "topic": "IAM e STS",
+    "type": "single",
+    "question": "Em uma empresa, todo perfil do IAM criado por desenvolvedores recebe o limite de permissões `LimiteDev`, mantido pela equipe de plataforma. Uma desenvolvedora criou o perfil de execução `pedidos-fn-role` com uma política de identidade que permite `dynamodb:PutItem` na tabela `Pedidos`, da mesma conta. A tabela não tem política baseada em recurso. A função do Lambda falha com o erro abaixo. O que explica o erro e o que o resolve?",
+    "code": {
+      "lang": "log",
+      "text": "AccessDeniedException: User:\narn:aws:sts::111122223333:assumed-role/pedidos-fn-role/pedidos-fn\nis not authorized to perform: dynamodb:PutItem\non resource: arn:aws:dynamodb:sa-east-1:111122223333:table/Pedidos\nbecause no permissions boundary allows the dynamodb:PutItem action"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "O limite `LimiteDev` nega a ação de forma explícita; basta anexar ao perfil outra política de identidade que permita a ação na tabela.",
+        "explanation": "Incorreta. A mensagem fala em ausência de permissão no limite (`no permissions boundary allows`), não em negação explícita. E, nos dois casos, anexar mais políticas de identidade não adianta: o limite define o máximo que as políticas de identidade conseguem conceder."
+      },
+      {
+        "key": "B",
+        "text": "O limite `LimiteDev` não permite a ação; ela precisa constar nesse limite, pois só vale o que ele e a política de identidade permitem.",
+        "explanation": "Correta. O texto `because no permissions boundary allows` indica uma negação implícita causada pelo limite de permissões. Um perfil com limite só pode executar as ações permitidas ao mesmo tempo pela política de identidade e pelo limite, então é preciso acrescentar um `Allow` para a ação no `LimiteDev`."
+      },
+      {
+        "key": "C",
+        "text": "A política de identidade do perfil não alcança a tabela; é preciso trocar o ARN em `Resource` por `*` para que a permissão passe a valer.",
+        "explanation": "Incorreta. Se o problema estivesse na política de identidade, a mensagem diria `because no identity-based policy allows`. O erro aponta o limite de permissões, e ampliar o `Resource` para `*` só feriria o privilégio mínimo."
+      },
+      {
+        "key": "D",
+        "text": "A tabela não tem política baseada em recurso; é preciso criar uma que permita a ação ao principal de serviço `lambda.amazonaws.com`.",
+        "explanation": "Incorreta. Na mesma conta, a política de identidade do perfil basta para liberar a tabela, sem política baseada em recurso. Além disso, quem chama o DynamoDB é a sessão do perfil de execução, não o principal de serviço do Lambda, e a mensagem cita o limite de permissões."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'limite de permissões' + 'política de identidade que permite' → erro `no permissions boundary allows`: a ação precisa constar também no limite",
+    "reference": "Troubleshoot access denied error messages — https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html"
+  },
+  {
+    "id": "d2-030",
+    "domain": 2,
+    "skill": "2.1.5",
+    "topic": "Cognito e federação",
+    "type": "single",
+    "question": "Uma API REST do API Gateway usa um autorizador `COGNITO_USER_POOLS`. No método `GET /pedidos`, a equipe configurou o escopo de autorização `pedidos-api/leitura`, definido em um resource server do user pool. O aplicativo cliente faz o login pelo fluxo de código de autorização e recebe os tokens do user pool. O que o aplicativo deve enviar no cabeçalho `Authorization` para que a chamada ao método seja autorizada?",
+    "options": [
+      {
+        "key": "A",
+        "text": "O token de ID do usuário, para que o autorizador confira a identidade e a claim `aud` do token.",
+        "explanation": "Incorreta. O token de ID é aceito quando o método não tem escopos de autorização. Com escopos configurados, o API Gateway trata o token recebido como token de acesso e compara os escopos; o token de ID não traz o escopo exigido e a chamada falha com `401 Unauthorized`."
+      },
+      {
+        "key": "B",
+        "text": "O código de autorização recebido no redirecionamento, para que o API Gateway o troque por tokens.",
+        "explanation": "Incorreta. O código de autorização é trocado por tokens pelo próprio aplicativo, no endpoint de token do user pool. O autorizador do API Gateway valida tokens do user pool e não faz essa troca."
+      },
+      {
+        "key": "C",
+        "text": "O token de atualização do usuário, para que o API Gateway obtenha um token válido a cada chamada.",
+        "explanation": "Incorreta. O token de atualização serve para o aplicativo pedir novos tokens de ID e de acesso ao user pool. Ele não carrega escopos nem é aceito pelo autorizador como prova de acesso."
+      },
+      {
+        "key": "D",
+        "text": "O token de acesso do usuário, emitido com `pedidos-api/leitura` entre os escopos nele concedidos.",
+        "explanation": "Correta. Quando o método declara escopos de autorização, o API Gateway trata o token como token de acesso e verifica se algum escopo do token coincide com os escopos do método. Se coincidir, a chamada é autorizada; caso contrário, a resposta é `401 Unauthorized`."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'COGNITO_USER_POOLS' + 'escopo de autorização' → enviar o token de acesso com o escopo, não o token de ID",
+    "reference": "Integrate a REST API with an Amazon Cognito user pool — https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-enable-cognito-user-pool.html"
+  },
+  {
+    "id": "d2-031",
+    "domain": 2,
+    "skill": "2.2.1",
+    "topic": "KMS e criptografia",
+    "type": "multiple",
+    "question": "Uma aplicação em contêineres conecta-se a uma instância do Amazon RDS for PostgreSQL 14 que usa o grupo de parâmetros padrão. A auditoria exige que o banco recuse qualquer conexão sem TLS e que a aplicação confirme a identidade do servidor antes de enviar a senha. Quais duas ações atendem a essas exigências? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Configurar a conexão com `sslmode=prefer`, para que o driver negocie TLS com a instância sempre que estiver disponível.",
+        "explanation": "Incorreta. Com `prefer`, o cliente tenta TLS primeiro, mas volta a conectar sem TLS se a negociação falhar, e não valida a cadeia de certificados do servidor. Nenhuma das duas exigências fica garantida."
+      },
+      {
+        "key": "B",
+        "text": "Criar um grupo de parâmetros personalizado com `rds.force_ssl` igual a 1 e associá-lo à instância do banco de dados.",
+        "explanation": "Correta. O parâmetro `rds.force_ssl` com valor 1 faz a instância exigir SSL/TLS nas conexões. Nas versões 14 e anteriores o padrão é 0, e para mudar o valor é preciso criar um grupo de parâmetros personalizado e associá-lo à instância."
+      },
+      {
+        "key": "C",
+        "text": "Habilitar a criptografia de armazenamento da instância com uma chave do AWS KMS gerenciada pelo cliente.",
+        "explanation": "Incorreta. A criptografia de armazenamento protege os dados em repouso no volume, nos snapshots e nos backups. Ela não cifra o tráfego entre a aplicação e o banco nem prova a identidade do servidor."
+      },
+      {
+        "key": "D",
+        "text": "Configurar a conexão com `sslmode=verify-full` e `sslrootcert` apontando para os certificados da CA do RDS.",
+        "explanation": "Correta. Com `sslmode=verify-full`, o cliente valida a cadeia de certificados que assina o certificado do banco, e para isso precisa dos certificados da CA do RDS no truststore ou indicados em `sslrootcert`. Assim a aplicação confirma com quem está falando antes de se autenticar."
+      },
+      {
+        "key": "E",
+        "text": "Mover a instância para sub-redes privadas e liberar no security group apenas a porta 5432 para as tarefas.",
+        "explanation": "Incorreta. Sub-redes privadas e security groups limitam quem alcança a instância na rede. O tráfego permitido continuaria podendo seguir sem TLS, e nada confirma a identidade do servidor para a aplicação."
+      }
+    ],
+    "correct": [
+      "B",
+      "D"
+    ],
+    "trigger": "'PostgreSQL 14' + 'recuse qualquer conexão sem TLS' + 'confirme a identidade do servidor' → `rds.force_ssl` igual a 1 + `sslmode=verify-full` com a CA do RDS",
+    "reference": "Using SSL with a PostgreSQL DB instance — https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.SSL.html"
+  },
+  {
+    "id": "d2-032",
+    "domain": 2,
+    "skill": "2.2.7",
+    "topic": "Segredos e dados sensíveis",
+    "type": "single",
+    "question": "Dezenas de tarefas de uma API leem do AWS Secrets Manager o usuário e a senha de um banco Amazon RDS for MySQL sempre que abrem conexões. O segredo usa rotação automática com a estratégia de usuário único, e a cada rotação algumas tarefas recebem erro de autenticação por alguns instantes. A API exige alta disponibilidade, e a rotação automática precisa ser mantida. Qual mudança reduz mais essas falhas?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Reduzir o intervalo de rotação do segredo, para que cada senha permaneça válida no banco por menos tempo.",
+        "explanation": "Incorreta. Rotacionar com mais frequência só aumenta o número de janelas em que a senha do banco já mudou e o segredo ainda não foi atualizado, que é quando os erros de autenticação acontecem."
+      },
+      {
+        "key": "B",
+        "text": "Fazer cada tarefa manter o segredo em memória por 24 horas, para não consultar o serviço durante a rotação.",
+        "explanation": "Incorreta. Na estratégia de usuário único, a senha antiga deixa de valer depois da rotação. Um cache longo faria as tarefas abrirem conexões novas com a senha antiga por muito mais tempo, aumentando as falhas."
+      },
+      {
+        "key": "C",
+        "text": "Mudar para a estratégia de usuários alternados, fornecendo em outro segredo as credenciais de superusuário.",
+        "explanation": "Correta. Na estratégia de usuários alternados, a função de rotação clona o usuário e, a cada rotação, altera a senha de apenas um dos dois. Quem lê o segredo durante a rotação ainda recebe credenciais válidas, por isso ela é indicada para aplicações que exigem alta disponibilidade. Como o usuário não consegue clonar a si mesmo, é preciso um segredo de superusuário."
+      },
+      {
+        "key": "D",
+        "text": "Guardar a senha em um parâmetro `SecureString` do Parameter Store e lê-lo na inicialização de cada tarefa.",
+        "explanation": "Incorreta. Um parâmetro `SecureString` guarda o valor criptografado, mas o Parameter Store não rotaciona a senha no banco. O requisito de manter a rotação automática deixaria de ser atendido."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'estratégia de usuário único' + 'erro de autenticação por alguns instantes' + 'alta disponibilidade' → rotação com usuários alternados e segredo de superusuário",
+    "reference": "Lambda function rotation strategies — https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotation-strategy.html"
+  },
+  {
+    "id": "d2-033",
+    "domain": 2,
+    "skill": "2.3.4",
+    "topic": "Segurança de IA",
+    "type": "multiple",
+    "question": "O agente de atendimento de uma fintech roda no Amazon Bedrock AgentCore Runtime e acessa as ferramentas internas por um AgentCore Gateway. A revisão de segurança exige que o contexto da conversa de um cliente nunca fique acessível a outro cliente e que a ferramenta de estorno só seja executada para valores de até R$ 500, com a regra aplicada fora do código do agente, para resistir à manipulação de prompt. Quais duas ações atendem às exigências? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Invocar o agente com um mesmo `runtimeSessionId` para todos os clientes e enviar o identificador do cliente em cada mensagem.",
+        "explanation": "Incorreta. Invocações com o mesmo `runtimeSessionId` caem na mesma sessão, que preserva o contexto entre chamadas no mesmo ambiente de execução. O contexto de um cliente ficaria ao alcance das conversas dos outros."
+      },
+      {
+        "key": "B",
+        "text": "Criar um policy engine no Policy in AgentCore com uma política que limite o valor do estorno e associá-lo ao gateway.",
+        "explanation": "Correta. O Policy in AgentCore intercepta as chamadas de ferramentas que passam pelo AgentCore Gateway e avalia cada uma contra as políticas do policy engine antes de liberar o acesso, inclusive com base nos parâmetros de entrada da ferramenta. A regra fica fora do código do agente e é aplicada de forma determinística."
+      },
+      {
+        "key": "C",
+        "text": "Acrescentar ao prompt de sistema a instrução de recusar estornos acima do limite e de não citar dados de outros clientes.",
+        "explanation": "Incorreta. Instruções no prompt dependem de o modelo obedecer e podem ser contornadas por manipulação de prompt. A exigência é que a regra seja aplicada fora do agente, e o prompt também não isola o contexto entre clientes."
+      },
+      {
+        "key": "D",
+        "text": "Associar ao modelo um guardrail do Bedrock com um tópico negado que descreva pedidos de estorno de valor alto.",
+        "explanation": "Incorreta. Um tópico negado bloqueia conversas sobre um assunto com base no texto de entrada e de saída do modelo. Ele não avalia os parâmetros da chamada à ferramenta nem autoriza a execução de forma determinística, e não tem relação com o isolamento entre sessões."
+      },
+      {
+        "key": "E",
+        "text": "Invocar o agente com um `runtimeSessionId` único por cliente e conversa, mantendo no back-end a relação entre os dois.",
+        "explanation": "Correta. Cada sessão do AgentCore Runtime recebe um microVM dedicado, com computação, memória e sistema de arquivos isolados, e o ambiente de uma sessão não acessa dados de outra. A documentação orienta usar um ID de sessão único por usuário e manter no back-end a relação entre usuários e sessões."
+      }
+    ],
+    "correct": [
+      "B",
+      "E"
+    ],
+    "trigger": "'nunca fique acessível a outro cliente' + 'regra aplicada fora do código do agente' → `runtimeSessionId` único por cliente + policy engine do Policy in AgentCore associado ao gateway",
+    "reference": "Overview (Amazon Bedrock AgentCore) — https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html"
+  },
+  {
+    "id": "d2-034",
+    "domain": 2,
+    "skill": "2.2.3",
+    "topic": "KMS e criptografia",
+    "type": "single",
+    "question": "Uma função de ingestão grava milhões de objetos pequenos por dia em um bucket do S3 com criptografia padrão SSE-KMS e uma chave gerenciada pelo cliente, exigida pela área de conformidade. A fatura mostra custo alto de requisições ao AWS KMS, e nos picos surgem erros de throttling do KMS. A equipe quer reduzir as chamadas ao KMS sem alterar o código e sem abrir mão da chave gerenciada pelo cliente. Qual solução atende a esses requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Habilitar o S3 Bucket Key na criptografia padrão do bucket, mantendo o SSE-KMS com a mesma chave do cliente.",
+        "explanation": "Correta. Com o S3 Bucket Key, o S3 obtém do KMS uma chave de nível de bucket de curta duração e a usa para criar as chaves de dados dos novos objetos, o que reduz o tráfego do S3 para o KMS e o custo de requisições. A configuração é feita no bucket, sem mudança nas aplicações clientes, e continua usando SSE-KMS com a chave do cliente."
+      },
+      {
+        "key": "B",
+        "text": "Alterar a criptografia padrão do bucket para SSE-S3, que não chama o AWS KMS a cada objeto que é gravado.",
+        "explanation": "Incorreta. O SSE-S3 usa chaves gerenciadas pelo S3 e de fato elimina as chamadas ao KMS, mas abandona a chave gerenciada pelo cliente que a conformidade exige."
+      },
+      {
+        "key": "C",
+        "text": "Alterar a criptografia padrão do bucket para DSSE-KMS, que aplica duas camadas com a mesma chave do cliente.",
+        "explanation": "Incorreta. O DSSE-KMS acrescenta uma segunda camada de criptografia com chaves do KMS; ele não reduz as chamadas ao serviço e não é compatível com S3 Bucket Keys."
+      },
+      {
+        "key": "D",
+        "text": "Criptografar no cliente com o AWS Encryption SDK e cache de chaves de dados antes de gravar cada objeto.",
+        "explanation": "Incorreta. O cache de chaves de dados na criptografia do lado do cliente reduz chamadas ao KMS, mas exige reescrever a gravação e a leitura dos objetos, o que contraria o requisito de não alterar o código."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'SSE-KMS' + 'custo alto de requisições ao AWS KMS' + 'sem alterar o código' → habilitar o S3 Bucket Key",
+    "reference": "Reducing the cost of SSE-KMS with Amazon S3 Bucket Keys — https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html"
+  },
+  {
+    "id": "d2-035",
+    "domain": 2,
+    "skill": "2.3.1",
+    "topic": "IAM e STS",
+    "type": "single",
+    "question": "Uma função do Lambda chama a API `Converse` do Amazon Bedrock com sucesso. Para exibir a resposta aos poucos na tela, a equipe trocou a chamada por `ConverseStream`, com o mesmo modelo, e a função passou a receber `AccessDeniedException`. A política do perfil de execução permite apenas a ação `bedrock:InvokeModel` nos recursos usados na chamada. Qual é a causa mais provável do erro?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Falta habilitar na função o modo de invocação `RESPONSE_STREAM`, necessário para ela receber respostas em streaming.",
+        "explanation": "Incorreta. O modo `RESPONSE_STREAM` define como a própria função devolve a resposta a quem a invoca por uma function URL. Ele não participa da autorização da chamada que a função faz ao Bedrock, que é onde o acesso foi negado."
+      },
+      {
+        "key": "B",
+        "text": "Falta concluir a ativação do modelo na conta, pois o uso com streaming exige uma habilitação separada no Bedrock.",
+        "explanation": "Incorreta. A ativação de um modelo, hoje automática para a maioria deles (o Bedrock inicia a assinatura na primeira invocação), vale para o modelo inteiro, não para cada operação. A chamada `Converse` bem-sucedida com o mesmo modelo mostra que o acesso já existe. A diferença entre as duas operações está na ação do IAM que cada uma exige."
+      },
+      {
+        "key": "C",
+        "text": "Falta ao perfil de execução a ação `bedrock:InvokeModelWithResponseStream`, exigida pelas chamadas com streaming.",
+        "explanation": "Correta. A operação `Converse` exige permissão para `bedrock:InvokeModel`, enquanto a `ConverseStream` exige `bedrock:InvokeModelWithResponseStream`. Como a política só concede a primeira, a chamada com streaming é negada até a segunda ação ser incluída."
+      },
+      {
+        "key": "D",
+        "text": "Falta aumentar a cota de tokens por minuto do modelo, pois o streaming consome a cota disponível mais depressa.",
+        "explanation": "Incorreta. Estourar uma cota de uso produz erro de throttling (`ThrottlingException`), não `AccessDeniedException`. O erro recebido indica falta de permissão para a ação solicitada."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'ConverseStream' + 'AccessDeniedException' + 'permite apenas a ação' → falta `bedrock:InvokeModelWithResponseStream` no perfil",
+    "reference": "ConverseStream — https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ConverseStream.html"
+  },
+  {
+    "id": "d2-036",
+    "domain": 2,
+    "skill": "2.1.2",
+    "topic": "Cognito e federação",
+    "type": "single",
+    "question": "Um aplicativo web autentica os usuários em um user pool do Amazon Cognito e obtém credenciais da AWS por um identity pool. Os usuários do grupo `Auditores` do user pool devem receber um perfil do IAM com leitura no bucket de relatórios, e os demais continuam com o perfil autenticado padrão. A equipe não quer alterar o aplicativo quando alguém entrar ou sair do grupo. Qual solução atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Associar o perfil de leitura ao grupo `Auditores` no user pool e configurar o identity pool para escolher o perfil a partir do token.",
+        "explanation": "Correta. O perfil associado a um grupo do user pool é passado no token de ID, nas claims `cognito:roles` e `cognito:preferred_role`. Com a seleção de perfil a partir do token no identity pool, cada usuário recebe credenciais do perfil do seu grupo, e a mudança de grupo passa a valer sem tocar no aplicativo."
+      },
+      {
+        "key": "B",
+        "text": "Criar um segundo identity pool, com o perfil de leitura como perfil autenticado, e fazer o aplicativo escolher o pool de cada usuário.",
+        "explanation": "Incorreta. Dois identity pools obrigam o aplicativo a decidir qual usar para cada usuário, o que exige mudar o código e manter a lista de auditores fora do grupo. Além disso, a decisão de acesso ficaria no cliente."
+      },
+      {
+        "key": "C",
+        "text": "Incluir a leitura do bucket no perfil autenticado padrão do identity pool e ocultar no aplicativo a tela de relatórios dos demais.",
+        "explanation": "Incorreta. O perfil autenticado padrão vale para todos os usuários que entram pelo identity pool. Esconder a tela não é controle de acesso: qualquer usuário autenticado teria credenciais capazes de ler o bucket."
+      },
+      {
+        "key": "D",
+        "text": "Criar para cada auditor um usuário do IAM com a política de leitura e fazer o aplicativo usar a chave de acesso desse usuário.",
+        "explanation": "Incorreta. Usuários do IAM com chaves de acesso são credenciais de longa duração expostas no navegador, precisam ser criados e removidos à mão e ignoram o grupo do user pool, que é a fonte da regra."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'grupo' + 'identity pool' + 'não quer alterar o aplicativo' → perfil do IAM no grupo do user pool + escolha do perfil a partir do token",
+    "reference": "Using role-based access control — https://docs.aws.amazon.com/cognito/latest/developerguide/role-based-access-control.html"
+  },
+  {
+    "id": "d2-037",
+    "domain": 2,
+    "skill": "2.1.4",
+    "topic": "Acesso temporário a objetos",
+    "type": "single",
+    "question": "Uma plataforma de cursos distribui PDFs privados por uma distribuição do Amazon CloudFront com signed URLs, e o bucket de origem só aceita o CloudFront. Para um cliente corporativo, cada link deve funcionar apenas a partir da faixa de IPs do escritório do cliente e somente entre a data de início e a data de término da turma. Como a aplicação deve gerar esses links?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Com signed URLs de política predefinida (canned policy), informando no parâmetro `Expires` a data de término da turma.",
+        "explanation": "Incorreta. A política predefinida só permite definir a data e a hora em que o acesso termina. Ela não aceita data de início nem restrição por endereço IP, que são duas exigências do cliente."
+      },
+      {
+        "key": "B",
+        "text": "Com signed URLs de política predefinida e uma condição `aws:SourceIp` com a faixa do cliente na política do bucket de origem.",
+        "explanation": "Incorreta. Quem faz a requisição ao bucket é o CloudFront, não o navegador do aluno, então uma condição de IP no bucket não enxerga o endereço do cliente. E a política predefinida continuaria sem a data de início."
+      },
+      {
+        "key": "C",
+        "text": "Com presigned URLs do S3 gerados com `ExpiresIn` igual à duração da turma e entregues no lugar dos links do CloudFront.",
+        "explanation": "Incorreta. O bucket só aceita o CloudFront, então um presigned URL direto ao S3 não atende ao desenho. Além disso, o presigned URL do S3 tem apenas prazo de expiração, de no máximo 7 dias, e não define data de início."
+      },
+      {
+        "key": "D",
+        "text": "Com signed URLs de política personalizada (custom policy) que contenha `DateGreaterThan`, `DateLessThan` e `IpAddress`.",
+        "explanation": "Correta. Só a política personalizada permite indicar quando o acesso começa (`DateGreaterThan`), quando termina (`DateLessThan`) e o endereço ou a faixa de IPs de quem pode acessar (`IpAddress`). A política vai codificada em Base64 no próprio URL."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'signed URLs' + 'faixa de IPs' + 'data de início' → política personalizada (custom policy) com `DateGreaterThan`, `DateLessThan` e `IpAddress`",
+    "reference": "Use signed URLs — https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-signed-urls.html"
+  },
+  {
+    "id": "d2-038",
+    "domain": 2,
+    "skill": "2.3.5",
+    "topic": "KMS e criptografia",
+    "type": "single",
+    "question": "Uma equipe ativou o log de invocação de modelos do Amazon Bedrock com destino em um log group do CloudWatch Logs, na região us-east-1. Os prompts registrados contêm cláusulas de contratos confidenciais. A área de segurança exige que os dados desse log group sejam criptografados com uma chave que a empresa controle e possa desabilitar para impedir a leitura dos logs. Qual configuração atende à exigência?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Criar uma chave do KMS assimétrica RSA cuja política permita o uso pelo principal `logs.us-east-1.amazonaws.com` e associá-la ao log group.",
+        "explanation": "Incorreta. O CloudWatch Logs aceita somente chaves simétricas do KMS para criptografar os dados de um log group. Uma chave assimétrica não pode ser usada para isso, mesmo com a política correta."
+      },
+      {
+        "key": "B",
+        "text": "Criar uma chave do KMS simétrica cuja política permita o uso pelo principal `logs.us-east-1.amazonaws.com` e associá-la a esse log group.",
+        "explanation": "Correta. O CloudWatch Logs criptografa os dados ingeridos com a chave do KMS associada ao log group, desde que a política da chave dê permissão ao principal de serviço do CloudWatch Logs da mesma região. A chave precisa ser simétrica e, se for desabilitada, o serviço deixa de conseguir ler os logs criptografados com ela. A página também pede permissões do KMS, condicionadas por `kms:ViaService`, para os principais do IAM que associam a chave ao log group ou que gravam e leem os dados criptografados."
+      },
+      {
+        "key": "C",
+        "text": "Criar uma chave do KMS simétrica cuja política permita `kms:GenerateDataKey` ao principal `bedrock.amazonaws.com`, sem alterar o log group.",
+        "explanation": "Incorreta. Essa declaração é a que a documentação pede quando o destino dos logs é um bucket do S3 com SSE-KMS. Sem associar a chave ao log group, os dados no CloudWatch Logs continuam com a criptografia padrão do serviço, fora do controle da empresa."
+      },
+      {
+        "key": "D",
+        "text": "Manter a criptografia padrão do CloudWatch Logs e retirar `logs:GetLogEvents` das políticas dos perfis que não precisam ler o log group.",
+        "explanation": "Incorreta. Restringir `logs:GetLogEvents` limita quem lê os eventos, mas os dados seguem cifrados pelo método padrão do CloudWatch Logs, com chave que a empresa não controla nem pode desabilitar."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'log de invocação de modelos' + 'log group do CloudWatch Logs' + 'chave que a empresa controle' → chave simétrica do KMS com permissão ao principal do CloudWatch Logs, associada ao log group",
+    "reference": "Encrypt log data in CloudWatch Logs using AWS Key Management Service — https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/encrypt-log-data-kms.html"
+  },
+  {
+    "id": "d2-039",
+    "domain": 2,
+    "skill": "2.2.5",
+    "topic": "Certificados e TLS",
+    "type": "single",
+    "question": "Uma desenvolvedora precisa testar por duas semanas, em um ambiente de desenvolvimento, um Application Load Balancer interno com listener HTTPS no nome `api.dev.interno`, que só existe em uma zona hospedada privada do Route 53. Apenas os scripts de teste da equipe acessam o endpoint, e eles podem confiar em um certificado indicado manualmente. A equipe quer o menor custo e nenhuma autoridade certificadora para manter. Qual abordagem atende a esses requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Solicitar no ACM um certificado público para o nome e criar o registro CNAME de validação na zona hospedada privada.",
+        "explanation": "Incorreta. Na validação por DNS de um certificado público, o ACM procura o CNAME em uma zona hospedada pública. Com o registro apenas na zona privada, a validação não se completa e o certificado não é emitido."
+      },
+      {
+        "key": "B",
+        "text": "Criar uma CA privada na CA Privada da AWS e emitir pelo ACM um certificado privado para o nome do endpoint de teste.",
+        "explanation": "Incorreta. A solução funciona tecnicamente, mas cada CA privada tem cobrança mensal desde a criação, além do custo por certificado, e passa a ser uma autoridade certificadora que a equipe precisa manter. Para um teste de duas semanas, contraria os dois requisitos."
+      },
+      {
+        "key": "C",
+        "text": "Gerar com o OpenSSL uma chave privada e um certificado autoassinado para o nome e importá-los no ACM para o listener.",
+        "explanation": "Correta. O ACM aceita a importação de certificados autoassinados, desde que sejam enviados o certificado e a chave privada em formato PEM, e o certificado importado pode ser usado nos serviços integrados, como o load balancer. Não há CA para manter, e os scripts de teste podem confiar nesse certificado."
+      },
+      {
+        "key": "D",
+        "text": "Gerar um par de chaves com `aws ec2 create-key-pair` e associar a chave pública resultante ao listener HTTPS do endpoint.",
+        "explanation": "Incorreta. Os pares de chaves do EC2 servem para autenticação por SSH nas instâncias. Eles não são certificados X.509 e não podem ser usados em um listener HTTPS."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'ambiente de desenvolvimento' + 'zona hospedada privada' + 'menor custo e nenhuma autoridade certificadora' → certificado autoassinado gerado localmente e importado no ACM",
+    "reference": "Prerequisites for importing ACM certificates — https://docs.aws.amazon.com/acm/latest/userguide/import-certificate-prerequisites.html"
+  },
+  {
+    "id": "d2-040",
+    "domain": 2,
+    "skill": "2.2.6",
+    "topic": "Segredos e dados sensíveis",
+    "type": "single",
+    "question": "A tabela `Pacientes` do DynamoDB guarda os atributos `PacienteId`, `Nome`, `Telefone` e `Diagnostico`. O perfil do IAM do serviço de agendamento deve ler os itens sem nunca receber `Diagnostico`, que é informação de saúde protegida (PHI). Um desenvolvedor escreveu a declaração abaixo. Qual par de condições deve ser acrescentado para que o perfil só consiga ler os três atributos permitidos?",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"Effect\": \"Allow\",\n  \"Action\": [\"dynamodb:GetItem\", \"dynamodb:Query\"],\n  \"Resource\": \"arn:aws:dynamodb:sa-east-1:111122223333:table/Pacientes\"\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "`ForAllValues:StringEquals` em `dynamodb:Attributes` com os três atributos e `StringEquals` em `dynamodb:Select` igual a `ALL_ATTRIBUTES`.",
+        "explanation": "Incorreta. Exigir `Select` igual a `ALL_ATTRIBUTES` só libera as leituras que pedem o item inteiro. Como a lista de `dynamodb:Attributes` é avaliada apenas sobre os atributos citados na requisição, essas leituras devolveriam também `Diagnostico`."
+      },
+      {
+        "key": "B",
+        "text": "`ForAllValues:StringEquals` em `dynamodb:Attributes` com os três atributos e `StringEquals` em `dynamodb:ReturnValues` igual a `NONE`.",
+        "explanation": "Incorreta. `dynamodb:ReturnValues` representa o parâmetro `ReturnValues`, usado em operações de gravação; nenhuma das ações de leitura da declaração aceita esse parâmetro. A condição não obriga as leituras a pedir uma lista específica de atributos."
+      },
+      {
+        "key": "C",
+        "text": "`ForAllValues:StringEquals` em `dynamodb:LeadingKeys` com os três atributos e `StringEquals` em `dynamodb:Select` igual a `SPECIFIC_ATTRIBUTES`.",
+        "explanation": "Incorreta. `dynamodb:LeadingKeys` compara o valor da chave de partição dos itens acessados, ou seja, controla quais itens podem ser lidos. Ela não limita quais atributos podem ser pedidos, e o perfil poderia projetar `Diagnostico`."
+      },
+      {
+        "key": "D",
+        "text": "`ForAllValues:StringEquals` em `dynamodb:Attributes` com os três atributos e `StringEquals` em `dynamodb:Select` igual a `SPECIFIC_ATTRIBUTES`.",
+        "explanation": "Correta. `dynamodb:Attributes` limita os atributos que a requisição pode citar, mas só é avaliada sobre o que a requisição pede: sem `ProjectionExpression`, todos os atributos voltariam. Por isso a documentação manda combinar a lista de atributos com `dynamodb:Select` igual a `SPECIFIC_ATTRIBUTES`, que obriga a aplicação a pedir atributos específicos. O exemplo da documentação usa `StringEqualsIfExists` nessa segunda condição, para que ela seja ignorada nas ações em que a chave não se aplica; como `dynamodb:Select` se aplica a `GetItem` e a `Query`, `StringEquals` leva ao mesmo resultado nesta declaração."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'sem nunca receber' + 'só consiga ler os três atributos permitidos' → `dynamodb:Attributes` com a lista permitida + `dynamodb:Select` igual a `SPECIFIC_ATTRIBUTES`",
+    "reference": "Using IAM policy conditions for fine-grained access control — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/specifying-conditions.html"
+  },
+  {
+    "id": "d2-041",
+    "domain": 2,
+    "skill": "2.3.2",
+    "topic": "Segurança de IA",
+    "type": "single",
+    "question": "Uma healthtech europeia chama um modelo no Amazon Bedrock a partir da região eu-central-1. Para absorver picos de tráfego, a equipe quer usar a inferência entre regiões, mas a regulamentação exige que os dados enviados ao modelo sejam processados somente dentro da União Europeia. Qual abordagem atende aos dois requisitos com o menor esforço?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Invocar o modelo por um perfil de inferência global, que distribui as requisições entre as regiões comerciais compatíveis.",
+        "explanation": "Incorreta. O perfil de inferência global absorve os picos e costuma custar menos, mas pode encaminhar a requisição a qualquer região comercial compatível do mundo, o que viola a exigência de processamento dentro da União Europeia."
+      },
+      {
+        "key": "B",
+        "text": "Invocar o modelo por um perfil de inferência geográfico da UE, que encaminha as requisições apenas a regiões dessa geografia.",
+        "explanation": "Correta. Na inferência entre regiões geográfica, o Bedrock escolhe uma região dentro da geografia do perfil para processar a requisição, mantendo o processamento dentro desses limites. É a opção indicada pela documentação para requisitos de residência de dados, e basta trocar o identificador usado na chamada."
+      },
+      {
+        "key": "C",
+        "text": "Invocar um perfil de inferência global por um VPC endpoint de interface do `bedrock-runtime` criado em eu-central-1.",
+        "explanation": "Incorreta. O VPC endpoint torna privada a conexão entre a VPC e o Bedrock, mas não muda onde a inferência é executada. Com um perfil global, a requisição ainda poderia ser processada fora da União Europeia."
+      },
+      {
+        "key": "D",
+        "text": "Invocar o modelo direto em eu-central-1 e programar na aplicação uma segunda tentativa em us-east-1 quando houver throttling.",
+        "explanation": "Incorreta. O fallback para us-east-1 envia os dados para fora da União Europeia justamente nos picos, e ainda exige código de roteamento próprio, o que contraria o menor esforço."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'inferência entre regiões' + 'processados somente dentro da União Europeia' → perfil de inferência geográfico (UE), não o global",
+    "reference": "Route model inference requests across AWS Regions with cross-Region inference — https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html"
+  },
+  {
+    "id": "d2-042",
+    "domain": 2,
+    "skill": "2.1.7",
+    "topic": "IAM e STS",
+    "type": "single",
+    "question": "Um job de fechamento contábil roda em uma tarefa do Amazon ECS e leva cerca de 3 horas. Com as credenciais do perfil da tarefa, ele assume um perfil de outra conta, cuja duração máxima de sessão está configurada em 12 horas, e recebe o erro do log abaixo. Qual mudança faz o job funcionar?",
+    "code": {
+      "lang": "log",
+      "text": "$ aws sts get-caller-identity --query Arn\n\"arn:aws:sts::111122223333:assumed-role/job-task-role/3f9c1e\"\n$ aws sts assume-role --role-session-name fechamento --duration-seconds 14400 \\\n    --role-arn arn:aws:iam::444455556666:role/relatorios-leitura\nAn error occurred (ValidationError) when calling the AssumeRole operation:\nThe requested DurationSeconds exceeds the 1 hour session limit for roles\nassumed by role chaining."
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Aumentar para 12 horas a duração máxima de sessão do perfil `job-task-role` e repetir a mesma chamada de `AssumeRole`.",
+        "explanation": "Incorreta. A duração máxima de sessão define até quanto se pode pedir em `DurationSeconds` quando o perfil é assumido diretamente. No encadeamento de perfis o teto é de 1 hora, seja qual for a duração máxima configurada em cada perfil, e o perfil de destino já aceita 12 horas."
+      },
+      {
+        "key": "B",
+        "text": "Pedir no máximo 3.600 segundos em `DurationSeconds` e chamar `AssumeRole` de novo antes de as credenciais expirarem.",
+        "explanation": "Correta. O job usa credenciais de um perfil (o da tarefa) para assumir outro perfil, o que é encadeamento de perfis. Nesse caso a sessão fica limitada a 1 hora e um `DurationSeconds` maior faz a chamada falhar. A saída é pedir até 3.600 segundos e renovar as credenciais durante as 3 horas de execução."
+      },
+      {
+        "key": "C",
+        "text": "Chamar `GetSessionToken` com as credenciais do perfil assumido para estender a sessão até o fim das 3 horas do job.",
+        "explanation": "Incorreta. `GetSessionToken` devolve credenciais temporárias para um usuário do IAM e precisa ser chamada com as credenciais de longa duração desse usuário; seu uso típico é exigir MFA em chamadas programáticas. Ela não prolonga a sessão de um perfil já assumido."
+      },
+      {
+        "key": "D",
+        "text": "Apontar a AWS CLI para o endpoint regional do AWS STS, que emite sessões mais longas para perfis de outras contas.",
+        "explanation": "Incorreta. O endpoint regional do STS reduz latência e dependência de outra região, mas aplica as mesmas regras de duração. O limite de 1 hora vem do encadeamento de perfis, não do endpoint que atende a chamada."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'credenciais do perfil da tarefa' + 'assume um perfil de outra conta' + '3 horas' → encadeamento de perfis: sessão de no máximo 1 hora, pedir até 3.600 s e renovar",
+    "reference": "IAM roles — https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html"
+  },
+  {
+    "id": "d2-043",
+    "domain": 2,
+    "skill": "2.1.6",
+    "topic": "IAM e STS",
+    "type": "single",
+    "question": "A desenvolvedora Lívia usa um perfil de desenvolvimento com a política abaixo. Ao criar a função `pedidos-api` informando o perfil de execução `arn:aws:iam::111122223333:role/pedidos-exec`, ela recebe um erro de acesso negado dizendo que não está autorizada a executar `iam:PassRole` nesse recurso. A equipe de segurança exige privilégio mínimo: Lívia só pode entregar esse perfil, e somente ao AWS Lambda. Qual instrução deve ser acrescentada à política?",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": [\n        \"lambda:CreateFunction\",\n        \"lambda:UpdateFunctionCode\",\n        \"lambda:GetFunction\"\n      ],\n      \"Resource\": \"arn:aws:lambda:sa-east-1:111122223333:function:pedidos-*\"\n    }\n  ]\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "`Allow` para `sts:AssumeRole` com `Resource` igual ao ARN de `pedidos-exec`, para que o perfil de desenvolvimento possa usar esse perfil.",
+        "explanation": "Incorreta. `sts:AssumeRole` permitiria que a própria Lívia assumisse o perfil de execução, o que ainda dependeria da política de confiança e daria a ela as permissões da função. O que o Lambda verifica em `CreateFunction` é se quem chama pode entregar o perfil ao serviço, ou seja, `iam:PassRole`."
+      },
+      {
+        "key": "B",
+        "text": "`Allow` para `iam:PassRole` com `Resource` `*` e condição `aws:ResourceTag/equipe` igual a `pedidos`, a tag aplicada ao perfil de execução.",
+        "explanation": "Incorreta. A documentação do IAM avisa que controlar `iam:PassRole` por tag do perfil com a chave `ResourceTag` não dá resultado confiável. Além disso, a instrução não limita o serviço que recebe o perfil."
+      },
+      {
+        "key": "C",
+        "text": "`Allow` para `iam:PassRole` com `Resource` igual ao ARN de `pedidos-exec` e condição `iam:PassedToService` igual a `lambda.amazonaws.com`.",
+        "explanation": "Correta. Para informar um perfil a um serviço, quem chama precisa de `iam:PassRole` sobre esse perfil. Restringir o `Resource` ao ARN limita quais perfis podem ser entregues, e a chave `iam:PassedToService` limita o serviço que pode recebê-lo, o que atende ao privilégio mínimo pedido."
+      },
+      {
+        "key": "D",
+        "text": "`Allow` para `iam:CreateServiceLinkedRole` com `Resource` `*` e condição `iam:AWSServiceName` igual a `lambda.amazonaws.com`.",
+        "explanation": "Incorreta. `iam:CreateServiceLinkedRole` cria um perfil vinculado ao serviço, de propriedade do próprio serviço. O cenário é outro: entregar ao Lambda um perfil de execução que já existe, e isso é autorizado por `iam:PassRole`."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'não está autorizada a executar' + 'só pode entregar esse perfil, e somente ao AWS Lambda' → iam:PassRole no ARN do perfil com condição iam:PassedToService",
+    "reference": "Grant a user permissions to pass a role to an AWS service — https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html"
+  },
+  {
+    "id": "d2-044",
+    "domain": 2,
+    "skill": "2.1.5",
+    "topic": "Cognito e federação",
+    "type": "single",
+    "question": "Um serviço de conciliação roda toda noite em um servidor de aplicação, sem nenhum usuário envolvido, e precisa chamar uma API REST do Amazon API Gateway protegida por um autorizador de user pool do Amazon Cognito que exige o escopo personalizado `faturas/ler`. A política interna proíbe criar usuários de serviço no diretório e guardar senhas de usuário. Como o serviço deve obter o token para chamar a API?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Configurar um app client com client secret e com o escopo do resource server, e pedir um client credentials grant ao endpoint de token.",
+        "explanation": "Correta. O client credentials grant é a concessão do OAuth 2.0 para autorização entre máquinas: o app client confidencial se autentica com o ID e o client secret no endpoint de token, sem usuário, e recebe um token de acesso com os escopos personalizados do resource server, que o autorizador confere."
+      },
+      {
+        "key": "B",
+        "text": "Criar o usuário `svc-conciliacao` no user pool e autenticar com o fluxo `USER_PASSWORD_AUTH`, guardando a senha no AWS Secrets Manager.",
+        "explanation": "Incorreta. Esse fluxo autentica um usuário do diretório com nome e senha. Ele exige exatamente o que a política interna proíbe (um usuário de serviço e uma senha de usuário armazenada) e representa uma pessoa, não a aplicação."
+      },
+      {
+        "key": "C",
+        "text": "Usar o authorization code grant com PKCE em um app client público e reaproveitar no servidor o refresh token obtido no primeiro acesso.",
+        "explanation": "Incorreta. O authorization code grant começa no endpoint de autorização com o login interativo de um usuário no navegador, e o PKCE protege a troca do código em clientes públicos. Não existe usuário neste cenário, e o token continuaria ligado a uma conta do diretório."
+      },
+      {
+        "key": "D",
+        "text": "Habilitar identidades não autenticadas em um identity pool e assinar a chamada com SigV4 usando as credenciais temporárias de convidado.",
+        "explanation": "Incorreta. O identity pool entrega credenciais temporárias da AWS, úteis para uma API com autorização `AWS_IAM`. O autorizador de user pool espera um token JWT emitido pelo user pool com o escopo exigido, que essas credenciais não fornecem."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'sem nenhum usuário envolvido' + 'escopo personalizado' + 'proíbe criar usuários de serviço' → client credentials grant com app client com client secret e resource server",
+    "reference": "Scopes, M2M, and resource servers — https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-define-resource-servers.html"
+  },
+  {
+    "id": "d2-045",
+    "domain": 2,
+    "skill": "2.1.4",
+    "topic": "Acesso temporário a objetos",
+    "type": "single",
+    "question": "Vários microsserviços de uma operadora de saúde geram presigned URLs de download para o bucket `laudos-exames`, e uma auditoria encontrou URLs válidas por até 6 horas. A equipe de segurança quer que nenhuma presigned URL desse bucket seja aceita mais de 15 minutos depois de assinada, seja qual for a validade pedida por cada serviço e sem alterar o código deles. Dentro desse prazo, os downloads pelas URLs devem continuar funcionando. Qual configuração atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Política de bucket com `Deny` quando `s3:authType` for igual a `REST-QUERY-STRING` (operador `StringEquals`).",
+        "explanation": "Incorreta. A chave `s3:authType` filtra pelo método de autenticação da requisição, e `REST-QUERY-STRING` é justamente o das presigned URLs. Essa negação bloquearia todas as URLs, inclusive as recém-assinadas, em vez de limitar a idade delas."
+      },
+      {
+        "key": "B",
+        "text": "Política de bucket com `Deny` quando `aws:TokenIssueTime` for anterior a uma data fixa (operador `DateLessThan`).",
+        "explanation": "Incorreta. `aws:TokenIssueTime` é o momento em que as credenciais temporárias foram emitidas, e essa negação serve para revogar sessões criadas antes de uma data. Ela não mede o tempo decorrido desde a assinatura de cada URL e exigiria trocar a data o tempo todo."
+      },
+      {
+        "key": "C",
+        "text": "Duração máxima de sessão (`MaxSessionDuration`) de 3.600 segundos nos perfis do IAM usados pelos microsserviços.",
+        "explanation": "Incorreta. 3.600 segundos é o menor valor que `MaxSessionDuration` aceita. Ela limita a duração que se pode pedir ao assumir o perfil, não a idade da assinatura de uma requisição ao bucket: uma presigned URL assinada com essas credenciais ainda poderia ser aceita bem depois dos 15 minutos."
+      },
+      {
+        "key": "D",
+        "text": "Política de bucket com `Deny` quando `s3:signatureAge` for maior que `900000` (operador `NumericGreaterThan`).",
+        "explanation": "Correta. A chave `s3:signatureAge` traz a idade da assinatura SigV4 em milissegundos. Negar as requisições com valor acima de 900.000 (15 minutos) faz o bucket recusar qualquer presigned URL mais antiga que isso, mesmo que ela tenha sido gerada com validade maior, e nada muda nos serviços."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'mais de 15 minutos depois de assinada' + 'seja qual for a validade pedida' + 'sem alterar o código' → Deny na política de bucket com s3:signatureAge em milissegundos",
+    "reference": "Download and upload objects with presigned URLs — https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html"
+  },
+  {
+    "id": "d2-046",
+    "domain": 2,
+    "skill": "2.2.1",
+    "topic": "KMS e criptografia",
+    "type": "single",
+    "question": "Uma fila do Amazon SQS assina um tópico do Amazon SNS. Para cumprir uma norma que exige criptografia em repouso com chave do AWS KMS, a equipe ativou a criptografia da fila com a chave gerenciada pela AWS `alias/aws/sqs`. Desde então, as mensagens publicadas no tópico não chegam mais à fila, embora um produtor que chama `SendMessage` diretamente com seu perfil do IAM continue funcionando. O que corrige a entrega mantendo a fila criptografada com KMS?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Acrescentar à política de acesso da fila uma instrução que permita `kms:GenerateDataKey` e `kms:Decrypt` ao principal de serviço `sns.amazonaws.com`.",
+        "explanation": "Incorreta. A política de acesso da fila autoriza ações do SQS, como `sqs:SendMessage`. O uso de uma chave do KMS é autorizado pela política da chave, e a da chave gerenciada pela AWS não inclui o serviço SNS."
+      },
+      {
+        "key": "B",
+        "text": "Trocar a chave da fila por uma chave gerenciada pelo cliente cuja política permita `kms:GenerateDataKey` e `kms:Decrypt` a `sns.amazonaws.com`.",
+        "explanation": "Correta. Para que um serviço de origem de eventos, como uma assinatura do SNS, envie mensagens a uma fila criptografada com KMS, é preciso usar uma chave gerenciada pelo cliente e dar ao principal do serviço, na política da chave, `kms:GenerateDataKey` e `kms:Decrypt`. A chave gerenciada pela AWS atende só a principais da conta autorizados a usar o SQS, como o perfil do produtor."
+      },
+      {
+        "key": "C",
+        "text": "Editar a política da chave `alias/aws/sqs` para incluir o principal `sns.amazonaws.com` com `kms:GenerateDataKey` e `kms:Decrypt`.",
+        "explanation": "Incorreta. As permissões seriam as certas, mas a política de uma chave gerenciada pela AWS para o SQS não pode ser modificada. Por isso a documentação manda criar uma chave gerenciada pelo cliente para esse caso."
+      },
+      {
+        "key": "D",
+        "text": "Ativar a criptografia do tópico com a chave `alias/aws/sns`, para que o SNS já entregue as mensagens criptografadas à fila.",
+        "explanation": "Incorreta. A criptografia do tópico protege as mensagens armazenadas no próprio SNS. Na entrega, o SNS continua precisando gerar chaves de dados com a chave da fila, e é essa permissão que falta."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'chave gerenciada pela AWS' + 'mensagens publicadas no tópico não chegam mais à fila' → chave gerenciada pelo cliente com política que libera o principal do SNS",
+    "reference": "Amazon SQS Key management — https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-key-management.html"
+  },
+  {
+    "id": "d2-047",
+    "domain": 2,
+    "skill": "2.2.2",
+    "topic": "Certificados e TLS",
+    "type": "single",
+    "question": "O certificado TLS de `api.lojaverde.example`, comprado de uma CA externa e importado no AWS Certificate Manager (ACM), expirou durante a madrugada, e os clientes passaram a receber erros de certificado no listener HTTPS do Application Load Balancer. A zona hospedada do domínio está no Amazon Route 53. A equipe quer que as próximas renovações aconteçam sem nenhuma ação manual. Qual é a solução?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Solicitar um certificado público no ACM com validação por DNS, manter o registro CNAME na zona e associar o certificado ao listener.",
+        "explanation": "Correta. O ACM renova automaticamente os certificados que ele mesmo emite quando a validação é por DNS, desde que o certificado esteja em uso por um serviço (como o load balancer) e o registro CNAME de validação continue publicado. Nenhuma ação manual é necessária a cada ciclo."
+      },
+      {
+        "key": "B",
+        "text": "Solicitar um certificado público no ACM com validação por e-mail, usando a caixa do administrador do domínio, e associar o certificado ao listener.",
+        "explanation": "Incorreta. Com validação por e-mail, a renovação exige ação do dono do domínio: o ACM envia avisos e alguém precisa clicar no link de aprovação. Se ninguém agir, o certificado expira, como aconteceu agora."
+      },
+      {
+        "key": "C",
+        "text": "Reimportar o certificado renovado na CA externa e criar uma regra do Amazon EventBridge para o evento de expiração próxima do ACM.",
+        "explanation": "Incorreta. O evento `ACM Certificate Approaching Expiration` avisa com antecedência, o que ajuda a não esquecer. Mas comprar o novo certificado e reimportá-lo continuam sendo tarefas manuais, porque o ACM não renova certificados importados."
+      },
+      {
+        "key": "D",
+        "text": "Manter o certificado importado e ativar para ele, no console do ACM, a renovação gerenciada com validação pelo Route 53.",
+        "explanation": "Incorreta. A renovação gerenciada vale para certificados emitidos pelo ACM. Certificados importados não são elegíveis: quem importou é responsável por acompanhar a validade e reimportar."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'importado no AWS Certificate Manager' + 'expirou' + 'sem nenhuma ação manual' → certificado emitido pelo ACM com validação por DNS (renovação gerenciada)",
+    "reference": "Managed certificate renewal in AWS Certificate Manager — https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html"
+  },
+  {
+    "id": "d2-048",
+    "domain": 2,
+    "skill": "2.3.4",
+    "topic": "Segurança de IA",
+    "type": "single",
+    "question": "Uma equipe hospeda no Amazon Bedrock AgentCore Runtime um agente que marca reuniões na agenda corporativa de cada funcionário, um SaaS de terceiros cuja API usa OAuth 2.0. Cada funcionário precisa autorizar explicitamente o agente, com escopos limitados à própria agenda, e o código do agente não pode guardar nem manipular refresh tokens ou outros segredos de longa duração. Qual abordagem atende aos requisitos com o menor esforço de desenvolvimento?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Guardar o refresh token de cada funcionário em um segredo do AWS Secrets Manager e fazer o agente lê-lo com `GetSecretValue` a cada sessão.",
+        "explanation": "Incorreta. O Secrets Manager protege o valor em repouso, mas o código do agente passaria a ler e usar refresh tokens, exatamente o que o requisito proíbe. A equipe também teria de escrever o fluxo de consentimento e a renovação dos tokens."
+      },
+      {
+        "key": "B",
+        "text": "Configurar no AgentCore Identity um provedor de credenciais OAuth 2.0 com client credentials grant e usar o token emitido para o agente.",
+        "explanation": "Incorreta. O client credentials grant é o padrão entre máquinas: o agente se autentica com a própria identidade, sem interação nem consentimento do usuário, e as permissões ficam no nível do agente. Não há autorização individual de cada funcionário."
+      },
+      {
+        "key": "C",
+        "text": "Configurar no AgentCore Identity um provedor de credenciais de chave de API com uma chave administrativa do SaaS válida para todas as agendas.",
+        "explanation": "Incorreta. O provedor de chave de API entrega ao agente uma credencial estática do serviço externo. Uma chave administrativa única dá acesso a todas as agendas, sem consentimento por funcionário e sem escopo limitado à agenda de cada um."
+      },
+      {
+        "key": "D",
+        "text": "Configurar no AgentCore Identity um provedor de credenciais OAuth 2.0 com authorization code grant e pedir ao serviço o token de cada usuário.",
+        "explanation": "Correta. O authorization code grant é o padrão de acesso delegado pelo usuário do AgentCore Identity: o funcionário passa pela tela de consentimento do provedor, com escopos específicos, e o serviço guarda as credenciais resultantes. O agente só pede o token de acesso quando precisa e não tem contato direto com refresh tokens nem segredos de longa duração."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'autorizar explicitamente o agente' + 'escopos limitados à própria agenda' + 'não pode guardar nem manipular refresh tokens' → AgentCore Identity com OAuth 2.0 authorization code grant (acesso delegado pelo usuário)",
+    "reference": "Supported authentication patterns — https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/common-use-cases.html"
+  },
+  {
+    "id": "d2-049",
+    "domain": 2,
+    "skill": "2.1.3",
+    "topic": "IAM e STS",
+    "type": "single",
+    "question": "Um workflow do GitHub Actions publica o front-end de uma loja em um bucket do Amazon S3 usando chaves de acesso de um usuário do IAM, guardadas como segredos do repositório. A nova política de segurança proíbe credenciais de longa duração em ferramentas de CI e exige que apenas a ramificação `main` do repositório `lojaverde/site` consiga publicar. Qual solução atende aos requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Manter o usuário do IAM e trocar as chaves de acesso a cada 30 dias com uma função do AWS Lambda que atualiza os segredos do repositório.",
+        "explanation": "Incorreta. A rotação reduz o tempo de exposição de cada chave, mas o workflow continua dependendo de chaves de acesso de um usuário do IAM, que são credenciais de longa duração. Nada disso restringe o uso à ramificação `main`."
+      },
+      {
+        "key": "B",
+        "text": "Criar um perfil cuja política de confiança permita `sts:AssumeRole` à própria conta e exija um `sts:ExternalId` igual ao nome do repositório.",
+        "explanation": "Incorreta. Para chamar `AssumeRole`, o workflow ainda precisaria de credenciais da AWS de algum principal da conta, o que traz de volta as chaves guardadas. O `ExternalId` é um valor combinado para evitar o problema do confused deputy com terceiros; ele não autentica o repositório nem a ramificação."
+      },
+      {
+        "key": "C",
+        "text": "Registrar o provedor OIDC do GitHub no IAM e criar um perfil cuja confiança permita `sts:AssumeRoleWithWebIdentity` condicionado ao `sub`.",
+        "explanation": "Correta. Com o provedor OIDC registrado, o workflow troca o token emitido pelo GitHub por credenciais temporárias do perfil, sem nenhuma chave guardada. A condição sobre `token.actions.githubusercontent.com:sub` na política de confiança limita quem assume o perfil a uma organização, um repositório e uma ramificação específicos."
+      },
+      {
+        "key": "D",
+        "text": "Criar um usuário para o workflow em um user pool do Amazon Cognito e trocar o token dele por credenciais temporárias em um identity pool.",
+        "explanation": "Incorreta. As credenciais finais seriam temporárias, mas o workflow precisaria guardar a senha desse usuário para se autenticar no user pool, outra credencial de longa duração. O arranjo também não tem como distinguir a ramificação que disparou a execução."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'proíbe credenciais de longa duração' + 'apenas a ramificação' → provedor OIDC no IAM e perfil com AssumeRoleWithWebIdentity condicionado ao sub",
+    "reference": "Create a role for OpenID Connect federation (console) — https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html"
+  },
+  {
+    "id": "d2-050",
+    "domain": 2,
+    "skill": "2.1.2",
+    "topic": "IAM e STS",
+    "type": "single",
+    "question": "Um serviço de exportação de uma plataforma SaaS assume o perfil `exportacao-leitura`, que lê todo o prefixo `tenants/` de um bucket do Amazon S3, e entrega as credenciais temporárias a um processo de terceiros. A cada requisição, essas credenciais devem permitir ler somente a pasta do cliente atendido, dentro de `tenants/`. São milhares de clientes, e a equipe não quer criar nem manter um perfil por cliente. Como o serviço deve gerar as credenciais?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Chamar `AssumeRole` passando em `Policy` uma política de sessão que permita ler apenas a pasta do cliente da requisição.",
+        "explanation": "Correta. Uma política de sessão passada no parâmetro `Policy` limita a sessão criada: as permissões efetivas são a interseção entre as políticas do perfil e a política de sessão. Assim, um único perfil gera credenciais restritas à pasta de cada cliente, sem perfil por cliente."
+      },
+      {
+        "key": "B",
+        "text": "Chamar `AssumeRole` com `DurationSeconds` igual a 900 e `RoleSessionName` igual ao identificador do cliente da requisição.",
+        "explanation": "Incorreta. Uma sessão curta reduz a janela de uso, e o nome da sessão ajuda a identificar o cliente nos registros do AWS CloudTrail. As permissões, porém, continuam sendo todas as do perfil, que lê o prefixo inteiro."
+      },
+      {
+        "key": "C",
+        "text": "Chamar `AssumeRole` passando em `PolicyArns` a política gerenciada pela AWS `AmazonS3ReadOnlyAccess` para a sessão.",
+        "explanation": "Incorreta. `PolicyArns` também define políticas de sessão, mas a interseção entre o perfil e uma política de leitura de todo o S3 continua sendo o prefixo `tenants/` inteiro. Faltaria restringir a sessão à pasta do cliente."
+      },
+      {
+        "key": "D",
+        "text": "Anexar um permissions boundary ao perfil e regravar o documento dele com a pasta do cliente antes de cada requisição.",
+        "explanation": "Incorreta. O permissions boundary define o teto de permissões do perfil como um todo e vale para todas as sessões dele. Regravá-lo a cada requisição faria clientes atendidos ao mesmo tempo interferirem uns nos outros e exigiria que o serviço alterasse políticas do IAM."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'credenciais temporárias' + 'somente a pasta do cliente atendido' + 'não quer criar nem manter um perfil por cliente' → política de sessão no parâmetro Policy do AssumeRole",
+    "reference": "Policies and permissions in AWS Identity and Access Management — https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html"
+  },
+  {
+    "id": "d2-051",
+    "domain": 2,
+    "skill": "2.1.1",
+    "topic": "Cognito e federação",
+    "type": "single",
+    "question": "Um aplicativo web de turismo quer permitir que visitantes sem cadastro enviem fotos, direto do navegador, para o prefixo `avaliacoes/` de um bucket do Amazon S3. O app usa um identity pool do Amazon Cognito que hoje atende só quem faz login pelo user pool. Quando o código chama `GetId` sem o parâmetro `Logins`, recebe `NotAuthorizedException` informando que o acesso não autenticado não é suportado nesse identity pool. O que a equipe deve fazer, mantendo privilégio mínimo?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Embutir no JavaScript as chaves de acesso de um usuário do IAM `visitante` que tenha apenas `s3:PutObject` nesse prefixo do bucket.",
+        "explanation": "Incorreta. Chaves de acesso de usuário do IAM são credenciais de longa duração, e qualquer pessoa as extrairia do código enviado ao navegador. O identity pool existe justamente para entregar credenciais temporárias no lugar delas."
+      },
+      {
+        "key": "B",
+        "text": "Criar no user pool um usuário genérico `visitante` e fazer o app entrar com ele para receber o perfil autenticado.",
+        "explanation": "Incorreta. A senha desse usuário teria de ficar no código do navegador, e todos os visitantes compartilhariam a mesma identidade. Além disso, eles receberiam o perfil autenticado, com as permissões dos usuários cadastrados, o que fere o privilégio mínimo."
+      },
+      {
+        "key": "C",
+        "text": "Acrescentar `s3:PutObject` nesse prefixo ao perfil autenticado do identity pool e repetir a chamada sem `Logins`.",
+        "explanation": "Incorreta. O perfil autenticado só é entregue a identidades que apresentam um token de provedor em `Logins`. Sem o acesso de convidado ativo, a chamada sem `Logins` continua sendo recusada, qualquer que seja a política desse perfil."
+      },
+      {
+        "key": "D",
+        "text": "Ativar o acesso de convidado no identity pool e associar um perfil não autenticado com apenas `s3:PutObject` nesse prefixo.",
+        "explanation": "Correta. O acesso de convidado (identidades não autenticadas) faz o identity pool entregar um identificador único e credenciais temporárias da AWS a quem não se autentica em nenhum provedor. O perfil padrão de convidados é separado do autenticado, então pode conter só a permissão de envio para o prefixo."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'visitantes sem cadastro' + 'sem o parâmetro' + 'acesso não autenticado não é suportado' → ativar acesso de convidado no identity pool com perfil não autenticado restrito",
+    "reference": "Identity pools console overview — https://docs.aws.amazon.com/cognito/latest/developerguide/identity-pools.html"
+  },
+  {
+    "id": "d2-052",
+    "domain": 2,
+    "skill": "2.2.4",
+    "topic": "KMS e criptografia",
+    "type": "multiple",
+    "question": "Uma função do AWS Lambda na conta B, com o perfil `leitor-relatorios`, precisa baixar objetos de um bucket do Amazon S3 da conta A. Os objetos são criptografados com SSE-KMS usando uma chave gerenciada pelo cliente da conta A. A política do bucket já permite `s3:GetObject` a esse perfil, mas o download falha com acesso negado na etapa de descriptografia. Quais mudanças permitem o download com privilégio mínimo? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Na conta A, acrescentar à política do bucket uma instrução com a ação `kms:Decrypt` para o perfil `leitor-relatorios` da conta B.",
+        "explanation": "Incorreta. A política do bucket autoriza ações do S3. O uso de uma chave do KMS é decidido pela política da chave, com apoio de políticas do IAM, então uma ação `kms:Decrypt` na política do bucket não libera a chave."
+      },
+      {
+        "key": "B",
+        "text": "Na conta A, acrescentar à política da chave uma instrução que permita `kms:Decrypt` ao perfil `leitor-relatorios` da conta B.",
+        "explanation": "Correta. A política da chave fica na conta dona da chave e determina quem pode ter acesso a ela. Para uso por outra conta, ela precisa conceder a operação à conta externa ou a um perfil específico dela, e nomear o perfil mantém o privilégio mínimo."
+      },
+      {
+        "key": "C",
+        "text": "Na conta A, trocar a criptografia padrão do bucket para a chave gerenciada pela AWS `aws/s3` e regravar os objetos existentes.",
+        "explanation": "Incorreta. Objetos criptografados com SSE-KMS usando a chave gerenciada pela AWS não podem ser compartilhados entre contas, porque a política dessa chave não aceita principais externos. Para acesso entre contas é preciso uma chave gerenciada pelo cliente, que o cenário já usa."
+      },
+      {
+        "key": "D",
+        "text": "Na conta B, anexar ao perfil `leitor-relatorios` uma política do IAM que permita `kms:Decrypt` no ARN da chave da conta A.",
+        "explanation": "Correta. No acesso entre contas, a política da chave sozinha não basta: uma política do IAM na conta externa precisa delegar a permissão ao perfil, com o ARN da chave em `Resource`. Só com as duas partes o Lambda consegue descriptografar a chave de dados dos objetos."
+      },
+      {
+        "key": "E",
+        "text": "Na conta B, criar uma chave do KMS com o mesmo alias da chave da conta A e dar ao perfil `leitor-relatorios` acesso a ela.",
+        "explanation": "Incorreta. Um alias igual não torna as chaves equivalentes: a chave da conta B tem outro material criptográfico e não descriptografa dados protegidos pela chave da conta A. Um nome de alias sem ARN também é resolvido só dentro da própria conta."
+      }
+    ],
+    "correct": [
+      "B",
+      "D"
+    ],
+    "trigger": "'conta B' + 'chave gerenciada pelo cliente da conta A' + 'acesso negado na etapa de descriptografia' → política da chave na conta A e política do IAM na conta B",
+    "reference": "Allowing users in other accounts to use a KMS key — https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html"
+  },
+  {
+    "id": "d2-053",
+    "domain": 2,
+    "skill": "2.2.7",
+    "topic": "Segredos e dados sensíveis",
+    "type": "multiple",
+    "question": "A definição de contêiner abaixo, de um serviço do Amazon ECS no AWS Fargate, traz a senha do banco em texto claro. A equipe guardou as credenciais no segredo `prod/pedidos/db` do AWS Secrets Manager, um JSON com as chaves `username` e `password`, criptografado com a chave padrão do serviço. O contêiner deve continuar lendo a senha na variável `DB_PASSWORD`, sem mudança no código da aplicação. Quais ações a equipe deve tomar? (Escolha DUAS.)",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"name\": \"api\",\n  \"image\": \"111122223333.dkr.ecr.sa-east-1.amazonaws.com/pedidos:1.8.2\",\n  \"environment\": [\n    { \"name\": \"DB_HOST\", \"value\": \"pedidos.cluster-c1x2.sa-east-1.rds.amazonaws.com\" },\n    { \"name\": \"DB_PASSWORD\", \"value\": \"S3nha-em-texto-claro\" }\n  ]\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Conceder `secretsmanager:GetSecretValue` sobre o segredo ao perfil da tarefa (task role), usado pelo código da aplicação.",
+        "explanation": "Incorreta. O perfil da tarefa dá permissões às chamadas que o código da aplicação faz à AWS. A injeção do segredo acontece antes, na inicialização do contêiner, e é feita pelo ECS com o perfil de execução da tarefa. Como o código não vai chamar o Secrets Manager, essa permissão não é usada."
+      },
+      {
+        "key": "B",
+        "text": "Remover `DB_PASSWORD` de `environment` e declará-la em `secrets`, com `valueFrom` igual ao ARN do segredo seguido de `:password::`.",
+        "explanation": "Correta. O parâmetro `secrets` da definição de contêiner injeta o valor como variável de ambiente quando o contêiner inicia. Em `valueFrom`, o ARN do segredo pode ser seguido da chave JSON, do rótulo de versão e do ID de versão; `:password::` seleciona só a chave `password` da versão `AWSCURRENT`."
+      },
+      {
+        "key": "C",
+        "text": "Gravar a senha em um arquivo `.env` em um bucket do Amazon S3 e referenciá-lo no parâmetro `environmentFiles` do contêiner.",
+        "explanation": "Incorreta. `environmentFiles` carrega variáveis a partir de um arquivo no S3 e serve para configuração comum. A senha continuaria em texto claro em um arquivo, fora do Secrets Manager, sem rotação nem controle de acesso próprio de segredo."
+      },
+      {
+        "key": "D",
+        "text": "Informar o ARN do segredo em `repositoryCredentials`, no campo `credentialsParameter`, para o ECS repassar a senha ao contêiner.",
+        "explanation": "Incorreta. `repositoryCredentials` aponta para um segredo com usuário e senha de um registro privado de imagens, usado pelo ECS para baixar a imagem. Ele não cria variáveis de ambiente dentro do contêiner."
+      },
+      {
+        "key": "E",
+        "text": "Conceder `secretsmanager:GetSecretValue` sobre o segredo ao perfil de execução da tarefa (task execution role).",
+        "explanation": "Correta. A definição de tarefa precisa de um perfil de execução com permissão no Secrets Manager, porque é com ele que o ECS busca o valor ao iniciar o contêiner. `kms:Decrypt` só seria necessário se o segredo usasse uma chave gerenciada pelo cliente, o que não é o caso."
+      }
+    ],
+    "correct": [
+      "B",
+      "E"
+    ],
+    "trigger": "'senha do banco em texto claro' + 'variável' + 'sem mudança no código da aplicação' → parâmetro secrets com valueFrom e permissão no perfil de execução da tarefa",
+    "reference": "Pass Secrets Manager secrets through Amazon ECS environment variables — https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-secrets-manager.html"
+  },
+  {
+    "id": "d2-054",
+    "domain": 2,
+    "skill": "2.3.3",
+    "topic": "Segurança de IA",
+    "type": "single",
+    "question": "Uma central de atendimento usa a `Converse` API com um guardrail já publicado para resumir transcrições de chamadas. Hoje, sempre que o resumo gerado pelo modelo contém o telefone ou o e-mail do cliente, o atendente recebe apenas a mensagem padrão de bloqueio e fica sem o resumo. A área de produto quer que o resumo seja entregue com esses dados trocados pelo identificador do tipo, como `{PHONE}` e `{EMAIL}`. Qual ajuste no guardrail atende ao pedido?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Mudar de `BLOCK` para `NONE` a ação dessas entidades no filtro de informações sensíveis.",
+        "explanation": "Incorreta. Com `NONE` o guardrail apenas detecta a informação e a registra no trace, sem agir sobre o conteúdo. O resumo seria entregue, mas com o telefone e o e-mail reais."
+      },
+      {
+        "key": "B",
+        "text": "Mudar de `BLOCK` para `ANONYMIZE` a ação dessas entidades no filtro de informações sensíveis.",
+        "explanation": "Correta. No modo de bloqueio, o guardrail descarta todo o conteúdo e devolve a mensagem configurada. Com `ANONYMIZE`, ele mascara a informação detectada e a substitui pelo tipo de PII, como `{EMAIL}`, mantendo o restante da resposta do modelo."
+      },
+      {
+        "key": "C",
+        "text": "Reduzir de `HIGH` para `LOW` a intensidade dos filtros de conteúdo aplicados às respostas do modelo.",
+        "explanation": "Incorreta. Os filtros de conteúdo tratam categorias de conteúdo nocivo, como ódio e violência, e a intensidade regula a sensibilidade dessa detecção. Eles não controlam o que acontece com telefone e e-mail, que são tratados pelo filtro de informações sensíveis."
+      },
+      {
+        "key": "D",
+        "text": "Enviar `trace` como `disabled` no `guardrailConfig` de cada chamada feita pela aplicação.",
+        "explanation": "Incorreta. O parâmetro `trace` define se a resposta traz os detalhes da avaliação do guardrail. Desativá-lo não muda a ação configurada: a resposta com telefone ou e-mail continuaria sendo bloqueada."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'recebe apenas a mensagem padrão de bloqueio' + 'trocados pelo identificador do tipo' → ação ANONYMIZE (mascarar) em vez de BLOCK no filtro de informações sensíveis",
+    "reference": "Remove PII from conversations by using sensitive information filters — https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-sensitive-filters.html"
+  },
+  {
+    "id": "d2-055",
+    "domain": 2,
+    "skill": "2.3.5",
+    "topic": "Segredos e dados sensíveis",
+    "type": "single",
+    "question": "Um assistente de atendimento chama a `Converse` API com um guardrail que mascara e-mails, e o texto mostrado ao cliente traz `{EMAIL}` no lugar do endereço. Para facilitar a depuração, a aplicação envia `trace` como `enabled` e grava o objeto de resposta inteiro em seu grupo de logs no Amazon CloudWatch Logs. Uma auditoria encontrou e-mails reais de clientes nesse grupo de logs. O log de invocação de modelos está desativado na conta. Qual é a causa e a correção adequada?",
+    "options": [
+      {
+        "key": "A",
+        "text": "O trace do guardrail traz o valor original no campo `match`; a aplicação deve gravar só o texto final da resposta, sem o trace.",
+        "explanation": "Correta. O mascaramento vale para o conteúdo enviado ao modelo e devolvido por ele. No trace do guardrail, o campo `match` de cada entidade de PII detectada contém o valor original, por projeto, para uso da lógica da aplicação. Ao gravar a resposta inteira, a aplicação leva esse valor para o log. Retirar só o `match` pode não bastar, porque o trace também traz a saída do modelo no campo `modelOutput`; o seguro é registrar apenas o texto já mascarado."
+      },
+      {
+        "key": "B",
+        "text": "O mascaramento só cobre a entrada; é preciso definir `outputAction` como `ANONYMIZE` para a resposta gravada sair mascarada no log.",
+        "explanation": "Incorreta. `outputAction` define a ação sobre a resposta do modelo, e ela já está mascarando: o cliente vê `{EMAIL}`. O endereço real aparece em outra parte do objeto de resposta, que essa configuração não altera."
+      },
+      {
+        "key": "C",
+        "text": "E-mail não é um tipo de PII embutido no guardrail; é preciso criar um filtro de regex personalizado para mascarar o valor.",
+        "explanation": "Incorreta. E-mail é um dos tipos de PII oferecidos pelo filtro de informações sensíveis, e o texto exibido prova que a detecção funciona. Filtros de regex servem para padrões próprios da empresa, como um código interno de cliente."
+      },
+      {
+        "key": "D",
+        "text": "O Amazon Bedrock grava a requisição original nesse grupo de logs; é preciso mudar o destino dos registros para o Amazon S3.",
+        "explanation": "Incorreta. O Bedrock só grava requisições e respostas quando o log de invocação de modelos está ativo, e no destino configurado para ele. O recurso está desativado na conta, e o grupo de logs em questão recebe apenas o que a aplicação escreve."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'grava o objeto de resposta inteiro' + 'e-mails reais de clientes nesse grupo de logs' → o campo match do trace do guardrail traz o valor original; gravar só o texto final, sem o trace",
+    "reference": "Remove PII from conversations by using sensitive information filters — https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-sensitive-filters.html"
+  },
+  {
+    "id": "d2-056",
+    "domain": 2,
+    "skill": "2.3.1",
+    "topic": "IAM e STS",
+    "type": "single",
+    "question": "Um serviço em produção no Amazon ECS usa uma biblioteca de terceiros que só se autentica no Amazon Bedrock com uma chave de API, lida da variável `AWS_BEARER_TOKEN_BEDROCK`. Durante o protótipo, a equipe gerou no console uma chave de API de longo prazo. A norma de segurança da empresa proíbe credenciais de longa duração em produção e exige que o acesso ao Bedrock siga as permissões do perfil da tarefa. O que a equipe deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Guardar a chave de longo prazo em um segredo do AWS Secrets Manager e programar a troca dela a cada 30 dias.",
+        "explanation": "Incorreta. O Secrets Manager tira a chave do código, mas ela continua sendo uma credencial de longo prazo, associada a um usuário do IAM criado só para ela. As permissões seguem as políticas desse usuário, não as do perfil da tarefa, e a documentação recomenda esse tipo de chave apenas para exploração."
+      },
+      {
+        "key": "B",
+        "text": "Gerar chaves de API de curto prazo em tempo de execução, usando as credenciais do perfil da tarefa do Amazon ECS.",
+        "explanation": "Correta. A chave de curto prazo dura até 12 horas ou o tempo da sessão que a gerou, o que for menor, e herda as permissões do principal do IAM usado na geração, aqui o perfil da tarefa. É a opção recomendada para produção. Chamado antes de cada requisição, o token generator da AWS devolve a chave em cache enquanto ela vale e gera outra quando expira; cabe à aplicação repassar o valor atual à biblioteca de terceiros."
+      },
+      {
+        "key": "C",
+        "text": "Gerar outra chave de longo prazo e limitar a validade a 90 dias com a condição `iam:ServiceSpecificCredentialAgeDays`.",
+        "explanation": "Incorreta. Essa chave de condição limita o prazo de expiração das chaves de longo prazo que podem ser criadas. A chave continua sendo de longa duração e presa a um usuário do IAM, o que a norma da empresa proíbe em produção."
+      },
+      {
+        "key": "D",
+        "text": "Preencher a variável com o token de sessão das credenciais temporárias que o ECS entrega ao perfil da tarefa.",
+        "explanation": "Incorreta. O token de sessão é uma das três partes das credenciais temporárias usadas para assinar requisições com SigV4. Ele não é uma chave de API do Bedrock e não é aceito como bearer token."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'só se autentica no Amazon Bedrock com uma chave de API' + 'proíbe credenciais de longa duração' + 'permissões do perfil da tarefa' → chave de API de curto prazo gerada com as credenciais do perfil",
+    "reference": "API keys — https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html"
+  },
+  {
+    "id": "d2-057",
+    "domain": 2,
+    "skill": "2.1.1",
+    "topic": "Cognito e federação",
+    "type": "multiple",
+    "question": "Uma aplicação de página única (SPA) em React autentica usuários pelo login gerenciado de um user pool do Amazon Cognito usando o implicit grant. Uma revisão de segurança apontou dois problemas: os tokens chegam ao navegador na própria URL de redirecionamento, e a aplicação, por rodar inteira no navegador, não consegue manter nenhum segredo. Quais configurações a equipe deve adotar? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Gerar um client secret no app client e embuti-lo no pacote JavaScript que a SPA entrega ao navegador.",
+        "explanation": "Incorreta. O client secret serve a clientes confidenciais, que têm um servidor capaz de guardá-lo. Dentro do pacote JavaScript, qualquer usuário consegue extraí-lo, e ele deixa de ser segredo."
+      },
+      {
+        "key": "B",
+        "text": "Permitir no app client apenas o authorization code grant e fazer a SPA usar PKCE na troca do código por tokens.",
+        "explanation": "Correta. No authorization code grant, a URL de redirecionamento traz só um código, que a aplicação troca por tokens no endpoint de token. O PKCE, extensão desse fluxo para clientes públicos, impede que um código interceptado seja resgatado por outra parte. Deixar só esse grant ativo elimina a entrega de tokens pela URL."
+      },
+      {
+        "key": "C",
+        "text": "Trocar o implicit grant pelo client credentials grant, que não depende de redirecionamento do navegador.",
+        "explanation": "Incorreta. O client credentials grant autoriza uma aplicação, não um usuário: é para chamadas entre máquinas e exige um app client com client secret. Ele não autentica as pessoas que usam a SPA."
+      },
+      {
+        "key": "D",
+        "text": "Manter o implicit grant e reduzir os escopos permitidos no app client para somente `openid`.",
+        "explanation": "Incorreta. Reduzir escopos limita o que o token autoriza, mas o implicit grant continua anexando os tokens à URL de redirecionamento, onde podem ser interceptados. A documentação trata esse grant como legado."
+      },
+      {
+        "key": "E",
+        "text": "Usar um app client do tipo público, criado sem client secret, para identificar a SPA no user pool.",
+        "explanation": "Correta. Um cliente público roda no navegador ou no dispositivo e, por não ter recursos confiáveis no servidor, não tem client secret. Como não dá para acrescentar nem remover o segredo de um app client existente, a SPA deve usar um app client criado sem ele."
+      }
+    ],
+    "correct": [
+      "B",
+      "E"
+    ],
+    "trigger": "'implicit grant' + 'tokens chegam ao navegador na própria URL de redirecionamento' + 'não consegue manter nenhum segredo' → authorization code grant com PKCE em app client público, sem client secret",
+    "reference": "Application-specific settings with app clients — https://docs.aws.amazon.com/cognito/latest/developerguide/user-pool-settings-client-apps.html"
+  },
+  {
+    "id": "d2-058",
+    "domain": 2,
+    "skill": "2.1.4",
+    "topic": "Acesso temporário a objetos",
+    "type": "single",
+    "question": "Uma plataforma de cursos distribui vídeos pelo Amazon CloudFront com signed URLs válidas por 24 horas. As URLs são assinadas com a chave privada de um par cuja chave pública está em um trusted key group da distribuição. A política da empresa manda trocar esse par de chaves todo ano, e a troca não pode invalidar as URLs já emitidas que ainda não expiraram. Qual procedimento atende aos requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Substituir a chave pública do key group pela nova e, logo depois, fazer a aplicação assinar as URLs com a nova chave privada.",
+        "explanation": "Incorreta. Ao tirar a chave pública antiga do key group, o CloudFront deixa de validar as assinaturas feitas com a chave privada correspondente. As URLs emitidas nas últimas 24 horas parariam de funcionar antes de expirar."
+      },
+      {
+        "key": "B",
+        "text": "Criar outra distribuição com um key group só com a nova chave pública e apontar o DNS para ela quando a aplicação trocar de chave.",
+        "explanation": "Incorreta. A nova distribuição só conhece a nova chave pública, então as URLs antigas ainda válidas seriam recusadas nela. Além disso, recriar a distribuição e trocar o DNS é muito mais trabalho do que a rotação pede."
+      },
+      {
+        "key": "C",
+        "text": "Adicionar a nova chave pública ao key group, assinar com a nova chave privada e remover a antiga quando as URLs antigas expirarem.",
+        "explanation": "Correta. É o procedimento documentado para a rotação sem invalidar URLs: primeiro só se adiciona a nova chave pública, depois a aplicação passa a assinar com a nova chave privada e, passado o prazo de expiração das URLs assinadas com a chave anterior, a chave pública antiga sai do key group."
+      },
+      {
+        "key": "D",
+        "text": "Criar um par de chaves do CloudFront com o usuário raiz da conta e trocar o key group pela conta da AWS como signatária confiável.",
+        "explanation": "Incorreta. Usar a conta como signatária exige o usuário raiz e o console para gerenciar os pares de chaves, o que impede a automação, e por isso a documentação recomenda os key groups. Retirar o key group também invalidaria as URLs assinadas com a chave atual."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'trusted key group' + 'trocar esse par de chaves todo ano' + 'não pode invalidar as URLs já emitidas' → adicionar a nova chave pública, assinar com a nova privada e remover a antiga após a expiração",
+    "reference": "Specify signers that can create signed URLs and signed cookies — https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-trusted-signers.html"
+  },
+  {
+    "id": "d2-059",
+    "domain": 2,
+    "skill": "2.2.3",
+    "topic": "KMS e criptografia",
+    "type": "single",
+    "question": "Uma seguradora gera e guarda suas chaves de criptografia em um HSM no próprio datacenter. Para os documentos enviados a um bucket do Amazon S3, o contrato com o cliente exige que a AWS não armazene a chave em nenhum momento. A equipe também não quer incluir bibliotecas de criptografia na aplicação: quem cifra e decifra os objetos deve ser o próprio S3. Qual opção de criptografia atende aos requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "SSE-C, com a aplicação enviando a chave por HTTPS em cada requisição de gravação e de leitura dos objetos.",
+        "explanation": "Correta. Na criptografia no servidor com chaves fornecidas pelo cliente, o S3 cifra e decifra os objetos, mas nunca armazena a chave: ela precisa vir em cada requisição, sempre por HTTPS. Vale lembrar que, desde abril de 2026, buckets novos bloqueiam SSE-C por padrão e é preciso liberá-la com `PutBucketEncryption`."
+      },
+      {
+        "key": "B",
+        "text": "SSE-KMS com uma chave do AWS KMS de origem `EXTERNAL`, cujo material é importado do HSM da seguradora.",
+        "explanation": "Incorreta. Com material de chave importado, a empresa mantém o original fora da AWS, mas o KMS guarda e usa uma cópia dele. Isso contraria a exigência de que a AWS não armazene a chave."
+      },
+      {
+        "key": "C",
+        "text": "Criptografia no cliente com o Amazon S3 Encryption Client, usando uma chave que permanece no HSM da seguradora.",
+        "explanation": "Incorreta. A chave realmente não chegaria à AWS, mas quem cifra e decifra é a aplicação, com uma biblioteca de criptografia. A equipe quer que esse trabalho seja feito pelo S3."
+      },
+      {
+        "key": "D",
+        "text": "SSE-S3, com uma política de bucket que negue gravações sem o cabeçalho `x-amz-server-side-encryption`.",
+        "explanation": "Incorreta. Na SSE-S3 as chaves são criadas, armazenadas e gerenciadas pelo próprio S3. A política de bucket só obriga o uso de criptografia no servidor; ela não muda quem guarda a chave."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'guarda suas chaves' + 'a AWS não armazene a chave' + 'quem cifra e decifra os objetos deve ser o próprio S3' → SSE-C, com a chave enviada em cada requisição por HTTPS",
+    "reference": "Using server-side encryption with customer-provided keys (SSE-C) — https://docs.aws.amazon.com/AmazonS3/latest/userguide/ServerSideEncryptionCustomerKeys.html"
+  },
+  {
+    "id": "d2-060",
+    "domain": 2,
+    "skill": "2.2.5",
+    "topic": "Certificados e TLS",
+    "type": "single",
+    "question": "Desenvolvedores de uma fintech acessam por SSH, de vez em quando, instâncias Linux de desenvolvimento com IP público no Amazon EC2. Hoje todos usam o mesmo arquivo `.pem`, que circula por e-mail. A empresa quer acabar com chaves SSH permanentes e compartilhadas, controlar por políticas do IAM quem pode conectar em cada instância e ter cada pedido de conexão registrado no AWS CloudTrail, sem abandonar o SSH. Qual configuração atende a esses requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Criar um par de chaves por desenvolvedor com `aws ec2 create-key-pair` e gravar cada chave pública no `authorized_keys` das instâncias pelo user data.",
+        "explanation": "Incorreta. Cada pessoa teria sua chave, mas todas seriam permanentes e ficariam instaladas nas instâncias. Quem conecta em qual instância passaria a depender do conteúdo de `authorized_keys`, não de políticas do IAM, e as conexões não gerariam registros no CloudTrail."
+      },
+      {
+        "key": "B",
+        "text": "Guardar o arquivo `.pem` em um segredo do AWS Secrets Manager e permitir `secretsmanager:GetSecretValue` apenas aos desenvolvedores autorizados.",
+        "explanation": "Incorreta. O arquivo deixaria de circular por e-mail, mas continuaria sendo uma única chave permanente usada por todos. O CloudTrail registraria a leitura do segredo, não os pedidos de conexão, e não haveria controle por instância."
+      },
+      {
+        "key": "C",
+        "text": "Importar no AWS Certificate Manager um certificado por desenvolvedor e configurar o daemon SSH das instâncias para aceitar esses certificados.",
+        "explanation": "Incorreta. O ACM gerencia certificados TLS para serviços integrados, como load balancers e distribuições do CloudFront. Ele não distribui credenciais para o daemon SSH de uma instância nem controla quem pode conectar."
+      },
+      {
+        "key": "D",
+        "text": "Permitir `ec2-instance-connect:SendSSHPublicKey` nas instâncias de cada desenvolvedor e conectar pelo EC2 Instance Connect, sem chaves instaladas.",
+        "explanation": "Correta. O EC2 Instance Connect envia uma chave pública SSH aos metadados da instância, onde ela fica por 60 segundos, tempo para abrir a conexão. Quem pode enviar a chave, e para quais instâncias, é definido por políticas do IAM com a ação `ec2-instance-connect:SendSSHPublicKey`, e os pedidos de conexão ficam registrados no CloudTrail."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'chaves SSH permanentes e compartilhadas' + 'controlar por políticas do IAM' + 'registrado no AWS CloudTrail' + 'sem abandonar o SSH' → EC2 Instance Connect com chave pública temporária de 60 segundos",
+    "reference": "Connect to your Linux instance using a public IP address and EC2 Instance Connect — https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/connect-linux-inst-eic.html"
+  },
+  {
+    "id": "d2-061",
+    "domain": 2,
+    "skill": "2.2.6",
+    "topic": "Segredos e dados sensíveis",
+    "type": "single",
+    "question": "A REST API de uma rede de clínicas, no Amazon API Gateway, recebe resultados de exames (PHI) no corpo das requisições. Uma auditoria encontrou esses corpos, em texto claro, nos logs de execução do estágio de produção no Amazon CloudWatch Logs. A equipe ainda precisa registrar, para cada chamada, quem chamou, o horário, o status e a latência. Qual mudança resolve o problema com o menor esforço?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Desativar o data tracing no estágio e usar o log de acesso com um formato que traga só as variáveis `$context` necessárias.",
+        "explanation": "Correta. O data tracing faz o API Gateway gravar os dados completos de requisições e respostas nos logs de execução, o que pode registrar dados sensíveis; por isso a documentação recomenda não usá-lo em APIs de produção. O log de acesso registra quem acessou a API e como, só com as variáveis `$context` escolhidas pela equipe."
+      },
+      {
+        "key": "B",
+        "text": "Associar uma chave do AWS KMS gerenciada pelo cliente ao grupo de logs de execução do estágio de produção da API.",
+        "explanation": "Incorreta. A chave do KMS criptografa os dados do grupo de logs em repouso. Quem tem permissão para ler os logs e usar a chave continua vendo os corpos com PHI, que seguiriam sendo gravados."
+      },
+      {
+        "key": "C",
+        "text": "Reduzir para 1 dia a retenção do grupo de logs de execução e exportar os eventos antigos para um bucket do Amazon S3.",
+        "explanation": "Incorreta. A retenção curta apaga os eventos mais cedo, mas os corpos das requisições continuam sendo gravados a cada chamada. A exportação ainda copiaria o PHI para mais um lugar."
+      },
+      {
+        "key": "D",
+        "text": "Associar uma web ACL do AWS WAF ao estágio e ocultar campos sensíveis nos logs da web ACL com a configuração `RedactedFields`.",
+        "explanation": "Incorreta. `RedactedFields` oculta campos, como o caminho do URI ou um cabeçalho, nos logs que o próprio AWS WAF gera. Ele não altera o que o API Gateway grava nos logs de execução do estágio."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'corpo das requisições' + 'em texto claro, nos logs de execução' + 'quem chamou, o horário, o status e a latência' → desativar data tracing e usar log de acesso com variáveis $context",
+    "reference": "Set up a stage for a REST API in API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-stages.html"
+  },
+  {
+    "id": "d2-062",
+    "domain": 2,
+    "skill": "2.3.2",
+    "topic": "Segurança de IA",
+    "type": "single",
+    "question": "Uma desenvolvedora autônoma usa o Kiro IDE com uma assinatura individual paga, entrando com AWS Builder ID, para trabalhar no código proprietário de um cliente. O contrato proíbe que o código, os prompts e as respostas geradas sejam usados para treinar modelos ou melhorar o serviço. Ela pretende continuar com a mesma assinatura. O que ela deve fazer para cumprir o contrato?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Nada, porque o conteúdo de quem tem assinatura paga, individual ou corporativa, já fica fora da melhoria do serviço.",
+        "explanation": "Incorreta. Só os usuários corporativos (enterprise) ficam automaticamente fora da coleta. O conteúdo de assinantes individuais, mesmo pagos e com AWS Builder ID, pode ser usado para melhoria do serviço enquanto a pessoa não desativar essa opção."
+      },
+      {
+        "key": "B",
+        "text": "Desmarcar, nas configurações de telemetria e conteúdo do Kiro, a coleta de conteúdo para melhoria do serviço.",
+        "explanation": "Correta. Para usuários do nível gratuito e assinantes individuais, o Kiro pode usar perguntas, outras entradas, respostas e código gerado para melhoria do serviço, o que inclui treinamento de modelos, a menos que a pessoa desative a opção. Isso é feito em Settings, em Telemetry and Content, desmarcando a coleta de conteúdo."
+      },
+      {
+        "key": "C",
+        "text": "Criar uma chave do AWS KMS gerenciada pelo cliente e informá-la ao Kiro para criptografar o conteúdo armazenado.",
+        "explanation": "Incorreta. A chave gerenciada pelo cliente é uma opção de administradores do Kiro corporativo e protege os dados em repouso. Criptografar o que fica armazenado não define se o conteúdo pode ser usado para melhoria do serviço."
+      },
+      {
+        "key": "D",
+        "text": "Escolher um modelo cuja inferência ocorra em uma única região, sem inferência global entre regiões.",
+        "explanation": "Incorreta. O local da inferência indica onde as requisições são processadas. Ele não muda onde o Kiro armazena o conteúdo nem se esse conteúdo pode ser usado para melhoria do serviço."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'assinatura individual paga' + 'usados para treinar modelos ou melhorar o serviço' + 'continuar com a mesma assinatura' → desativar a coleta de conteúdo para melhoria do serviço nas configurações do Kiro",
+    "reference": "Data protection — https://kiro.dev/docs/privacy-and-security/data-protection/"
+  }
+]

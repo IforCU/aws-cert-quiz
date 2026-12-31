@@ -1,0 +1,2656 @@
+[
+  {
+    "id": "d1-001",
+    "domain": 1,
+    "skill": "1.2.1",
+    "topic": "Lambda",
+    "type": "multiple",
+    "question": "Uma função do AWS Lambda que hoje roda fora de VPC precisa consultar um banco Amazon RDS for PostgreSQL em sub-redes privadas e, na mesma execução, enviar mensagens para uma fila do Amazon SQS. A política de segurança da empresa não permite internet gateway nem NAT gateway nessa VPC. Quais ações fazem as duas chamadas funcionarem? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Anexar a função a uma sub-rede com atribuição automática de IP público, para que a interface de rede dela receba um endereço público.",
+        "explanation": "Incorreta. As interfaces de rede que o Lambda cria na VPC não recebem endereço IP público, mesmo em uma sub-rede configurada para atribuí-lo. Além disso, sem internet gateway na VPC não haveria rota de saída para o endpoint público do SQS."
+      },
+      {
+        "key": "B",
+        "text": "Anexar a função às sub-redes privadas com um security group próprio e liberar esse grupo na regra de entrada do security group do banco.",
+        "explanation": "Correta. Ao ser anexada à VPC, a função ganha interfaces de rede nas sub-redes escolhidas e passa a alcançar recursos privados. Liberar o security group da função na regra de entrada do banco (porta do PostgreSQL) permite a conexão com o RDS sem expor o banco."
+      },
+      {
+        "key": "C",
+        "text": "Criar um VPC endpoint do tipo gateway para o Amazon SQS e associá-lo à tabela de rotas das sub-redes privadas da função.",
+        "explanation": "Incorreta. Endpoints do tipo gateway atendem apenas o Amazon S3 e o DynamoDB e funcionam por rotas na tabela de rotas. O SQS só pode ser alcançado de forma privada por um endpoint de interface (AWS PrivateLink), então esta configuração não existe para a fila."
+      },
+      {
+        "key": "D",
+        "text": "Criar um VPC endpoint de interface para o Amazon SQS nas sub-redes privadas em que a função está anexada.",
+        "explanation": "Correta. Uma função anexada à VPC envia todo o tráfego de saída pela VPC e perde o acesso à internet que tinha por padrão. Como não há NAT gateway, o endpoint de interface dá à função um caminho privado até a API do SQS, sem passar pela internet."
+      },
+      {
+        "key": "E",
+        "text": "Marcar a instância do RDS como publicamente acessível e manter a função fora da VPC, conectando pelo endpoint público do banco.",
+        "explanation": "Incorreta. Um banco publicamente acessível depende de internet gateway e de sub-rede pública, o que a política da empresa proíbe, e ainda expõe o banco à internet. O acesso a recursos privados é dado anexando a função à VPC, não abrindo o recurso."
+      }
+    ],
+    "correct": [
+      "B",
+      "D"
+    ],
+    "trigger": "'sub-redes privadas' + 'não permite internet gateway nem NAT gateway' → função anexada à VPC com security group liberado no banco + VPC endpoint de interface para o SQS",
+    "reference": "Automatically connecting a Lambda function and a DB instance — https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/lambda-rds-connect.html · Internetwork traffic privacy in Amazon SQS — https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-internetwork-traffic-privacy.html"
+  },
+  {
+    "id": "d1-002",
+    "domain": 1,
+    "skill": "1.2.2",
+    "topic": "Lambda",
+    "type": "single",
+    "question": "Uma função Lambda em Python baixa do Amazon S3 um arquivo compactado de 1,5 GB, descompacta o conteúdo em `/tmp` e envia o resultado para outro bucket. Ela está configurada com 3.008 MB de memória, timeout de 10 minutos e o restante no padrão, e termina com `OSError: [Errno 28] No space left on device` durante o download. A equipe quer corrigir o problema sem alterar o código nem a rede da função. O que deve ser feito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Aumentar a memória da função para 10.240 MB, o que amplia na mesma proporção o espaço disponível em `/tmp`.",
+        "explanation": "Incorreta. A memória define a RAM e, proporcionalmente, a CPU da função, mas não o tamanho de `/tmp`. O armazenamento efêmero é uma configuração separada e continuaria em 512 MB, então o erro de disco cheio se repetiria."
+      },
+      {
+        "key": "B",
+        "text": "Publicar o arquivo compactado em um layer do Lambda, que é extraído em `/opt` no ambiente de execução da função.",
+        "explanation": "Incorreta. Um layer empacota dependências e dados estáticos publicados antes da execução e conta no limite de 250 MB do pacote descompactado. Ele não serve para um arquivo de 1,5 GB que chega pelo S3 a cada invocação nem dá espaço de escrita para descompactar."
+      },
+      {
+        "key": "C",
+        "text": "Aumentar o armazenamento efêmero da função (`EphemeralStorage`) para um valor que comporte os arquivos, como 8.192 MB.",
+        "explanation": "Correta. O diretório `/tmp` usa o armazenamento efêmero, que vem com 512 MB por padrão e pode ser configurado até 10.240 MB. Um arquivo de 1,5 GB não cabe no padrão; aumentar esse valor resolve só com mudança de configuração, sem tocar no código nem na rede."
+      },
+      {
+        "key": "D",
+        "text": "Montar um sistema de arquivos do Amazon EFS na função por meio de um access point e gravar todos os arquivos nesse caminho.",
+        "explanation": "Incorreta. O EFS dá armazenamento persistente e compartilhado, mas exige anexar a função a uma VPC e trocar no código o caminho de gravação. Isso contraria a restrição de não alterar código nem rede, e a persistência nem é necessária aqui."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'descompacta o conteúdo em' + 'No space left on device' + 'sem alterar o código nem a rede' → aumentar o armazenamento efêmero do Lambda (512 MB a 10.240 MB)",
+    "reference": "Configure ephemeral storage for Lambda Event Functions — https://docs.aws.amazon.com/lambda/latest/dg/configuration-ephemeral-storage.html"
+  },
+  {
+    "id": "d1-003",
+    "domain": 1,
+    "skill": "1.2.3",
+    "topic": "Lambda",
+    "type": "single",
+    "question": "Uma função Lambda é invocada de forma assíncrona por notificações de eventos do Amazon S3 para gerar miniaturas de imagens. Quando todas as tentativas falham, a equipe quer receber em uma fila do Amazon SQS o evento original junto com os detalhes da resposta de erro da função. Ela também quer registrar em um barramento do Amazon EventBridge as invocações concluídas com sucesso, sem escrever código para isso. Qual configuração atende aos dois requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Configurar a fila do SQS como dead-letter queue da função e criar uma regra do EventBridge para os eventos que ela descartar.",
+        "explanation": "Incorreta. A dead-letter queue de uma função recebe apenas o conteúdo do evento descartado, sem os detalhes da resposta de erro, e só trata falhas. Ela não registra as invocações bem-sucedidas, então nenhum dos dois requisitos fica completo."
+      },
+      {
+        "key": "B",
+        "text": "Configurar destinos na função: a fila do SQS para a condição de falha e o barramento do EventBridge para a condição de sucesso.",
+        "explanation": "Correta. Os destinos de invocação assíncrona recebem um registro em JSON com o payload da requisição e o da resposta, incluindo a mensagem de erro. É possível ter um destino para falha e outro para sucesso, e SQS e EventBridge são tipos aceitos, tudo por configuração."
+      },
+      {
+        "key": "C",
+        "text": "Definir na fila do SQS uma redrive policy com `maxReceiveCount` e adicionar o barramento do EventBridge como assinante dessa fila.",
+        "explanation": "Incorreta. A redrive policy move para outra fila as mensagens que um consumidor recebeu várias vezes sem apagar; ela não captura falhas de invocações assíncronas disparadas pelo S3. Além disso, filas do SQS não têm assinantes como um tópico."
+      },
+      {
+        "key": "D",
+        "text": "Ajustar `MaximumRetryAttempts` para 0 e aumentar `MaximumEventAgeInSeconds`, para que o Lambda retenha os eventos que falharem.",
+        "explanation": "Incorreta. Esses parâmetros controlam quantas novas tentativas o Lambda faz e por quanto tempo mantém o evento na fila interna antes de descartá-lo. Eles não guardam o evento com falha em lugar nenhum nem registram os sucessos."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'invocada de forma assíncrona' + 'detalhes da resposta de erro' + 'concluídas com sucesso' → destinos do Lambda (falha → SQS, sucesso → EventBridge)",
+    "reference": "Capturing records of Lambda asynchronous invocations — https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html"
+  },
+  {
+    "id": "d1-004",
+    "domain": 1,
+    "skill": "1.2.4",
+    "topic": "Lambda",
+    "type": "single",
+    "question": "Uma função Lambda consome uma fila standard do Amazon SQS por meio de um mapeamento de origem de eventos, em lotes de 10 mensagens. O código passou a capturar as exceções de cada mensagem e a devolver a resposta abaixo com os IDs das que falharam. Mesmo assim, as mensagens com falha são apagadas da fila e nunca são reprocessadas. Qual configuração faz o Lambda devolver à fila somente as mensagens listadas na resposta?",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"batchItemFailures\": [\n    { \"itemIdentifier\": \"059f36b4-87a3-44ab-83d2-661975830a7d\" },\n    { \"itemIdentifier\": \"2e1424d4-f796-459a-8184-9c92662be6da\" }\n  ]\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Ativar `BisectBatchOnFunctionError` no mapeamento de origem de eventos, para dividir ao meio o lote que tiver erro.",
+        "explanation": "Incorreta. Essa opção divide o lote em dois quando a função devolve erro e vale para origens de stream (Kinesis, DynamoDB Streams e Kafka), não para filas do SQS. Aqui a função nem devolve erro: ela termina normalmente, e o Lambda apaga o lote inteiro."
+      },
+      {
+        "key": "B",
+        "text": "Reduzir `BatchSize` para 1 no mapeamento de origem de eventos, para que cada invocação receba uma única mensagem.",
+        "explanation": "Incorreta. Com lotes de uma mensagem, uma exceção não tratada afetaria só aquela mensagem, mas o código agora captura as exceções e termina sem erro. O Lambda continuaria tratando a invocação como sucesso e apagando a mensagem, além de perder a eficiência do lote."
+      },
+      {
+        "key": "C",
+        "text": "Incluir `ReportBatchItemFailures` em `FunctionResponseTypes` no mapeamento de origem de eventos da fila.",
+        "explanation": "Correta. Sem essa configuração, o Lambda ignora o corpo da resposta: se a função termina sem erro, o lote todo é considerado processado e apagado. Com `ReportBatchItemFailures`, o Lambda lê `batchItemFailures` e torna visíveis de novo só as mensagens listadas."
+      },
+      {
+        "key": "D",
+        "text": "Configurar na função um destino de falha (`OnFailure`) de invocação assíncrona que aponte para a própria fila.",
+        "explanation": "Incorreta. Destinos de invocação assíncrona recebem registros de eventos que o Lambda enfileirou internamente e não conseguiu processar. No consumo do SQS, o Lambda faz polling e invoca a função de forma síncrona, então esse destino nunca seria acionado."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'mapeamento de origem de eventos' + 'são apagadas da fila' + 'somente as mensagens listadas na resposta' → ReportBatchItemFailures em FunctionResponseTypes",
+    "reference": "Handling errors for an SQS event source in Lambda — https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html"
+  },
+  {
+    "id": "d1-005",
+    "domain": 1,
+    "skill": "1.1.4",
+    "topic": "API Gateway e APIs",
+    "type": "single",
+    "question": "Uma API REST do Amazon API Gateway expõe `POST /pedidos` com integração de proxy para uma função Lambda. Muitos clientes enviam corpos JSON sem o campo `clienteId` ou com `quantidade` em formato de texto, e cada chamada inválida ainda invoca a função. A equipe quer que o API Gateway rejeite essas requisições com erro 400 antes da integração, sem alterar o código da função. O que deve ser configurado?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Um modelo com JSON Schema para o corpo e um validador de requisição de corpo associado ao método `POST`.",
+        "explanation": "Correta. O validador de requisição compara o corpo com o JSON Schema do modelo, que pode exigir `clienteId` e definir `quantidade` como número. Se a validação falha, o API Gateway devolve 400 de imediato e não chama a integração, sem mudança na função."
+      },
+      {
+        "key": "B",
+        "text": "Um template de mapeamento na integration request que converta `quantidade` em número antes da chamada.",
+        "explanation": "Incorreta. Templates de mapeamento transformam o payload enviado ao backend em integrações que não são de proxy; eles não aplicam regras de validação nem devolvem 400. Na integração de proxy, a requisição segue inteira para a função."
+      },
+      {
+        "key": "C",
+        "text": "Uma gateway response personalizada do tipo `BAD_REQUEST_BODY`, com código de status 400 e mensagem própria.",
+        "explanation": "Incorreta. Esse tipo de gateway response só define o formato da resposta devolvida quando um validador ativo reprova o corpo. Sem modelo e validador no método, nada é reprovado, e as requisições inválidas continuam invocando a função."
+      },
+      {
+        "key": "D",
+        "text": "Parâmetros obrigatórios `clienteId` e `quantidade` na method request, com um validador de parâmetros.",
+        "explanation": "Incorreta. A validação de parâmetros confere apenas se parâmetros de URI, query string e cabeçalhos existem e não estão em branco, sem checar tipo. Os campos do cenário vêm no corpo JSON, que só é validado contra um modelo."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'corpos JSON' + 'rejeite essas requisições com erro 400 antes da integração' → modelo (JSON Schema) + validador de requisição no método",
+    "reference": "Request validation for REST APIs in API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-method-request-validation.html"
+  },
+  {
+    "id": "d1-006",
+    "domain": 1,
+    "skill": "1.1.7",
+    "topic": "API Gateway e APIs",
+    "type": "single",
+    "question": "Uma API REST do Amazon API Gateway usa integração de proxy do Lambda com a função abaixo. Os clientes recebem `502 Bad Gateway` em todas as chamadas, embora os logs da função mostrem que ela termina sem erro em poucos milissegundos. Qual alteração corrige o problema?",
+    "code": {
+      "lang": "python",
+      "text": "def lambda_handler(event, context):\n    pedido = {\n        \"id\": event[\"pathParameters\"][\"id\"],\n        \"status\": \"ENVIADO\",\n    }\n    return {\n        \"statusCode\": 200,\n        \"headers\": {\"Content-Type\": \"application/json\"},\n        \"body\": pedido,\n    }"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Aumentar o timeout da função, porque o API Gateway encerra a integração antes de receber a resposta completa.",
+        "explanation": "Incorreta. O timeout limita quanto tempo a função pode rodar, e os logs mostram que ela termina em milissegundos e sem erro. O problema está no formato do que ela devolve, não no tempo de execução."
+      },
+      {
+        "key": "B",
+        "text": "Incluir `\"isBase64Encoded\": True` no retorno, campo exigido sempre que a resposta define cabeçalhos próprios.",
+        "explanation": "Incorreta. O campo `isBase64Encoded` é opcional e indica que o corpo é um binário codificado em Base64. Ele não é exigido por causa dos cabeçalhos e não resolve o fato de `body` não ser uma string."
+      },
+      {
+        "key": "C",
+        "text": "Conceder ao API Gateway a permissão `lambda:InvokeFunction` na política baseada em recurso da função Lambda.",
+        "explanation": "Incorreta. Essa permissão autoriza o API Gateway a invocar a função. Os logs mostram que a função já está sendo executada a cada chamada, então a invocação funciona; a falha acontece quando o API Gateway interpreta a resposta."
+      },
+      {
+        "key": "D",
+        "text": "Devolver o campo `body` como uma string, serializando o dicionário com `json.dumps(pedido)` antes do retorno.",
+        "explanation": "Correta. Na integração de proxy, a função precisa devolver o formato esperado pelo API Gateway, em que `body` é uma string. Um dicionário em `body` foge desse formato, e o API Gateway responde 502; serializar o objeto em JSON corrige a resposta."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'integração de proxy do Lambda' + '502 Bad Gateway' + 'termina sem erro' → o campo body da resposta precisa ser string (json.dumps)",
+    "reference": "Lambda proxy integrations in API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-lambda-proxy-integrations.html · Handle Lambda errors in API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/handle-errors-in-lambda-integration.html"
+  },
+  {
+    "id": "d1-007",
+    "domain": 1,
+    "skill": "1.1.2",
+    "topic": "API Gateway e APIs",
+    "type": "single",
+    "question": "Uma HTTP API do Amazon API Gateway chama de forma síncrona uma função Lambda que gera relatórios consultando um sistema parceiro; cada relatório leva de 2 a 4 minutos. Os clientes recebem erro após 30 segundos, embora a função continue rodando até o fim. O aplicativo cliente aceita receber uma confirmação imediata e buscar o relatório depois. Qual solução resolve o problema?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Aumentar o timeout e a memória da função Lambda para que ela conclua o relatório dentro da mesma requisição HTTP.",
+        "explanation": "Incorreta. O timeout da função já é suficiente, pois ela roda até o fim. O que encerra a chamada é o timeout máximo de integração da HTTP API, de 30 segundos, que não pode ser aumentado; e mais memória não acelera a espera pelo sistema parceiro."
+      },
+      {
+        "key": "B",
+        "text": "Ativar provisioned concurrency na função para eliminar o cold start e responder ao cliente antes do limite da API.",
+        "explanation": "Incorreta. Provisioned concurrency mantém ambientes de execução inicializados e reduz a latência de inicialização (cold start). O tempo gasto na consulta ao sistema parceiro não muda: o relatório continuaria levando minutos, muito além dos 30 segundos da integração."
+      },
+      {
+        "key": "C",
+        "text": "Gravar o pedido em uma fila do Amazon SQS, responder `202 Accepted` com um ID e gerar o relatório em uma função consumidora.",
+        "explanation": "Correta. Um trabalho de minutos não cabe em uma chamada síncrona com limite de 30 segundos. No padrão assíncrono, a API só enfileira o pedido e confirma na hora; o processamento ocorre em segundo plano, e o cliente consulta o resultado pelo ID depois."
+      },
+      {
+        "key": "D",
+        "text": "Colocar uma distribuição do Amazon CloudFront na frente da API e configurar um timeout de resposta da origem maior.",
+        "explanation": "Incorreta. O CloudFront controla quanto tempo ele próprio espera pela origem, mas a origem continua sendo a HTTP API, que corta a integração aos 30 segundos. A chamada seguiria síncrona e falharia no mesmo ponto."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'cada relatório leva de 2 a 4 minutos' + 'erro após 30 segundos' + 'confirmação imediata' → processamento assíncrono com fila SQS e resposta 202",
+    "reference": "Quotas for configuring and running an HTTP API in API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-quotas.html"
+  },
+  {
+    "id": "d1-008",
+    "domain": 1,
+    "skill": "1.3.4",
+    "topic": "DynamoDB",
+    "type": "single",
+    "question": "A tabela `Pedidos` do Amazon DynamoDB está em produção e tem apenas a chave de partição `pedidoId`. Uma nova tela precisa listar os pedidos de um cliente em ordem de data (`criadoEm`) e hoje faz isso com `Scan` e `FilterExpression` em `clienteId`, o que consome muita capacidade de leitura. A equipe quer reduzir esse consumo sem recriar a tabela. O que deve ser feito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Criar um índice secundário local com chave de classificação `criadoEm` e consultá-lo com `Query` por `clienteId`.",
+        "explanation": "Incorreta. Um índice secundário local só pode ser criado junto com a tabela e usa a mesma chave de partição da tabela base (`pedidoId`). Ele não pode ser adicionado agora nem permitiria consultar por `clienteId`."
+      },
+      {
+        "key": "B",
+        "text": "Criar um índice secundário global com chave de partição `clienteId` e chave de classificação `criadoEm` e usar `Query`.",
+        "explanation": "Correta. Um índice secundário global pode ter chaves diferentes das da tabela base e pode ser adicionado a uma tabela existente. Com `clienteId` como chave de partição e `criadoEm` como chave de classificação, um `Query` lê só os pedidos daquele cliente, já ordenados por data."
+      },
+      {
+        "key": "C",
+        "text": "Manter o `Scan` e incluir uma `ProjectionExpression` com os atributos exibidos na tela, para reduzir as unidades de leitura.",
+        "explanation": "Incorreta. A `ProjectionExpression` reduz os atributos devolvidos na resposta, mas o `Scan` continua lendo todos os itens da tabela, e o filtro é aplicado depois da leitura. O consumo de capacidade segue proporcional ao tamanho da tabela."
+      },
+      {
+        "key": "D",
+        "text": "Dividir o `Scan` em varreduras paralelas com `Segment` e `TotalSegments`, distribuindo a leitura da tabela entre vários workers.",
+        "explanation": "Incorreta. A varredura paralela termina mais rápido porque vários workers leem segmentos diferentes ao mesmo tempo, mas a tabela inteira continua sendo lida. O consumo total de capacidade não cai e pode até provocar throttling."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'apenas a chave de partição' + 'listar os pedidos de um cliente em ordem de data' + 'sem recriar a tabela' → índice secundário global (clienteId + criadoEm) consultado com Query",
+    "reference": "Improving data access with secondary indexes in DynamoDB — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/SecondaryIndexes.html"
+  },
+  {
+    "id": "d1-009",
+    "domain": 1,
+    "skill": "1.3.4",
+    "topic": "DynamoDB",
+    "type": "single",
+    "question": "Uma tabela do Amazon DynamoDB em modo provisionado armazena leituras de 40 mil sensores. A chave de partição é `tipoSensor`, que tem apenas 5 valores possíveis, e a chave de classificação é o horário da leitura. As gravações recebem `ProvisionedThroughputExceededException` nos picos, embora as métricas mostrem consumo total bem abaixo da capacidade de gravação provisionada. Qual é a causa mais provável e a correção adequada?",
+    "options": [
+      {
+        "key": "A",
+        "text": "A capacidade provisionada da tabela é insuficiente para os picos; dobrar as unidades de capacidade de gravação (WCU).",
+        "explanation": "Incorreta. As métricas mostram consumo total bem abaixo do provisionado, então não falta capacidade na tabela como um todo. Aumentar as WCU encarece a tabela e mantém as gravações concentradas nos mesmos 5 valores de chave."
+      },
+      {
+        "key": "B",
+        "text": "A chave de partição tem baixa cardinalidade e concentra as gravações; usar o ID do sensor como chave de partição.",
+        "explanation": "Correta. Com só 5 valores de chave de partição, todas as gravações caem em poucas partições, que ficam sobrecarregadas (hot partitions) e sofrem throttling mesmo com capacidade sobrando na tabela. Uma chave com muitos valores distintos, como o ID de cada um dos 40 mil sensores, distribui a carga."
+      },
+      {
+        "key": "C",
+        "text": "A tabela não tem índice secundário global; criar um índice com o ID do sensor como chave de partição do índice.",
+        "explanation": "Incorreta. Um índice secundário global cria outra forma de consultar os dados, mas as gravações continuam indo para a tabela base, particionada por `tipoSensor`. O índice ainda consome capacidade de gravação própria a cada item gravado."
+      },
+      {
+        "key": "D",
+        "text": "O SDK desiste cedo demais das chamadas; aumentar o número máximo de novas tentativas com backoff exponencial.",
+        "explanation": "Incorreta. Novas tentativas com backoff ajudam a absorver throttling passageiro, mas tratam o sintoma. Enquanto 5 valores de chave receberem todas as gravações, as mesmas partições seguem saturadas nos picos e a latência só aumenta."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'apenas 5 valores possíveis' + 'consumo total bem abaixo da capacidade' → hot partition: chave de partição de alta cardinalidade (ID do sensor)",
+    "reference": "Designing partition keys to distribute your workload in DynamoDB — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-uniform-load.html"
+  },
+  {
+    "id": "d1-010",
+    "domain": 1,
+    "skill": "1.3.4",
+    "topic": "DynamoDB",
+    "type": "single",
+    "question": "Um serviço de checkout grava o status do pagamento com `PutItem` em uma tabela do Amazon DynamoDB e, logo em seguida, outro componente lê o mesmo item com `GetItem` pela chave primária. De vez em quando a leitura devolve o status antigo. O requisito é que a leitura sempre reflita as gravações já confirmadas, com a menor mudança possível. O que o desenvolvedor deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Ler o item por um índice secundário global que projete todos os atributos da tabela (`ALL`).",
+        "explanation": "Incorreta. Leituras em índices secundários globais são sempre eventualmente consistentes, porque o índice é atualizado de forma assíncrona. A chance de ler o status antigo continuaria existindo, com o custo extra de manter o índice."
+      },
+      {
+        "key": "B",
+        "text": "Aumentar as unidades de capacidade de leitura (RCU) provisionadas para a tabela de pagamentos.",
+        "explanation": "Incorreta. A capacidade provisionada define quantas leituras por segundo a tabela aceita sem throttling. Ela não muda o modelo de consistência: uma leitura eventualmente consistente pode devolver dado antigo com qualquer quantidade de RCU."
+      },
+      {
+        "key": "C",
+        "text": "Colocar um cluster do DynamoDB Accelerator (DAX) na frente da tabela para atender o `GetItem`.",
+        "explanation": "Incorreta. O DAX é um cache em memória voltado a leituras eventualmente consistentes e pode devolver um item que ainda não reflete a gravação mais recente. Ele reduz latência, mas não dá a garantia pedida e ainda adiciona um cluster para operar."
+      },
+      {
+        "key": "D",
+        "text": "Definir o parâmetro `ConsistentRead` como `true` na chamada `GetItem` feita diretamente à tabela.",
+        "explanation": "Correta. Por padrão, o `GetItem` faz leitura eventualmente consistente, que pode não refletir uma gravação recém-concluída. Com `ConsistentRead` igual a `true`, o DynamoDB devolve o dado mais atual, refletindo todas as gravações anteriores bem-sucedidas, e a mudança é de um parâmetro."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'devolve o status antigo' + 'sempre reflita as gravações já confirmadas' + 'menor mudança possível' → GetItem com ConsistentRead igual a true",
+    "reference": "DynamoDB read consistency — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html"
+  },
+  {
+    "id": "d1-011",
+    "domain": 1,
+    "skill": "1.3.1",
+    "topic": "DynamoDB",
+    "type": "multiple",
+    "question": "Uma aplicação guarda sessões de usuário em uma tabela do Amazon DynamoDB e quer que cada sessão seja removida depois de vencer, sem pagar por gravações de exclusão. O TTL foi ativado no atributo `expiraEm`, preenchido com textos como `2027-01-22T10:30:00Z`, mas nenhum item é removido. A equipe também precisa garantir que uma sessão vencida nunca seja aceita, mesmo antes de ser removida da tabela. Quais ações resolvem os dois pontos? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Gravar `expiraEm` como Number, com o horário de expiração em Unix epoch, em segundos.",
+        "explanation": "Correta. O TTL só considera atributos do tipo Number com o instante de expiração em Unix epoch na granularidade de segundos. Itens cujo atributo de TTL não é Number, como o texto em formato ISO do cenário, são ignorados pelo processo de expiração."
+      },
+      {
+        "key": "B",
+        "text": "Gravar `expiraEm` como Number, com a duração da sessão em segundos (por exemplo, 1.800).",
+        "explanation": "Incorreta. O TTL compara o valor do atributo com o horário atual, então ele precisa ser um instante absoluto de expiração, não uma duração. O número 1.800 seria lido como um instante em 1970 e não representaria o vencimento real de cada sessão."
+      },
+      {
+        "key": "C",
+        "text": "Descartar nas leituras os itens com `expiraEm` menor que o horário atual, por exemplo com `FilterExpression`.",
+        "explanation": "Correta. O DynamoDB remove os itens expirados em segundo plano, normalmente em até alguns dias depois do vencimento, e até lá eles continuam aparecendo nas leituras. Filtrar pelo atributo de expiração garante que a aplicação não aceite uma sessão já vencida."
+      },
+      {
+        "key": "D",
+        "text": "Ativar o DynamoDB Streams na tabela, para que os itens expirados sejam excluídos no mesmo instante.",
+        "explanation": "Incorreta. O DynamoDB Streams registra as alterações feitas nos itens, inclusive as exclusões realizadas pelo TTL, para que outros sistemas reajam a elas. Ele não acelera nem executa a remoção dos itens expirados."
+      },
+      {
+        "key": "E",
+        "text": "Mudar a tabela para o modo sob demanda, em que o TTL exclui cada item no instante do vencimento.",
+        "explanation": "Incorreta. O modo de capacidade define como leituras e gravações são cobradas e dimensionadas, e não altera o funcionamento do TTL. A exclusão continua sendo um processo em segundo plano, sem garantia de ocorrer no instante da expiração."
+      }
+    ],
+    "correct": [
+      "A",
+      "C"
+    ],
+    "trigger": "'nenhum item é removido' + 'nunca seja aceita, mesmo antes de ser removida' → TTL em Number (Unix epoch em segundos) + filtrar itens expirados nas leituras",
+    "reference": "Using time to live (TTL) in DynamoDB — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html"
+  },
+  {
+    "id": "d1-012",
+    "domain": 1,
+    "skill": "1.1.1",
+    "topic": "Mensageria e eventos",
+    "type": "single",
+    "question": "Um serviço de pedidos chama em sequência, por HTTP, os serviços de estoque, faturamento e e-mail. Quando o serviço de e-mail fica lento, a criação do pedido demora ou falha, e cada novo serviço interessado exige alterar e reimplantar o serviço de pedidos. A equipe quer que cada consumidor processe os pedidos no próprio ritmo, sem perder mensagens se ficar fora do ar por algumas horas. Qual solução desacopla melhor esses componentes?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Publicar cada pedido em uma única fila do Amazon SQS, lida em conjunto pelos três serviços consumidores.",
+        "explanation": "Incorreta. Em uma fila do SQS, cada mensagem é entregue a um consumidor e apagada depois do processamento. Com os três serviços lendo a mesma fila, cada pedido chegaria a apenas um deles, e não a todos."
+      },
+      {
+        "key": "B",
+        "text": "Publicar cada pedido em um tópico do Amazon SNS com assinaturas HTTPS que apontem para os três serviços.",
+        "explanation": "Incorreta. O SNS empurra a mensagem para cada endpoint HTTPS e, se o serviço estiver fora do ar, tenta de novo conforme a política de entrega e depois descarta a mensagem. O consumidor não controla o próprio ritmo e pode perder pedidos em uma indisponibilidade longa."
+      },
+      {
+        "key": "C",
+        "text": "Publicar cada pedido em um tópico do Amazon SNS e assinar nele uma fila do Amazon SQS para cada serviço.",
+        "explanation": "Correta. No padrão fanout, o serviço de pedidos só publica no tópico, e o SNS replica a mensagem para a fila de cada consumidor. Cada serviço lê a própria fila no seu ritmo, as mensagens ficam retidas enquanto ele está fora do ar, e um novo consumidor é só mais uma assinatura."
+      },
+      {
+        "key": "D",
+        "text": "Colocar um Application Load Balancer na frente de cada serviço consumidor e manter as chamadas em sequência.",
+        "explanation": "Incorreta. O load balancer distribui requisições entre instâncias saudáveis de um serviço, mas as chamadas continuam síncronas e em cadeia. A lentidão do e-mail seguiria atrasando o pedido, e novos consumidores ainda exigiriam mudar o serviço de pedidos."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'chama em sequência, por HTTP' + 'no próprio ritmo' + 'sem perder mensagens' → fanout: tópico SNS com uma fila SQS por consumidor",
+    "reference": "Fanout Amazon SNS notifications to Amazon SQS queues for asynchronous processing — https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html"
+  },
+  {
+    "id": "d1-013",
+    "domain": 1,
+    "skill": "1.1.8",
+    "topic": "Mensageria e eventos",
+    "type": "single",
+    "question": "Uma regra em um barramento de eventos personalizado do Amazon EventBridge usa o padrão de evento abaixo para acionar uma função Lambda de análise antifraude. Todos os eventos a seguir são publicados com `PutEvents` com `source` igual a `com.lojaaurora.pedidos` e `detail-type` igual a `PedidoCriado`. Considerando os campos de `detail` de cada um, qual evento aciona a função?",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"source\": [\"com.lojaaurora.pedidos\"],\n  \"detail-type\": [\"PedidoCriado\"],\n  \"detail\": {\n    \"canal\": [{ \"anything-but\": \"interno\" }],\n    \"valor\": [{ \"numeric\": [\">=\", 500] }],\n    \"uf\": [\"SP\", \"RJ\"]\n  }\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "`canal` igual a `site`, `valor` igual a 1200 e `uf` igual a `MG`.",
+        "explanation": "Incorreta. Os valores dentro do array de um campo funcionam como OU, então `uf` precisa ser `SP` ou `RJ`. Como os campos do padrão são combinados com E, o evento com `uf` igual a `MG` não casa, mesmo atendendo a `canal` e `valor`."
+      },
+      {
+        "key": "B",
+        "text": "`canal` igual a `interno`, `valor` igual a 900 e `uf` igual a `SP`.",
+        "explanation": "Incorreta. O operador `anything-but` casa com qualquer valor exceto o informado. Como `canal` é exatamente `interno`, essa condição falha, e o evento é ignorado mesmo com `valor` e `uf` dentro do padrão."
+      },
+      {
+        "key": "C",
+        "text": "`canal` igual a `app`, `valor` igual a 750 e nenhum campo `uf` no evento.",
+        "explanation": "Incorreta. Para casar, o evento precisa conter todos os campos listados no padrão, com a mesma estrutura. Sem o campo `uf`, a condição desse campo não é atendida, e a regra não aciona o destino."
+      },
+      {
+        "key": "D",
+        "text": "`canal` igual a `parceiro`, `valor` igual a 500 e `uf` igual a `RJ`.",
+        "explanation": "Correta. O evento atende às três condições ao mesmo tempo: `canal` é diferente de `interno`, `valor` satisfaz a comparação numérica maior ou igual a 500 e `uf` é um dos valores aceitos no array. Com todos os campos do padrão atendidos, a regra envia o evento à função."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'padrão de evento abaixo' + 'qual evento aciona a função' → campos combinados com E, valores do array com OU, anything-but e numeric",
+    "reference": "Comparison operators for use in event patterns in Amazon EventBridge — https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-create-pattern-operators.html · Event pattern syntax — https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-create-pattern.html"
+  },
+  {
+    "id": "d1-014",
+    "domain": 1,
+    "skill": "1.1.8",
+    "topic": "Mensageria e eventos",
+    "type": "single",
+    "question": "Um tópico do Amazon SNS recebe todos os eventos de pedidos, e cada mensagem leva o atributo de mensagem `tipoEntrega` com valor `FISICA` ou `DIGITAL`. A fila do Amazon SQS da equipe de logística, lida por um serviço no Amazon ECS, assina o tópico, mas só usa os pedidos com entrega física e descarta o restante depois de receber. A equipe quer que as outras mensagens nem cheguem à fila, sem alterar o publicador. O que deve ser feito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Definir uma filter policy na assinatura da fila do SQS que aceite apenas `tipoEntrega` igual a `FISICA`.",
+        "explanation": "Correta. A filter policy é configurada em cada assinatura, e o SNS compara os atributos da mensagem com ela antes de entregar. Mensagens que não atendem à política não são enviadas àquele assinante, e nem o publicador nem os outros assinantes precisam mudar."
+      },
+      {
+        "key": "B",
+        "text": "Definir uma delivery policy na assinatura da fila do SQS que entregue apenas `tipoEntrega` igual a `FISICA`.",
+        "explanation": "Incorreta. A delivery policy define como o SNS repete as tentativas de entrega quando o endpoint do assinante apresenta erro. Ela não avalia o conteúdo nem os atributos da mensagem, então não seleciona quais mensagens chegam à fila."
+      },
+      {
+        "key": "C",
+        "text": "Criar um segundo tópico só para entregas físicas e mover a assinatura da fila de logística para ele.",
+        "explanation": "Incorreta. Separar os tipos em tópicos diferentes funcionaria, mas obriga o publicador a escolher o tópico de cada mensagem. Isso contraria a restrição de não alterar o publicador e aumenta o acoplamento entre ele e os consumidores."
+      },
+      {
+        "key": "D",
+        "text": "Ativar long polling na fila com `ReceiveMessageWaitTimeSeconds` e ler só mensagens de entrega física.",
+        "explanation": "Incorreta. O long polling faz a chamada `ReceiveMessage` esperar por mensagens, reduzindo respostas vazias. Ele não filtra por atributo: todas as mensagens continuam chegando à fila e sendo recebidas pelo serviço antes do descarte."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'atributo de mensagem' + 'nem cheguem à fila' + 'sem alterar o publicador' → filter policy na assinatura do SNS",
+    "reference": "Amazon SNS message filtering — https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html"
+  },
+  {
+    "id": "d1-015",
+    "domain": 1,
+    "skill": "1.1.8",
+    "topic": "Mensageria e eventos",
+    "type": "multiple",
+    "question": "Um serviço de carteira digital publica eventos de débito e crédito em uma fila do Amazon SQS consumida por vários workers. Os eventos de uma mesma conta precisam ser processados na ordem de envio, enquanto contas diferentes devem seguir em paralelo. Além disso, se o produtor reenviar o mesmo evento em até 5 minutos, ele não pode gerar um segundo lançamento. Quais configurações atendem aos requisitos? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Usar uma fila FIFO e enviar todas as mensagens com um mesmo valor fixo de `MessageGroupId`.",
+        "explanation": "Incorreta. Com um único grupo de mensagens, a fila FIFO ordena todos os eventos entre si e só libera o próximo depois do anterior. A ordem por conta é mantida, mas contas diferentes deixam de ser processadas em paralelo."
+      },
+      {
+        "key": "B",
+        "text": "Usar uma fila FIFO e enviar cada mensagem com `MessageGroupId` igual ao identificador da conta.",
+        "explanation": "Correta. Em filas FIFO, a ordem é garantida dentro de cada grupo de mensagens. Usar a conta como `MessageGroupId` mantém os eventos de cada conta em sequência e permite que grupos diferentes sejam entregues a workers distintos ao mesmo tempo."
+      },
+      {
+        "key": "C",
+        "text": "Usar uma fila standard e ativar long polling de 20 segundos na chamada `ReceiveMessage` dos workers.",
+        "explanation": "Incorreta. Filas standard oferecem ordenação de melhor esforço e entrega pelo menos uma vez, sem garantia de ordem por conta nem de eliminação de duplicatas. O long polling só reduz respostas vazias e não muda essas características."
+      },
+      {
+        "key": "D",
+        "text": "Enviar cada mensagem com `MessageDeduplicationId` igual ao identificador único do evento.",
+        "explanation": "Correta. Em filas FIFO, mensagens enviadas com o mesmo `MessageDeduplicationId` dentro da janela de deduplicação de 5 minutos são aceitas, mas entregues uma única vez. Usar o ID do evento faz o reenvio do produtor ser reconhecido como duplicata."
+      },
+      {
+        "key": "E",
+        "text": "Aumentar o `VisibilityTimeout` da fila para 5 minutos, cobrindo a janela de reenvio do produtor.",
+        "explanation": "Incorreta. O visibility timeout esconde dos outros consumidores uma mensagem que já foi recebida, enquanto ela é processada. Ele não reconhece duas mensagens enviadas pelo produtor com o mesmo conteúdo, que seriam entregues separadamente."
+      }
+    ],
+    "correct": [
+      "B",
+      "D"
+    ],
+    "trigger": "'mesma conta precisam ser processados na ordem de envio' + 'contas diferentes devem seguir em paralelo' + 'reenviar o mesmo evento em até 5 minutos' → fila FIFO com MessageGroupId por conta + MessageDeduplicationId por evento",
+    "reference": "Using the message deduplication ID in Amazon SQS — https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/using-messagededuplicationid-property.html · Interleaving multiple ordered message groups in Amazon SQS — https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/interleaving-multiple-ordered-message-groups.html"
+  },
+  {
+    "id": "d1-016",
+    "domain": 1,
+    "skill": "1.1.6",
+    "topic": "Streaming de dados",
+    "type": "single",
+    "question": "Um site envia eventos de clique em JSON, com picos de milhares por segundo. A equipe de dados precisa que esses eventos cheguem a um bucket do Amazon S3 em formato Apache Parquet para consultas no Amazon Athena, e um atraso de alguns minutos é aceitável. Os desenvolvedores não querem escrever nem operar aplicações consumidoras. Qual solução exige o menor esforço operacional?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Enviar os eventos a um stream do Amazon Kinesis Data Streams lido por uma aplicação da Kinesis Client Library no Amazon EC2, que grava no S3.",
+        "explanation": "Incorreta. O Kinesis Data Streams armazena os registros para consumidores que a própria equipe precisa escrever e operar. A aplicação com a Kinesis Client Library, as instâncias e a conversão para Parquet seriam responsabilidade dos desenvolvedores."
+      },
+      {
+        "key": "B",
+        "text": "Enviar os eventos a uma fila do Amazon SQS processada por uma função Lambda que agrupa as mensagens, converte para Parquet e grava no S3.",
+        "explanation": "Incorreta. A combinação funciona, mas a função Lambda é uma aplicação consumidora: a equipe teria de escrever e manter o código que agrupa, converte para Parquet e grava os objetos, justamente o que ela quer evitar."
+      },
+      {
+        "key": "C",
+        "text": "Enviar os eventos a um stream do Amazon Data Firehose com conversão de formato de registro para Parquet e com o bucket do S3 como destino.",
+        "explanation": "Correta. O Data Firehose é um serviço gerenciado de entrega: ele recebe os registros, acumula em buffer, converte JSON em Parquet e grava no S3, sem aplicação consumidora. O buffer introduz um pequeno atraso, que o cenário aceita."
+      },
+      {
+        "key": "D",
+        "text": "Gravar cada evento como um objeto JSON no bucket com `PutObject` a partir do site e deixar a conversão de formato para as consultas do Athena.",
+        "explanation": "Incorreta. Gravar um objeto por clique gera milhões de arquivos minúsculos e uma requisição ao S3 por evento, o que encarece e deixa as consultas lentas. Os dados também ficariam em JSON, e não no formato Parquet pedido pela equipe de dados."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'formato Apache Parquet' + 'atraso de alguns minutos é aceitável' + 'não querem escrever nem operar aplicações consumidoras' → Amazon Data Firehose com conversão de formato e destino S3",
+    "reference": "Convert input data format in Amazon Data Firehose — https://docs.aws.amazon.com/firehose/latest/dev/record-format-conversion.html"
+  },
+  {
+    "id": "d1-017",
+    "domain": 1,
+    "skill": "1.1.6",
+    "topic": "Streaming de dados",
+    "type": "single",
+    "question": "Um stream do Amazon Kinesis Data Streams é lido por cinco aplicações consumidoras independentes, que fazem polling com `GetRecords`. Depois da entrada da quinta aplicação, o atraso médio entre a gravação e a leitura subiu para cerca de 1 segundo, porque todas dividem a mesma capacidade de leitura de cada shard. O requisito é que cada aplicação tenha vazão de leitura própria e atraso próximo de 70 ms, mesmo que surjam novos consumidores. O que deve ser feito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Registrar cada aplicação como consumidor com enhanced fan-out e receber os registros por `SubscribeToShard`.",
+        "explanation": "Correta. Com enhanced fan-out, cada consumidor registrado recebe vazão dedicada de até 2 MB por segundo por shard, independentemente dos demais. Os registros são enviados por push em HTTP/2, com atraso típico de cerca de 70 ms, haja um ou cinco consumidores."
+      },
+      {
+        "key": "B",
+        "text": "Dobrar o número de shards do stream com `UpdateShardCount` e manter o polling com `GetRecords` nas aplicações.",
+        "explanation": "Incorreta. Mais shards aumentam a capacidade total do stream, mas em cada shard as cinco aplicações continuam dividindo o mesmo limite de leitura. O atraso segue crescendo a cada novo consumidor, o que o requisito quer evitar."
+      },
+      {
+        "key": "C",
+        "text": "Aumentar o período de retenção do stream para 7 dias com a operação `IncreaseStreamRetentionPeriod`.",
+        "explanation": "Incorreta. A retenção define por quanto tempo os registros ficam disponíveis para leitura ou reprocessamento. Ela não altera a vazão de leitura por shard nem o atraso de propagação entre a gravação e os consumidores."
+      },
+      {
+        "key": "D",
+        "text": "Reduzir o intervalo de polling de cada aplicação, chamando `GetRecords` com mais frequência em cada shard.",
+        "explanation": "Incorreta. No modelo de vazão compartilhada, todas as chamadas `GetRecords` disputam o mesmo limite de leitura do shard. Fazer polling mais vezes aumenta a disputa e o throttling de leitura, sem dar vazão própria a nenhuma aplicação."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'cinco aplicações consumidoras' + 'dividem a mesma capacidade de leitura de cada shard' + 'vazão de leitura própria' → enhanced fan-out (SubscribeToShard)",
+    "reference": "Develop enhanced fan-out consumers with dedicated throughput — https://docs.aws.amazon.com/streams/latest/dev/enhanced-consumers.html"
+  },
+  {
+    "id": "d1-018",
+    "domain": 1,
+    "skill": "1.3.2",
+    "topic": "Armazenamento e cache",
+    "type": "single",
+    "question": "Um aplicativo de seguros precisa guardar apólices em PDF, de 2 MB a 25 MB cada, e os metadados de cada uma (cliente, vigência e status). As telas buscam os metadados pelo número da apólice com latência de poucos milissegundos, e o PDF só é baixado quando o usuário pede. A equipe quer uma solução serverless, durável e de baixo custo por GB armazenado. Qual combinação atende melhor a esse padrão de acesso?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Metadados e PDF no mesmo item de uma tabela do Amazon DynamoDB, com o arquivo em um atributo binário.",
+        "explanation": "Incorreta. O DynamoDB limita cada item a 400 KB, incluindo todos os atributos. Um PDF de 2 MB a 25 MB não cabe em um item, e a gravação falharia com `ValidationException`."
+      },
+      {
+        "key": "B",
+        "text": "Metadados e PDF em um cluster do Amazon ElastiCache, usando o número da apólice como chave.",
+        "explanation": "Incorreta. O ElastiCache mantém os dados em memória e serve como cache de acesso rápido, não como armazenamento principal e barato de arquivos grandes. Guardar gigabytes de PDF em memória custa caro e não atende ao requisito de baixo custo por GB."
+      },
+      {
+        "key": "C",
+        "text": "Metadados em um banco Amazon RDS e PDF em um volume do Amazon EBS anexado a uma instância do Amazon EC2.",
+        "explanation": "Incorreta. Um volume do EBS fica preso a uma instância em uma zona de disponibilidade e exige servidor para expor os arquivos. A solução deixa de ser serverless e passa a exigir capacidade provisionada para o banco e para o disco."
+      },
+      {
+        "key": "D",
+        "text": "Metadados em uma tabela do Amazon DynamoDB e PDF no Amazon S3, com a chave do objeto gravada no item da tabela.",
+        "explanation": "Correta. A busca por número da apólice é um acesso por chave, que o DynamoDB atende em poucos milissegundos sem servidores. Objetos grandes ficam no S3, durável e barato por GB, e o item guarda apenas o identificador do objeto para o download sob demanda."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'de 2 MB a 25 MB cada' + 'buscam os metadados pelo número da apólice' + 'serverless, durável e de baixo custo por GB' → metadados no DynamoDB e arquivo no S3 (item limitado a 400 KB)",
+    "reference": "Best practices for storing large items and attributes in DynamoDB — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-use-s3-too.html"
+  },
+  {
+    "id": "d1-019",
+    "domain": 1,
+    "skill": "1.3.3",
+    "topic": "Armazenamento e cache",
+    "type": "single",
+    "question": "Uma API de catálogo lê produtos de uma tabela do Amazon DynamoDB com `GetItem` e `Query`, e a maior parte das leituras repete os mesmos itens populares. Nas campanhas, a equipe precisa de leituras com latência de microssegundos, e leituras eventualmente consistentes são aceitáveis. O código usa o SDK do DynamoDB, e a equipe quer alterá-lo o mínimo possível. Qual solução é a mais adequada?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Um cluster do Amazon ElastiCache, com a lógica de lazy loading escrita na aplicação para cada tipo de consulta.",
+        "explanation": "Incorreta. O ElastiCache entregaria latência baixa, mas a aplicação teria de implementar a leitura do cache, o carregamento em caso de miss e a invalidação para cada consulta. É bem mais mudança de código do que a equipe aceita."
+      },
+      {
+        "key": "B",
+        "text": "Um cluster do DynamoDB Accelerator (DAX), acessado pelo cliente DAX no lugar do cliente do DynamoDB.",
+        "explanation": "Correta. O DAX é um cache em memória compatível com a API do DynamoDB, que reduz leituras eventualmente consistentes de milissegundos para microssegundos. A aplicação troca o cliente do DynamoDB pelo cliente DAX da sua linguagem, conectado ao cluster, e as chamadas `GetItem` e `Query` continuam as mesmas, então a mudança no código é mínima."
+      },
+      {
+        "key": "C",
+        "text": "Auto scaling da capacidade de leitura da tabela, com uma meta de utilização mais baixa durante as campanhas.",
+        "explanation": "Incorreta. O auto scaling ajusta a capacidade provisionada para evitar throttling quando o tráfego sobe. Ele não muda a latência de cada leitura, que continua na casa dos milissegundos, longe dos microssegundos pedidos."
+      },
+      {
+        "key": "D",
+        "text": "Um índice secundário global com todos os atributos do catálogo projetados, usado em todas as leituras da API.",
+        "explanation": "Incorreta. Um índice secundário global oferece chaves alternativas de consulta, com armazenamento e capacidade próprios. As leituras no índice têm a mesma ordem de latência da tabela e não funcionam como cache dos itens populares."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'repete os mesmos itens populares' + 'latência de microssegundos' + 'alterá-lo o mínimo possível' → DynamoDB Accelerator (DAX)",
+    "reference": "In-memory acceleration with DynamoDB Accelerator (DAX) — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html"
+  },
+  {
+    "id": "d1-020",
+    "domain": 1,
+    "skill": "1.3.1",
+    "topic": "Armazenamento e cache",
+    "type": "multiple",
+    "question": "Um bucket do Amazon S3 com versionamento ativado recebe vídeos por multipart upload, e os mesmos nomes de objeto são regravados com frequência. A fatura cresce por causa das versões antigas acumuladas e das partes de uploads interrompidos que nunca foram concluídos. A equipe quer manter a versão atual de cada objeto por tempo indeterminado, apagar as versões antigas 30 dias depois de substituídas e limpar os uploads incompletos após 7 dias. Quais ações de uma configuração de ciclo de vida atendem a isso? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "`Expiration` de 30 dias, aplicada a todos os objetos do bucket.",
+        "explanation": "Incorreta. Em um bucket versionado, a ação `Expiration` atua sobre a versão atual: ela adiciona um delete marker e torna essa versão não atual. Isso contraria o requisito de manter a versão atual e não remove uploads multipart incompletos."
+      },
+      {
+        "key": "B",
+        "text": "`NoncurrentVersionExpiration` com `NoncurrentDays` igual a 30.",
+        "explanation": "Correta. Essa ação apaga permanentemente as versões não atuais depois do número de dias informado desde que deixaram de ser a versão atual. As versões substituídas somem após 30 dias, e a versão atual de cada objeto não é afetada."
+      },
+      {
+        "key": "C",
+        "text": "`AbortIncompleteMultipartUpload` de 7 dias após o início do upload.",
+        "explanation": "Correta. As ações de expiração de objetos não removem uploads multipart incompletos, cujas partes continuam sendo cobradas. Esta ação aborta o upload que não foi concluído no prazo definido e apaga as partes já enviadas."
+      },
+      {
+        "key": "D",
+        "text": "`Transition` para a classe S3 Glacier Flexible Retrieval após 30 dias.",
+        "explanation": "Incorreta. Em um bucket versionado, `Transition` move a versão atual para outra classe de armazenamento. Ela não apaga nada: as versões antigas e as partes de uploads incompletos continuam armazenadas e cobradas."
+      },
+      {
+        "key": "E",
+        "text": "`NoncurrentVersionTransition` para a classe S3 Standard-IA após 7 dias.",
+        "explanation": "Incorreta. Essa ação move as versões não atuais para uma classe mais barata, mas não as apaga, então elas seguem acumulando além dos 30 dias. Ela também não tem efeito sobre as partes de uploads multipart incompletos."
+      }
+    ],
+    "correct": [
+      "B",
+      "C"
+    ],
+    "trigger": "'versionamento ativado' + 'apagar as versões antigas 30 dias depois de substituídas' + 'limpar os uploads incompletos após 7 dias' → NoncurrentVersionExpiration + AbortIncompleteMultipartUpload",
+    "reference": "Lifecycle configuration elements — https://docs.aws.amazon.com/AmazonS3/latest/userguide/intro-lifecycle-rules.html"
+  },
+  {
+    "id": "d1-021",
+    "domain": 1,
+    "skill": "1.1.5",
+    "topic": "SDK e resiliência",
+    "type": "single",
+    "question": "Um script de auditoria usa a função abaixo para listar as chaves de um prefixo do Amazon S3 que tem cerca de 12 mil objetos. A função sempre devolve exatamente 1.000 chaves, sem nenhum erro nem exceção. Qual alteração faz a função devolver todas as chaves?",
+    "code": {
+      "lang": "python",
+      "text": "import boto3\n\ns3 = boto3.client(\"s3\")\n\ndef listar_chaves(bucket, prefixo):\n    resposta = s3.list_objects_v2(Bucket=bucket, Prefix=prefixo)\n    return [obj[\"Key\"] for obj in resposta.get(\"Contents\", [])]"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Repetir a chamada enquanto `IsTruncated` for verdadeiro, enviando `NextContinuationToken` em `ContinuationToken`.",
+        "explanation": "Correta. O `ListObjectsV2` devolve até 1.000 objetos por requisição e indica com `IsTruncated` que há mais resultados. A função só lê a primeira página; é preciso repetir a chamada com o token de continuação (ou usar um paginator do SDK) até a listagem terminar."
+      },
+      {
+        "key": "B",
+        "text": "Trocar a chamada por `list_objects`, a versão anterior da operação, que devolve o prefixo sem dividir em páginas.",
+        "explanation": "Incorreta. A operação `ListObjects` também devolve no máximo 1.000 objetos por requisição e exige paginação, com outro mecanismo de marcador. Além de não resolver, ela é a versão antiga da API de listagem."
+      },
+      {
+        "key": "C",
+        "text": "Passar `MaxKeys=12000` na chamada, para que o S3 devolva todas as chaves do prefixo em uma única resposta.",
+        "explanation": "Incorreta. O parâmetro `MaxKeys` define o máximo de chaves por resposta, mas a operação devolve até 1.000 chaves e nunca mais do que isso. Um valor maior não muda o limite, e a função continuaria vendo só a primeira página."
+      },
+      {
+        "key": "D",
+        "text": "Criar o cliente com o modo de retry `adaptive` e mais tentativas, porque o S3 está limitando a taxa de listagem.",
+        "explanation": "Incorreta. O modo de retry controla como o SDK repete chamadas que falham, por exemplo por throttling. Aqui não há erro: a resposta com 1.000 chaves é o comportamento normal de uma listagem paginada, e repetir a mesma chamada traria a mesma página."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'cerca de 12 mil objetos' + 'sempre devolve exatamente 1.000 chaves' + 'sem nenhum erro' → paginação do ListObjectsV2 (IsTruncated e ContinuationToken)",
+    "reference": "ListObjectsV2 — https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html"
+  },
+  {
+    "id": "d1-022",
+    "domain": 1,
+    "skill": "1.1.3",
+    "topic": "SDK e resiliência",
+    "type": "single",
+    "question": "Um job em lote com 300 workers chama uma API de um serviço da AWS pelo SDK. O desenvolvedor desativou os retries do SDK e escreveu um loop que repete a chamada imediatamente sempre que recebe `ThrottlingException`. Nos picos, quase todas as chamadas falham e o throttling demora a ceder. A equipe quer que o job se recupere sozinho dessas falhas transitórias com o mínimo de código próprio. O que deve ser feito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Inserir uma espera fixa de 1 segundo entre as tentativas do loop, com o mesmo valor em todos os workers.",
+        "explanation": "Incorreta. Uma espera fixa e igual para todos mantém os workers sincronizados: os 300 repetem a chamada no mesmo instante e voltam a estourar o limite em ondas. Sem intervalo crescente nem aleatoriedade, a carga sobre o serviço não se espalha."
+      },
+      {
+        "key": "B",
+        "text": "Aumentar os timeouts de conexão e de leitura do cliente do SDK para 60 segundos em todos os workers.",
+        "explanation": "Incorreta. Os timeouts definem quanto tempo o cliente espera por uma conexão ou por uma resposta. O serviço responde rápido com o erro de throttling, então esperar mais não muda nada, e as repetições imediatas continuam."
+      },
+      {
+        "key": "C",
+        "text": "Dobrar o número de workers, para que o job termine no prazo mesmo com parte das chamadas rejeitada.",
+        "explanation": "Incorreta. O throttling indica que a taxa de requisições já passou do limite do serviço. Mais workers repetindo chamadas sem espera aumentam essa taxa e a proporção de chamadas rejeitadas, atrasando ainda mais a recuperação."
+      },
+      {
+        "key": "D",
+        "text": "Usar o modo de retry `standard` do SDK, com backoff exponencial e jitter, e definir um máximo de tentativas.",
+        "explanation": "Correta. O modo `standard` repete as chamadas com backoff exponencial e jitter: a espera cresce a cada tentativa e é aleatória, o que espalha as repetições dos workers no tempo e alivia o serviço. O limite de tentativas evita loops sem fim, e nada disso exige código próprio."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'repete a chamada imediatamente' + 'falhas transitórias' + 'mínimo de código próprio' → retries do SDK (modo standard: backoff exponencial com jitter e limite de tentativas)",
+    "reference": "Retry behavior — https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html"
+  },
+  {
+    "id": "d1-023",
+    "domain": 1,
+    "skill": "1.1.9",
+    "topic": "IA no desenvolvimento",
+    "type": "single",
+    "question": "Uma equipe usa o Kiro e vai implementar um recurso de reembolso parcial em um serviço de pagamentos. Antes de qualquer geração de código, a líder técnica quer que a ferramenta transforme a ideia em histórias de usuário com critérios de aceitação, em um documento de arquitetura técnica e em uma lista de tarefas de implementação com acompanhamento de progresso. Qual recurso do Kiro atende a essa necessidade?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Arquivos de steering em `.kiro/steering/`, com as convenções, as bibliotecas e os padrões do projeto.",
+        "explanation": "Incorreta. O steering dá ao Kiro conhecimento persistente sobre o projeto, para que ele siga as convenções da equipe em qualquer conversa. Ele orienta como o código deve ser escrito, mas não produz requisitos, design e tarefas de um recurso específico."
+      },
+      {
+        "key": "B",
+        "text": "Uma spec do recurso, com os arquivos `requirements.md`, `design.md` e `tasks.md` gerados em fases.",
+        "explanation": "Correta. Specs formalizam o desenvolvimento de um recurso em três fases: requisitos com histórias de usuário e critérios de aceitação, design com a arquitetura técnica e tarefas discretas e rastreáveis. É o fluxo de geração de código orientada por especificações que a líder pediu."
+      },
+      {
+        "key": "C",
+        "text": "Um hook que execute um prompt do agente sempre que um arquivo do serviço de pagamentos for modificado.",
+        "explanation": "Incorreta. Hooks disparam comandos de shell ou prompts do agente automaticamente quando um evento ocorre na sessão, como a alteração de um arquivo. Eles automatizam ações repetitivas, mas não estruturam o planejamento de um recurso antes da implementação."
+      },
+      {
+        "key": "D",
+        "text": "Um servidor MCP conectado ao Kiro, para dar ao agente acesso às ferramentas e aos dados externos da equipe.",
+        "explanation": "Incorreta. O Model Context Protocol conecta o agente a ferramentas e fontes de dados externas, ampliando o que ele consegue consultar e executar. Isso não gera os documentos de requisitos, arquitetura e tarefas que devem anteceder o código."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'Antes de qualquer geração de código' + 'histórias de usuário com critérios de aceitação' + 'lista de tarefas de implementação' → specs do Kiro (requirements.md, design.md e tasks.md)",
+    "reference": "Specs - Kiro — https://kiro.dev/docs/specs/"
+  },
+  {
+    "id": "d1-024",
+    "domain": 1,
+    "skill": "1.1.10",
+    "topic": "IA no desenvolvimento",
+    "type": "single",
+    "question": "A função abaixo chama um modelo do Amazon Bedrock para resumir chamados de suporte. A empresa quer poder alternar entre modelos de provedores diferentes mudando apenas a variável de ambiente `MODEL_ID`, mas hoje cada troca exige reescrever o corpo da requisição e a leitura da resposta. Qual alteração deixa o código independente do formato de cada provedor?",
+    "code": {
+      "lang": "python",
+      "text": "import json\nimport os\n\nimport boto3\n\nclient = boto3.client(\"bedrock-runtime\")\n\ndef resumir(texto):\n    corpo = {\n        \"anthropic_version\": \"bedrock-2023-05-31\",\n        \"max_tokens\": 300,\n        \"messages\": [{\"role\": \"user\", \"content\": texto}],\n    }\n    resposta = client.invoke_model(\n        modelId=os.environ[\"MODEL_ID\"],\n        body=json.dumps(corpo),\n    )\n    return json.loads(resposta[\"body\"].read())"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Trocar `invoke_model` por `invoke_model_with_response_stream` e montar o resumo a partir dos trechos recebidos.",
+        "explanation": "Incorreta. Essa operação entrega a resposta em streaming, aos poucos, mas recebe o mesmo `body` no formato nativo de cada provedor. O código continuaria preso à estrutura de requisição e de resposta de um modelo específico."
+      },
+      {
+        "key": "B",
+        "text": "Criar o cliente com `boto3.client(\"bedrock\")`, que expõe uma interface comum a todos os modelos da conta.",
+        "explanation": "Incorreta. O cliente `bedrock` acessa as operações de gerenciamento do serviço, como criar, gerenciar e avaliar modelos. A inferência é feita pelo endpoint `bedrock-runtime`, e trocar o cliente não padroniza o formato das mensagens."
+      },
+      {
+        "key": "C",
+        "text": "Trocar `invoke_model` por `converse`, enviando `messages` e `inferenceConfig` no formato comum definido por essa API.",
+        "explanation": "Correta. A API Converse oferece uma interface consistente para todos os modelos do Bedrock que aceitam mensagens. A requisição e a resposta têm a mesma estrutura para qualquer provedor, então o código é escrito uma vez e a troca de modelo se resume ao `modelId`."
+      },
+      {
+        "key": "D",
+        "text": "Passar `contentType` e `accept` como `application/json` em `invoke_model`, para normalizar o corpo enviado.",
+        "explanation": "Incorreta. Esses parâmetros informam apenas o tipo MIME do corpo da requisição e da resposta. A estrutura interna do JSON continua sendo a do provedor do modelo, com campos como `anthropic_version`, e teria de ser reescrita a cada troca."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'alternar entre modelos de provedores diferentes' + 'reescrever o corpo da requisição' → API Converse do bedrock-runtime (formato único de mensagens)",
+    "reference": "Inference using Converse API — https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html"
+  },
+  {
+    "id": "d1-025",
+    "domain": 1,
+    "skill": "1.2.1",
+    "topic": "Lambda",
+    "type": "multiple",
+    "question": "Uma função do Lambda está conectada a duas sub-redes públicas de uma VPC para consultar um banco de dados privado do Amazon RDS. Agora ela também precisa chamar a API HTTPS de um parceiro na internet, mas essas chamadas terminam em timeout, embora o security group da função permita todo o tráfego de saída. A função precisa manter o acesso ao banco de dados. Quais ações, em conjunto, resolvem o problema? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Conectar a função a sub-redes privadas da mesma VPC, em vez das públicas.",
+        "explanation": "Correta. Conectar a função a uma sub-rede pública não dá a ela acesso à internet. A documentação orienta selecionar sub-redes privadas, que alcançam a internet por um NAT gateway e continuam alcançando o banco de dados dentro da VPC."
+      },
+      {
+        "key": "B",
+        "text": "Ativar a atribuição automática de IPv4 público nas sub-redes atuais.",
+        "explanation": "Incorreta. Essa opção da sub-rede vale para instâncias lançadas nela. Para funções do Lambda, a documentação é direta: conectar a função a uma sub-rede pública não dá a ela acesso à internet."
+      },
+      {
+        "key": "C",
+        "text": "Rotear `0.0.0.0/0` das sub-redes da função para um NAT gateway em sub-rede pública.",
+        "explanation": "Correta. O NAT gateway fica em uma sub-rede pública e dá saída para a internet às sub-redes privadas cuja tabela de rotas aponta o tráfego `0.0.0.0/0` para ele. É por esse caminho que a função conectada à VPC chega à API do parceiro."
+      },
+      {
+        "key": "D",
+        "text": "Criar na VPC um endpoint de interface para o serviço `execute-api`.",
+        "explanation": "Incorreta. Esse endpoint dá acesso privado a APIs do próprio Amazon API Gateway, como as APIs privadas. Ele não cria um caminho até a API de um terceiro publicada na internet."
+      },
+      {
+        "key": "E",
+        "text": "Aumentar o timeout da função para o valor máximo permitido pelo serviço.",
+        "explanation": "Incorreta. O timeout define quanto tempo a invocação pode durar. Sem um caminho de rede até a internet, a conexão continua sem resposta e a função apenas demora mais para falhar."
+      }
+    ],
+    "correct": [
+      "A",
+      "C"
+    ],
+    "trigger": "'sub-redes públicas' + 'API HTTPS de um parceiro na internet' + 'timeout' → sub-redes privadas com rota para NAT gateway",
+    "reference": "Enable internet access for VPC-connected Lambda Event Functions — https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-internet.html"
+  },
+  {
+    "id": "d1-026",
+    "domain": 1,
+    "skill": "1.2.2",
+    "topic": "Lambda",
+    "type": "single",
+    "question": "Uma função do Lambda em Node.js tem o código no arquivo `index.mjs`. Em uma refatoração, um desenvolvedor renomeou a função exportada de `handler` para `processOrder` e fez o deploy apenas do código. Desde então, todas as invocações falham com a mensagem abaixo. O que corrige o problema sem alterar o código outra vez?",
+    "code": {
+      "lang": "log",
+      "text": "Error: index.handler is undefined or not exported"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Definir a variável de ambiente `_HANDLER` com o valor `index.processOrder`.",
+        "explanation": "Incorreta. `_HANDLER` é uma variável de ambiente reservada: o runtime a preenche com o handler configurado na função, e ela não pode ser definida na configuração de variáveis de ambiente."
+      },
+      {
+        "key": "B",
+        "text": "Alterar a configuração `Handler` da função para `index.processOrder`.",
+        "explanation": "Correta. O valor de `Handler` é o nome do arquivo e o nome do método exportado, separados por ponto. A configuração ainda aponta para `index.handler`, que deixou de existir no código; ajustá-la para o novo nome faz o runtime encontrar o método."
+      },
+      {
+        "key": "C",
+        "text": "Adicionar `\"type\": \"module\"` ao `package.json` do pacote de deploy.",
+        "explanation": "Incorreta. Essa chave faz o Node.js tratar arquivos `.js` como módulos ES. Um arquivo `.mjs` já é módulo ES, e o runtime continuaria procurando uma exportação chamada `handler` em `index`."
+      },
+      {
+        "key": "D",
+        "text": "Publicar uma nova versão e apontar o alias de produção para ela.",
+        "explanation": "Incorreta. Uma versão é uma cópia imutável do código e da configuração atuais. Ela levaria junto o mesmo valor de `Handler`, que ainda aponta para um método que não é mais exportado."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'renomeou a função exportada' + 'deploy apenas do código' → ajustar a configuração Handler (arquivo.método)",
+    "reference": "Troubleshoot deployment issues in Lambda — https://docs.aws.amazon.com/lambda/latest/dg/troubleshooting-deployment.html"
+  },
+  {
+    "id": "d1-027",
+    "domain": 1,
+    "skill": "1.1.4",
+    "topic": "API Gateway e APIs",
+    "type": "single",
+    "question": "Uma REST API do Amazon API Gateway usa integração HTTP sem proxy com um sistema legado. O sistema devolve um JSON com nomes de campos internos e dados que não devem chegar ao aplicativo móvel, que espera outro formato de corpo. Nem o sistema legado nem o aplicativo podem ser alterados, e a equipe não quer manter código adicional em execução. Qual configuração atende a esses requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Criar um modelo em JSON Schema e associá-lo à resposta do método.",
+        "explanation": "Incorreta. Um modelo descreve a estrutura de um payload e é usado, por exemplo, na validação de requisições. Ele não reescreve o corpo que chega da integração, então o aplicativo continuaria recebendo o formato do sistema legado."
+      },
+      {
+        "key": "B",
+        "text": "Configurar mapeamento de parâmetros na resposta de integração.",
+        "explanation": "Incorreta. O mapeamento de parâmetros altera cabeçalhos, parâmetros de caminho e de query string na requisição e cabeçalhos na resposta, mas não modifica o payload. O corpo sairia igual ao que o sistema legado devolveu."
+      },
+      {
+        "key": "C",
+        "text": "Definir um modelo de mapeamento em VTL na resposta de integração.",
+        "explanation": "Correta. Em integrações sem proxy, o modelo de mapeamento (um script em VTL com expressões JSONPath) transforma o corpo da resposta de integração antes da resposta do método. Isso renomeia e remove campos dentro do próprio API Gateway, sem tocar no back-end nem no cliente."
+      },
+      {
+        "key": "D",
+        "text": "Personalizar a resposta de gateway `DEFAULT_4XX` com outro corpo.",
+        "explanation": "Incorreta. Respostas de gateway são as que o próprio API Gateway gera para tipos de erro definidos pelo serviço. Personalizá-las não transforma a resposta bem-sucedida que vem do back-end."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'integração HTTP sem proxy' + 'espera outro formato de corpo' + 'Nem o sistema legado nem o aplicativo podem ser alterados' → modelo de mapeamento (VTL) na resposta de integração",
+    "reference": "Data transformations for REST APIs in API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-data-transformations.html"
+  },
+  {
+    "id": "d1-028",
+    "domain": 1,
+    "skill": "1.3.4",
+    "topic": "DynamoDB",
+    "type": "single",
+    "question": "Uma função do Lambda vende ingressos: ela lê o item do evento com `GetItem`, confere se o atributo `disponiveis` é maior que zero e grava o novo valor com `PutItem`. Nos picos, duas invocações simultâneas leem o mesmo valor e o último ingresso é vendido duas vezes. A equipe quer eliminar o problema com a menor mudança possível no código. O que deve ser feito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Ler o item com `GetItem` e `ConsistentRead` definido como `true`.",
+        "explanation": "Incorreta. A leitura fortemente consistente devolve o valor mais recente no instante da leitura, mas duas invocações ainda podem ler o mesmo valor antes que qualquer uma grave. A verificação continua separada da gravação."
+      },
+      {
+        "key": "B",
+        "text": "Enviar a gravação do item em uma chamada `BatchWriteItem`.",
+        "explanation": "Incorreta. `BatchWriteItem` agrupa operações de put e delete para ganhar eficiência, não atualiza itens (apenas os sobrescreve) e não é atômica como um todo. A segunda gravação sobrescreveria a primeira do mesmo jeito."
+      },
+      {
+        "key": "C",
+        "text": "Gravar com `PutItem` e `ReturnValues` definido como `ALL_OLD`.",
+        "explanation": "Incorreta. `ReturnValues` devolve o item como estava antes, depois que a gravação já aconteceu. Isso permite detectar o problema depois do fato, mas não impede a segunda venda."
+      },
+      {
+        "key": "D",
+        "text": "Usar `UpdateItem` com `ConditionExpression` sobre `disponiveis`.",
+        "explanation": "Correta. Em uma atualização condicional, o DynamoDB só aplica a gravação se a expressão de condição for verdadeira para o item naquele momento. A segunda requisição falha com `ConditionalCheckFailedException` em vez de vender o ingresso de novo."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'duas invocações simultâneas leem o mesmo valor' + 'menor mudança possível' → UpdateItem com ConditionExpression (gravação condicional)",
+    "reference": "DynamoDB condition expression CLI example — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html"
+  },
+  {
+    "id": "d1-029",
+    "domain": 1,
+    "skill": "1.1.1",
+    "topic": "Mensageria e eventos",
+    "type": "single",
+    "question": "No fechamento de um pedido, uma função do Lambda invoca de forma síncrona a função de pagamento, que invoca a função de reserva de estoque. Cada função espera a seguinte terminar e repete chamadas com lógica própria; quando a reserva falha, o estorno do pagamento depende de código espalhado pelas três. A equipe quer desacoplar as funções, deixando nelas só a regra de negócio, e acompanhar em que etapa cada pedido está. Qual solução exige menos código próprio?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Orquestrar as funções em uma máquina de estados do Step Functions com `Retry` e `Catch`.",
+        "explanation": "Correta. O Step Functions chama cada função como uma etapa, repete as que falham conforme `Retry` e desvia para uma etapa de estorno com `Catch`. As funções deixam de se conhecer, e cada execução mostra em que etapa o pedido está."
+      },
+      {
+        "key": "B",
+        "text": "Publicar o resultado de cada função em um tópico do SNS assinado pela função seguinte da cadeia.",
+        "explanation": "Incorreta. O SNS entrega a mensagem aos assinantes e remove a chamada direta, mas não guarda o estado de cada pedido nem desvia para um passo de estorno. A sequência e a compensação continuariam em código próprio."
+      },
+      {
+        "key": "C",
+        "text": "Encadear as três funções com destinos do Lambda para invocações bem-sucedidas.",
+        "explanation": "Incorreta. Destinos enviam o registro de uma invocação assíncrona para outro serviço. O encadeamento ficaria espalhado na configuração de cada função, sem visão do fluxo por pedido e sem um ponto central para repetir ou compensar etapas."
+      },
+      {
+        "key": "D",
+        "text": "Ligar as funções por filas do SQS com DLQ e mapeamentos de origem de eventos.",
+        "explanation": "Incorreta. As filas desacoplam e reentregam mensagens, e a DLQ isola as que falham. Ainda assim, saber em que etapa cada pedido está e acionar o estorno quando a reserva falha continuaria dependendo de código nas funções."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'invoca de forma síncrona' + 'acompanhar em que etapa cada pedido está' + 'menos código próprio' → Step Functions com Retry e Catch",
+    "reference": "Handling errors in Step Functions workflows — https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html"
+  },
+  {
+    "id": "d1-030",
+    "domain": 1,
+    "skill": "1.1.6",
+    "topic": "Streaming de dados",
+    "type": "multiple",
+    "question": "Uma função do Lambda consome um stream do Amazon Kinesis Data Streams por um mapeamento de origem de eventos com a configuração padrão. Um registro malformado faz a função lançar erro, e o Lambda repete o mesmo lote por horas, atrasando todos os registros seguintes daquele shard. A equipe quer que os registros válidos voltem a fluir e que fique um rastro dos lotes descartados para análise posterior. Quais configurações atendem a esses requisitos? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Aumentar `BatchSize` no mapeamento para o lote com erro terminar antes.",
+        "explanation": "Incorreta. `BatchSize` define o número máximo de registros por lote. Um lote maior que contenha o registro malformado falha do mesmo jeito e faz mais registros válidos serem repetidos a cada tentativa."
+      },
+      {
+        "key": "B",
+        "text": "Ativar `BisectBatchOnFunctionError` e limitar `MaximumRetryAttempts` no mapeamento.",
+        "explanation": "Correta. Com a configuração padrão, o Lambda repete o lote até os registros expirarem, o que pode bloquear o shard por até uma semana. Dividir o lote isola o registro ruim, e o limite de tentativas faz o Lambda descartá-lo e seguir com o stream."
+      },
+      {
+        "key": "C",
+        "text": "Configurar uma dead-letter queue na função com `DeadLetterConfig`.",
+        "explanation": "Incorreta. A dead-letter queue da função recebe eventos descartados de invocações assíncronas. Lotes lidos de um stream por mapeamento de origem de eventos não passam por ela; para eles existe o destino de falha do próprio mapeamento."
+      },
+      {
+        "key": "D",
+        "text": "Reduzir `MaximumEventAgeInSeconds` na configuração de invocação assíncrona.",
+        "explanation": "Incorreta. Esse parâmetro limita a idade dos eventos na fila de invocações assíncronas da função. Para streams, o limite de idade é `MaximumRecordAgeInSeconds`, definido no mapeamento de origem de eventos."
+      },
+      {
+        "key": "E",
+        "text": "Definir uma fila do SQS como destino de falha (on-failure) do mapeamento.",
+        "explanation": "Correta. Quando o lote é descartado, o Lambda envia ao destino um registro com metadados da invocação que falhou, como o shard e os números de sequência inicial e final. Com isso a equipe localiza os registros no stream para analisar."
+      }
+    ],
+    "correct": [
+      "B",
+      "E"
+    ],
+    "trigger": "'repete o mesmo lote por horas' + 'rastro dos lotes descartados' → BisectBatchOnFunctionError com limite de tentativas + destino de falha no mapeamento",
+    "reference": "Retain discarded batch records for a Kinesis Data Streams event source in Lambda — https://docs.aws.amazon.com/lambda/latest/dg/kinesis-on-failure-destination.html"
+  },
+  {
+    "id": "d1-031",
+    "domain": 1,
+    "skill": "1.1.5",
+    "topic": "SDK e resiliência",
+    "type": "single",
+    "question": "Um script de provisionamento em Python (Boto3) chama `create_table` no Amazon DynamoDB e, na linha seguinte, grava os itens iniciais com `put_item`. De vez em quando a gravação falha com `ResourceNotFoundException`, porque a tabela ainda está com o status `CREATING`. A equipe quer uma correção confiável, com o mínimo de código próprio de espera. O que deve ser feito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Inserir `time.sleep(10)` entre a criação da tabela e a primeira gravação.",
+        "explanation": "Incorreta. Uma pausa fixa é um palpite: pode ser curta demais em uma execução e tempo perdido em outra. Ela não consulta o status da tabela, então a falha continua possível."
+      },
+      {
+        "key": "B",
+        "text": "Aumentar `max_attempts` na configuração de novas tentativas do cliente.",
+        "explanation": "Incorreta. As novas tentativas automáticas do SDK tratam erros transitórios e de throttling. Elas não foram feitas para esperar uma operação assíncrona terminar, como a criação de uma tabela, que só aceita leituras e gravações no status `ACTIVE`."
+      },
+      {
+        "key": "C",
+        "text": "Obter do cliente o waiter `table_exists` e aguardá-lo antes de gravar.",
+        "explanation": "Correta. `CreateTable` é assíncrona e devolve a tabela ainda em `CREATING`. O waiter consulta o serviço periodicamente até a tabela existir e só então devolve o controle, sem laço de espera escrito à mão."
+      },
+      {
+        "key": "D",
+        "text": "Percorrer `list_tables` com um paginator até a tabela aparecer na lista.",
+        "explanation": "Incorreta. Paginators servem para percorrer resultados divididos em páginas. O nome da tabela na lista não informa se ela já está `ACTIVE`, e o laço de repetição continuaria sendo código próprio."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'na linha seguinte' + 'mínimo de código próprio de espera' → waiter table_exists",
+    "reference": "Programming Amazon DynamoDB with Python and Boto3 — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/programming-with-python.html"
+  },
+  {
+    "id": "d1-032",
+    "domain": 1,
+    "skill": "1.1.9",
+    "topic": "IA no desenvolvimento",
+    "type": "single",
+    "question": "Uma equipe usa o Kiro e mantém em `.kiro/steering/` um arquivo com as convenções dos componentes React do projeto. Como o arquivo é carregado em todas as interações, ele ocupa contexto mesmo quando o agente trabalha no back-end. A equipe quer que essas orientações entrem automaticamente apenas quando o Kiro estiver trabalhando com arquivos que correspondam a `components/**/*.tsx`, sem depender do texto do pedido. Qual front matter o arquivo de steering deve ter?",
+    "options": [
+      {
+        "key": "A",
+        "text": "`inclusion: auto`, com `name` e `description` que citem os componentes React",
+        "explanation": "Incorreta. No modo `auto`, o Kiro usa a descrição para decidir se o arquivo é relevante para o pedido feito. A inclusão passaria a depender do texto do pedido, e não dos arquivos em que o agente está trabalhando."
+      },
+      {
+        "key": "B",
+        "text": "`inclusion: manual`, referenciando o arquivo com `#` no chat quando preciso",
+        "explanation": "Incorreta. No modo `manual`, o arquivo só entra quando alguém o referencia no chat ou o escolhe como comando de barra. Isso economiza contexto, mas deixa de ser automático."
+      },
+      {
+        "key": "C",
+        "text": "`inclusion: always`, movendo o arquivo para a pasta global `~/.kiro/steering/`",
+        "explanation": "Incorreta. `always` é o modo padrão e carrega o arquivo em toda interação, que é o comportamento atual. A pasta global apenas estende esse carregamento a todos os workspaces do desenvolvedor."
+      },
+      {
+        "key": "D",
+        "text": "`inclusion: fileMatch`, com `fileMatchPattern` igual a `components/**/*.tsx`",
+        "explanation": "Correta. Na inclusão condicional, o arquivo de steering é carregado automaticamente só quando o Kiro trabalha com arquivos que casam com o padrão. As orientações ficam fora do contexto nas tarefas de back-end."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'carregado em todas as interações' + 'apenas quando o Kiro estiver trabalhando com arquivos que correspondam' → inclusion: fileMatch com fileMatchPattern",
+    "reference": "Steering — https://kiro.dev/docs/steering/"
+  },
+  {
+    "id": "d1-033",
+    "domain": 1,
+    "skill": "1.2.3",
+    "topic": "Lambda",
+    "type": "single",
+    "question": "Uma regra do Amazon EventBridge invoca de forma assíncrona uma função do Lambda que envia alertas de preço a clientes. Nos picos, a função sofre throttling, e eventos que ficaram horas na fila interna do Lambda geram alertas com preços já ultrapassados. A empresa decidiu que um evento com mais de 5 minutos deve ser descartado em vez de processado. Qual configuração atende a esse requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Definir `MaximumEventAgeInSeconds` como 300 na configuração de invocação assíncrona.",
+        "explanation": "Correta. Esse parâmetro é o tempo máximo que o Lambda mantém um evento na fila de invocação assíncrona antes de descartá-lo. Por padrão, eventos que sofrem throttling voltam à fila e podem ser tentados por até 6 horas; com 300, os que passarem de 5 minutos são descartados."
+      },
+      {
+        "key": "B",
+        "text": "Definir `MaximumRecordAgeInSeconds` como 300 em um novo mapeamento de origem de eventos.",
+        "explanation": "Incorreta. Esse parâmetro pertence a mapeamentos de origem de eventos de streams, em que o Lambda lê os registros. Aqui o EventBridge invoca a função de forma assíncrona, sem mapeamento, e os eventos ficam na fila assíncrona da função."
+      },
+      {
+        "key": "C",
+        "text": "Definir o `Timeout` da função como 300 segundos na configuração geral.",
+        "explanation": "Incorreta. O timeout limita quanto tempo cada invocação pode executar depois de iniciada. Ele não controla quanto tempo o evento espera na fila antes de a função ser chamada."
+      },
+      {
+        "key": "D",
+        "text": "Definir uma dead-letter queue do SQS na função com `DeadLetterConfig`.",
+        "explanation": "Incorreta. A dead-letter queue guarda os eventos que o Lambda descarta, para análise ou reprocessamento. Ela não muda o momento do descarte, então eventos antigos continuariam sendo entregues à função."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'invoca de forma assíncrona' + 'ficaram horas na fila interna' + 'mais de 5 minutos deve ser descartado' → MaximumEventAgeInSeconds na configuração assíncrona",
+    "reference": "Configuring error handling settings for Lambda asynchronous invocations — https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-configuring.html"
+  },
+  {
+    "id": "d1-034",
+    "domain": 1,
+    "skill": "1.1.4",
+    "topic": "API Gateway e APIs",
+    "type": "single",
+    "question": "Uma empresa vai expor uma API a parceiros comerciais pelo Amazon API Gateway. Cada parceiro deve receber uma credencial própria, com limite de requisições por segundo e cota mensal diferentes conforme o contrato. A equipe pretendia usar uma HTTP API pelo custo menor, mas não quer escrever nem manter código de contagem de requisições. Qual opção atende aos requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "REST API com throttling por método configurado no estágio.",
+        "explanation": "Incorreta. O throttling configurado no estágio limita a taxa de cada método para todos os chamadores juntos. Ele não distingue um parceiro do outro nem aplica cota mensal, mesmo em uma REST API."
+      },
+      {
+        "key": "B",
+        "text": "HTTP API com autorizador JWT e um escopo para cada parceiro.",
+        "explanation": "Incorreta. O autorizador JWT valida o token e os escopos, ou seja, decide quem pode chamar cada rota. Ele não mede nem limita quantas requisições cada parceiro faz; HTTP APIs não têm limitação de taxa por cliente."
+      },
+      {
+        "key": "C",
+        "text": "REST API com planos de uso e uma chave de API por parceiro.",
+        "explanation": "Correta. Chaves de API e limitação por cliente existem em REST APIs, mas não em HTTP APIs. O plano de uso define taxa e cota, e a chave de API identifica cada parceiro, de modo que o API Gateway aplica os limites de cada contrato sem código próprio (a documentação avisa que isso é feito em regime de melhor esforço, não como limite rígido)."
+      },
+      {
+        "key": "D",
+        "text": "HTTP API com autorizador Lambda que conta chamadas no DynamoDB.",
+        "explanation": "Incorreta. Um autorizador Lambda poderia contar chamadas em uma tabela e negar acesso acima do limite, mas isso é exatamente o código de contagem que a equipe não quer escrever nem manter."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'credencial própria' + 'limite de requisições por segundo e cota mensal' + 'não quer escrever nem manter código' → REST API com planos de uso e chaves de API",
+    "reference": "Choose between REST APIs and HTTP APIs — https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html · Usage plans and API keys for REST APIs in API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html"
+  },
+  {
+    "id": "d1-035",
+    "domain": 1,
+    "skill": "1.1.7",
+    "topic": "API Gateway e APIs",
+    "type": "multiple",
+    "question": "Uma REST API do Amazon API Gateway usa integração de proxy com uma função do Lambda que lê um recibo em PDF do Amazon S3. Hoje a função converte os bytes em texto UTF-8 e os devolve no campo `body`, e o aplicativo móvel, que envia o cabeçalho `Accept: application/pdf`, recebe um arquivo corrompido. Quais mudanças fazem o aplicativo receber o PDF binário íntegro? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Definir `contentHandling` como `CONVERT_TO_TEXT` na resposta de integração.",
+        "explanation": "Incorreta. `contentHandling` é configurado em integrações sem proxy, e `CONVERT_TO_TEXT` transforma um payload binário em string base64. O aplicativo receberia texto, não o PDF binário."
+      },
+      {
+        "key": "B",
+        "text": "Devolver o conteúdo em base64 no `body`, com `isBase64Encoded` igual a `true`.",
+        "explanation": "Correta. Na integração de proxy, a resposta da função é um JSON e o `body` é uma string. Para conteúdo binário, a função precisa codificar os bytes em base64 e sinalizar isso com `isBase64Encoded`, para que o API Gateway os decodifique."
+      },
+      {
+        "key": "C",
+        "text": "Devolver o `body` como um array JSON com o valor numérico de cada byte.",
+        "explanation": "Incorreta. O formato de saída da integração de proxy espera o `body` como string. O API Gateway não monta um arquivo binário a partir de um array de números."
+      },
+      {
+        "key": "D",
+        "text": "Adicionar `application/pdf` aos tipos de mídia binária (`binaryMediaTypes`) da API.",
+        "explanation": "Correta. Essa lista diz ao API Gateway quais tipos de conteúdo tratar como dados binários. Com `application/pdf` na lista e o `Accept` do cliente correspondente, o serviço decodifica o base64 e entrega os bytes originais."
+      },
+      {
+        "key": "E",
+        "text": "Criar um modelo de mapeamento de resposta que aplique `$util.base64Decode()` ao corpo.",
+        "explanation": "Incorreta. Modelos de mapeamento de resposta são um recurso de integrações sem proxy; na integração de proxy, a resposta da função segue o formato fixo de saída. Além disso, essa função do VTL decodifica para texto, não para um payload binário."
+      }
+    ],
+    "correct": [
+      "B",
+      "D"
+    ],
+    "trigger": "'integração de proxy' + 'converte os bytes em texto UTF-8' + 'arquivo corrompido' → base64 com isBase64Encoded + binaryMediaTypes na API",
+    "reference": "Return binary media from a Lambda proxy integration in API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/lambda-proxy-binary-media.html"
+  },
+  {
+    "id": "d1-036",
+    "domain": 1,
+    "skill": "1.1.5",
+    "topic": "DynamoDB",
+    "type": "single",
+    "question": "Um programa de fidelidade guarda saldos na tabela `Contas` e o histórico na tabela `Transferencias`, ambas no Amazon DynamoDB. Uma transferência de pontos precisa debitar a conta de origem (somente se houver saldo), creditar a de destino e registrar o histórico; se qualquer parte falhar, nenhuma das três gravações pode permanecer. Qual abordagem atende ao requisito sem código de compensação?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Enviar as três gravações em uma única chamada `BatchWriteItem` às duas tabelas.",
+        "explanation": "Incorreta. `BatchWriteItem` agrupa puts e deletes por eficiência, mas o lote como um todo não é atômico: parte das gravações pode ser aplicada e parte voltar como não processada. Ela também não atualiza itens nem verifica o saldo."
+      },
+      {
+        "key": "B",
+        "text": "Enviar duas ações `Update` e uma ação `Put` em uma chamada `TransactWriteItems`.",
+        "explanation": "Correta. `TransactWriteItems` agrupa ações de gravação em uma ou mais tabelas da mesma conta e região em uma operação tudo ou nada. Se a condição de saldo do débito falhar, a transação inteira é cancelada e nenhuma gravação permanece."
+      },
+      {
+        "key": "C",
+        "text": "Fazer três chamadas condicionais em sequência e desfazer as anteriores se uma falhar.",
+        "explanation": "Incorreta. Cada chamada é confirmada sozinha, então existe um intervalo em que o débito já vale e o crédito ainda não. Desfazer as gravações é justamente o código de compensação que se quer evitar, e ele também pode falhar."
+      },
+      {
+        "key": "D",
+        "text": "Gravar o débito e aplicar as outras duas com DynamoDB Streams e uma função do Lambda.",
+        "explanation": "Incorreta. O stream entrega a alteração depois que o débito já foi confirmado, e a função aplica o restante de forma assíncrona. Se ela falhar, o débito continua gravado sem o crédito e sem o histórico."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'se qualquer parte falhar, nenhuma das três gravações pode permanecer' + 'sem código de compensação' → TransactWriteItems (tudo ou nada)",
+    "reference": "Amazon DynamoDB Transactions: How it works — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html"
+  },
+  {
+    "id": "d1-037",
+    "domain": 1,
+    "skill": "1.1.7",
+    "topic": "DynamoDB",
+    "type": "single",
+    "question": "A função do Lambda abaixo (Node.js, AWS SDK para JavaScript v3) lê um pedido no Amazon DynamoDB. Na tabela, `preco` e `quantidade` são atributos do tipo Number, mas a resposta da função sempre traz `total` como `null`. Qual é a causa e qual correção exige menos código?",
+    "code": {
+      "lang": "javascript",
+      "text": "import { DynamoDBClient, GetItemCommand } from \"@aws-sdk/client-dynamodb\";\n\nconst client = new DynamoDBClient({});\n\nexport const handler = async (event) => {\n  const { Item } = await client.send(new GetItemCommand({\n    TableName: \"Pedidos\",\n    Key: { pedidoId: { S: event.pedidoId } },\n  }));\n  const total = Item.preco * Item.quantidade;\n  return { pedidoId: event.pedidoId, total };\n};"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "A leitura é eventualmente consistente; adicionar `ConsistentRead: true` ao comando.",
+        "explanation": "Incorreta. Uma leitura eventualmente consistente pode devolver uma versão um pouco antiga do item, mas com os mesmos atributos numéricos. Ela não explica um cálculo que falha em todas as invocações."
+      },
+      {
+        "key": "B",
+        "text": "Sem `ProjectionExpression` só a chave é devolvida; listar os dois atributos nesse comando.",
+        "explanation": "Incorreta. Quando nenhum atributo é especificado, `GetItem` devolve todos os atributos do item. `ProjectionExpression` serve para reduzir o que volta, não para liberar atributos."
+      },
+      {
+        "key": "C",
+        "text": "Os nomes colidem com palavras reservadas; mapeá-los em `ExpressionAttributeNames`.",
+        "explanation": "Incorreta. Palavras reservadas só importam dentro de expressões, e `ExpressionAttributeNames` existe para substituí-las ali. Este comando não usa nenhuma expressão."
+      },
+      {
+        "key": "D",
+        "text": "Cada atributo vem como `{ \"N\": \"...\" }`; ler com `GetCommand` do `DynamoDBDocumentClient`.",
+        "explanation": "Correta. O cliente de baixo nível devolve cada atributo com seu descritor de tipo, e números chegam como strings. Multiplicar esses objetos resulta em `NaN`, serializado como `null`. O cliente de documento converte os atributos em tipos nativos do JavaScript sem conversão manual."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'AWS SDK para JavaScript v3' + 'atributos do tipo Number' → cliente de baixo nível devolve descritores de tipo; usar DynamoDBDocumentClient",
+    "reference": "Programming Amazon DynamoDB with JavaScript — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/programming-with-javascript.html"
+  },
+  {
+    "id": "d1-038",
+    "domain": 1,
+    "skill": "1.1.2",
+    "topic": "Mensageria e eventos",
+    "type": "single",
+    "question": "Uma rota de uma HTTP API do Amazon API Gateway inicia diretamente uma máquina de estados do AWS Step Functions do tipo Standard, que valida um endereço e calcula o frete em cerca de 3 segundos. O cliente precisa receber o valor do frete na mesma resposta HTTP, mas hoje recebe apenas o ARN da execução. Qual mudança entrega o resultado na própria chamada, sem código de consulta periódica?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Manter a máquina Standard e adicionar `.waitForTaskToken` ao último estado.",
+        "explanation": "Incorreta. Nesse padrão de callback, o fluxo pausa até que um sistema externo devolva o token da tarefa. Quem iniciou a execução continua recebendo a resposta imediata, sem o resultado."
+      },
+      {
+        "key": "B",
+        "text": "Usar uma máquina de estados Express e iniciá-la com `StartExecution`.",
+        "explanation": "Incorreta. Iniciado assim, o fluxo Express é assíncrono: a chamada só confirma que a execução começou, e o resultado precisa ser buscado nos logs do CloudWatch."
+      },
+      {
+        "key": "C",
+        "text": "Usar uma máquina de estados Express e iniciá-la com `StartSyncExecution`.",
+        "explanation": "Correta. Um fluxo Express síncrono inicia a execução, espera que ela termine e devolve o resultado na resposta da chamada. O API Gateway pode invocá-lo diretamente, e o fluxo de 3 segundos cabe no limite de cinco minutos do tipo Express."
+      },
+      {
+        "key": "D",
+        "text": "Manter a máquina Standard e ativar o log de execução no nível `ALL`.",
+        "explanation": "Incorreta. O log registra os eventos do histórico de execução no CloudWatch Logs para diagnóstico. Ele não altera a resposta de `StartExecution`, que continua devolvendo só o ARN da execução."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'na mesma resposta HTTP' + 'recebe apenas o ARN da execução' + 'sem código de consulta periódica' → Express síncrono com StartSyncExecution",
+    "reference": "Choosing workflow type in Step Functions — https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html"
+  },
+  {
+    "id": "d1-039",
+    "domain": 1,
+    "skill": "1.1.8",
+    "topic": "Mensageria e eventos",
+    "type": "multiple",
+    "question": "Uma plataforma de vídeo recebe uploads em um bucket do Amazon S3. Sempre que um objeto com mais de 1 GB for criado, uma máquina de estados do AWS Step Functions deve ser iniciada; objetos menores seguem outro fluxo, que já existe. A equipe não quer uma função do Lambda intermediária só para filtrar e encaminhar eventos. Quais ações, em conjunto, atendem a esses requisitos? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Ativar o envio de notificações ao Amazon EventBridge nas propriedades do bucket.",
+        "explanation": "Correta. Com o EventBridge ativado no bucket, o S3 envia os eventos, como `Object Created`, ao barramento, sem precisar escolher tipos de evento. A partir daí, regras do EventBridge roteiam os eventos para outros alvos."
+      },
+      {
+        "key": "B",
+        "text": "Adicionar à notificação de eventos do bucket um filtro pelo tamanho do objeto.",
+        "explanation": "Incorreta. As notificações de eventos configuradas no bucket só filtram pelo nome da chave, por prefixo e sufixo. Não existe filtro por tamanho nessa configuração."
+      },
+      {
+        "key": "C",
+        "text": "Criar uma notificação de eventos do bucket com a máquina de estados como destino.",
+        "explanation": "Incorreta. Os destinos aceitos pelas notificações de eventos do S3 são tópicos do SNS, filas do SQS, funções do Lambda e o EventBridge. Uma máquina de estados não pode ser destino direto."
+      },
+      {
+        "key": "D",
+        "text": "Criar uma regra com filtro numérico em `detail.object.size` e a máquina como alvo.",
+        "explanation": "Correta. O evento `Object Created` que o S3 envia ao EventBridge traz o tamanho do objeto em `detail.object.size`. Um padrão de evento com correspondência numérica seleciona só os objetos grandes, e a regra inicia a máquina de estados sem código intermediário."
+      },
+      {
+        "key": "E",
+        "text": "Assinar a máquina de estados em um tópico do SNS que receba as notificações do bucket.",
+        "explanation": "Incorreta. O SNS entrega mensagens a destinos como filas do SQS, funções do Lambda, Amazon Data Firehose e endpoints HTTP/S. Uma máquina de estados não é um tipo de assinante, então seria preciso justamente o intermediário que a equipe quer evitar."
+      }
+    ],
+    "correct": [
+      "A",
+      "D"
+    ],
+    "trigger": "'objeto com mais de 1 GB' + 'máquina de estados' + 'não quer uma função do Lambda intermediária' → S3 com EventBridge ativado + regra com filtro numérico",
+    "reference": "Using EventBridge — https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventBridge.html · EventBridge event message structure — https://docs.aws.amazon.com/AmazonS3/latest/userguide/ev-events.html"
+  },
+  {
+    "id": "d1-040",
+    "domain": 1,
+    "skill": "1.3.3",
+    "topic": "Armazenamento e cache",
+    "type": "single",
+    "question": "Um jogo on-line guarda as partidas em um banco Amazon Aurora e precisa exibir o ranking dos 100 melhores jogadores, atualizado a cada partida, com latência de poucos milissegundos. Calcular o ranking no banco a cada consulta sobrecarrega o Aurora. A equipe quer um cache gerenciado que mantenha a classificação ordenada no próprio cache e que tenha failover automático se um nó falhar. Qual opção atende a esses requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "ElastiCache com Memcached, com as chaves distribuídas entre vários nós.",
+        "explanation": "Incorreta. O Memcached oferece tipos de dados simples e particiona as chaves entre os nós, mas não tem sorted sets nem replicação com failover automático. A ordenação teria de ser refeita na aplicação, e um nó perdido levaria seus dados."
+      },
+      {
+        "key": "B",
+        "text": "ElastiCache com Valkey, mantendo o ranking em um sorted set replicado.",
+        "explanation": "Correta. O Valkey tem sorted sets, que mantêm os membros ordenados pela pontuação e devolvem os primeiros colocados sem recalcular nada no banco. O mecanismo também oferece replicação com failover automático, o que atende ao requisito de disponibilidade."
+      },
+      {
+        "key": "C",
+        "text": "DynamoDB Accelerator (DAX) posicionado na frente do banco Aurora.",
+        "explanation": "Incorreta. O DAX é um cache para tabelas do DynamoDB e atende às chamadas da API do DynamoDB. Ele não funciona como cache de um banco relacional como o Aurora nem mantém uma classificação ordenada."
+      },
+      {
+        "key": "D",
+        "text": "Réplica de leitura do Aurora dedicada às consultas de ranking.",
+        "explanation": "Incorreta. A réplica tira as consultas da instância de gravação, mas cada consulta continua ordenando os dados no banco. Ela não é um cache em memória que mantém a classificação pronta."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'ranking dos 100 melhores jogadores' + 'classificação ordenada no próprio cache' + 'failover automático' → ElastiCache com Valkey (sorted sets e replicação)",
+    "reference": "Comparing node-based Valkey, Memcached, and Redis OSS clusters — https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html"
+  },
+  {
+    "id": "d1-041",
+    "domain": 1,
+    "skill": "1.2.4",
+    "topic": "Lambda",
+    "type": "single",
+    "question": "Uma função do Lambda consome o stream de uma tabela do Amazon DynamoDB por um mapeamento de origem de eventos e só precisa agir quando um pedido é cancelado. Hoje ela é invocada a cada alteração de item e descarta quase todos os registros no próprio código. A equipe quer deixar de pagar pelas invocações inúteis, sem alterar a função, usando o padrão abaixo. Onde esse padrão deve ser configurado?",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"dynamodb\": {\n    \"NewImage\": {\n      \"status\": { \"S\": [\"CANCELADO\"] }\n    }\n  }\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "No padrão de eventos de uma regra do EventBridge que tenha a função como alvo.",
+        "explanation": "Incorreta. Uma regra avalia eventos que chegam a um barramento do EventBridge. Os registros de um stream do DynamoDB não são publicados no barramento; quem os lê e entrega à função é o mapeamento de origem de eventos do Lambda."
+      },
+      {
+        "key": "B",
+        "text": "Na política de filtro de uma assinatura do SNS que entregue mensagens à função.",
+        "explanation": "Incorreta. A política de filtro decide quais mensagens publicadas em um tópico do SNS chegam a um assinante. Neste cenário não há tópico: os registros vêm do stream da tabela, lidos pelo Lambda."
+      },
+      {
+        "key": "C",
+        "text": "Em `FilterCriteria`, no mapeamento de origem de eventos que liga o stream à função.",
+        "explanation": "Correta. Com a filtragem de eventos, o Lambda avalia cada registro do stream contra o padrão antes de invocar a função. Registros que não satisfazem o filtro são descartados e o iterador avança, então a função só é invocada para pedidos cancelados."
+      },
+      {
+        "key": "D",
+        "text": "Em `FilterExpression`, em uma operação `Scan` periódica da tabela feita pela função.",
+        "explanation": "Incorreta. `FilterExpression` usa a sintaxe de expressões do DynamoDB, não um padrão em JSON, e só filtra o resultado depois que o `Scan` leu os itens. Isso não muda quais registros do stream invocam a função e ainda exigiria alterar o código."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'mapeamento de origem de eventos' + 'invocações inúteis' + 'sem alterar a função' → FilterCriteria (filtragem de eventos) no mapeamento",
+    "reference": "Using event filtering with a DynamoDB event source — https://docs.aws.amazon.com/lambda/latest/dg/with-ddb-filtering.html"
+  },
+  {
+    "id": "d1-042",
+    "domain": 1,
+    "skill": "1.3.4",
+    "topic": "DynamoDB",
+    "type": "single",
+    "question": "Uma tabela do Amazon DynamoDB guarda leituras de sensores, com `sensorId` como chave de partição e `dataHora` (string ISO 8601, como `2026-11-05T14:30:00Z`) como chave de classificação. Para montar o gráfico de um sensor em um dia, a aplicação faz um `Scan` com `FilterExpression`, e o consumo de capacidade de leitura cresce junto com a tabela. Cada sensor acumula anos de leituras. Qual mudança mais reduz a capacidade consumida, sem alterar a tabela?",
+    "options": [
+      {
+        "key": "A",
+        "text": "`Query` com `sensorId` na condição de chave e o dia em `FilterExpression`.",
+        "explanation": "Incorreta. O dia faz parte de `dataHora`, que é a chave de classificação, e uma expressão de filtro não pode conter atributos de chave: o DynamoDB rejeita a chamada com erro de validação. Mesmo com um atributo comum, o filtro só é aplicado após a leitura, então a consulta consumiria a capacidade de todos os itens do sensor, de todos os anos."
+      },
+      {
+        "key": "B",
+        "text": "`Query` com `sensorId` e `begins_with` do dia em `KeyConditionExpression`.",
+        "explanation": "Correta. A condição de chave exige igualdade na chave de partição e aceita `begins_with` na chave de classificação. Como os itens do sensor ficam ordenados por `dataHora`, o DynamoDB lê apenas o trecho daquele dia, e só esses itens contam para a capacidade."
+      },
+      {
+        "key": "C",
+        "text": "`Scan` paralelo com `TotalSegments` e um valor de `Segment` para cada worker.",
+        "explanation": "Incorreta. O `Scan` paralelo divide a tabela em segmentos para terminar mais rápido, mas continua lendo todos os itens da tabela. A capacidade consumida não diminui."
+      },
+      {
+        "key": "D",
+        "text": "`Scan` com `ProjectionExpression` limitada aos atributos usados no gráfico.",
+        "explanation": "Incorreta. `ProjectionExpression` reduz os atributos devolvidos à aplicação. A capacidade de leitura é calculada pelo número e pelo tamanho dos itens lidos, não pela quantidade de dados devolvida."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'chave de classificação' + 'Cada sensor acumula anos de leituras' → Query com begins_with na KeyConditionExpression",
+    "reference": "Key condition expressions for the Query operation in DynamoDB — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.KeyConditionExpressions.html"
+  },
+  {
+    "id": "d1-043",
+    "domain": 1,
+    "skill": "1.1.3",
+    "topic": "Mensageria e eventos",
+    "type": "single",
+    "question": "Workers em contêineres do Amazon ECS consomem uma fila padrão do Amazon SQS. Uma mensagem malformada faz o worker lançar exceção; ela volta à fila ao fim do visibility timeout e é recebida de novo, repetidamente, desperdiçando capacidade até expirar. A equipe quer que mensagens que falharem 5 vezes sejam isoladas automaticamente para análise, sem alterar o código dos workers. O que deve ser configurado?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Aumentar `VisibilityTimeout` na fila de origem para espaçar as novas entregas.",
+        "explanation": "Incorreta. O visibility timeout define por quanto tempo a mensagem recebida fica invisível para outros consumidores. Um valor maior só espaça as tentativas; a mensagem continua voltando à fila e nunca é separada para análise."
+      },
+      {
+        "key": "B",
+        "text": "Reduzir `MessageRetentionPeriod` na fila de origem para a mensagem expirar antes.",
+        "explanation": "Incorreta. O período de retenção apaga qualquer mensagem que fique na fila além do prazo. Isso encurta o ciclo, mas a mensagem é perdida em vez de isolada, e mensagens válidas atrasadas também seriam apagadas."
+      },
+      {
+        "key": "C",
+        "text": "Definir `DelaySeconds` na fila de origem para adiar a entrega de cada mensagem.",
+        "explanation": "Incorreta. A fila de atraso adia a primeira entrega de mensagens novas. Ela não conta quantas vezes uma mensagem já foi recebida nem a retira da fila."
+      },
+      {
+        "key": "D",
+        "text": "Associar à fila de origem uma DLQ, com política de redrive e `maxReceiveCount` 5.",
+        "explanation": "Correta. `maxReceiveCount` é o número de vezes que uma mensagem pode ser recebida da fila de origem antes de o SQS movê-la para a dead-letter queue. A mensagem malformada sai do caminho das demais e fica guardada para análise, sem mudança nos workers."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'recebida de novo, repetidamente' + 'falharem 5 vezes sejam isoladas automaticamente' → política de redrive com maxReceiveCount e DLQ",
+    "reference": "Using dead-letter queues in Amazon SQS — https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html"
+  },
+  {
+    "id": "d1-044",
+    "domain": 1,
+    "skill": "1.1.6",
+    "topic": "Streaming de dados",
+    "type": "single",
+    "question": "O produtor abaixo envia lotes de até 500 eventos a um stream do Amazon Kinesis Data Streams. Nos picos de tráfego, parte dos eventos nunca chega aos consumidores, embora `put_records` não lance exceção e nenhum erro apareça nos logs do produtor. Qual é a causa mais provável e a correção?",
+    "code": {
+      "lang": "python",
+      "text": "import json\nimport boto3\n\nkinesis = boto3.client(\"kinesis\")\n\ndef publicar(eventos):\n    registros = [\n        {\"Data\": json.dumps(e).encode(\"utf-8\"), \"PartitionKey\": e[\"dispositivoId\"]}\n        for e in eventos\n    ]\n    kinesis.put_records(StreamName=\"telemetria\", Records=registros)"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "A chamada pode ter sucesso parcial; checar `FailedRecordCount` e reenviar os que falharam.",
+        "explanation": "Correta. `PutRecords` tenta processar todos os registros, e a falha de um não interrompe os demais nem gera exceção. Registros limitados por throttling voltam na resposta com `ErrorCode`, e `FailedRecordCount` indica quantos falharam; o código ignora a resposta e por isso os perde."
+      },
+      {
+        "key": "B",
+        "text": "O lote excede o máximo de registros por chamada; dividir os eventos em lotes de 100.",
+        "explanation": "Incorreta. Cada requisição `PutRecords` aceita até 500 registros, que é o tamanho usado pelo produtor. Dividir em lotes menores não trata os registros rejeitados dentro de uma resposta bem-sucedida."
+      },
+      {
+        "key": "C",
+        "text": "O campo `Data` exige base64; codificar o JSON em base64 antes de montar cada registro.",
+        "explanation": "Incorreta. O blob de dados é codificado em base64 quando a requisição é serializada, o que o SDK faz sozinho. Codificar antes faria os consumidores receberem o texto em base64, mas não explicaria a perda de registros só nos picos."
+      },
+      {
+        "key": "D",
+        "text": "Registros com a mesma `PartitionKey` se sobrescrevem; usar uma chave aleatória por evento.",
+        "explanation": "Incorreta. A chave de partição apenas determina o shard em que o registro é gravado. Registros com a mesma chave são todos armazenados, cada um com seu número de sequência; uma chave aleatória só faria perder a ordenação por dispositivo."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'Nos picos de tráfego' + 'nunca chega aos consumidores' + 'não lance exceção' → sucesso parcial do PutRecords: checar FailedRecordCount e reenviar",
+    "reference": "PutRecords — https://docs.aws.amazon.com/kinesis/latest/APIReference/API_PutRecords.html"
+  },
+  {
+    "id": "d1-045",
+    "domain": 1,
+    "skill": "1.3.2",
+    "topic": "Armazenamento e cache",
+    "type": "single",
+    "question": "Uma aplicação de renderização roda em instâncias do Amazon EC2 em duas zonas de disponibilidade e em funções do Lambda. Todos esses componentes precisam ler e gravar ao mesmo tempo os mesmos arquivos de projeto, usando caminhos e operações comuns de sistema de arquivos, sem mudanças no código de acesso a arquivos. A capacidade deve crescer sem provisionamento prévio. Qual armazenamento atende a esses requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Volume do Amazon EBS com Multi-Attach, anexado a todas as instâncias do EC2.",
+        "explanation": "Incorreta. O Multi-Attach só anexa um volume de IOPS provisionadas a instâncias que estejam na mesma zona de disponibilidade. Ele não atende às duas zonas, não pode ser montado por funções do Lambda e tem tamanho provisionado."
+      },
+      {
+        "key": "B",
+        "text": "Bucket do Amazon S3, acessado pela aplicação com `GetObject` e `PutObject`.",
+        "explanation": "Incorreta. O S3 é durável e cresce sem provisionamento, mas essas chamadas são a API de objetos. Usá-las exigiria reescrever o código que hoje trabalha com caminhos e operações de sistema de arquivos. Montar um bucket como sistema de arquivos é outro recurso, o Amazon S3 Files, que o Lambda também aceita, mas não é o que esta alternativa descreve."
+      },
+      {
+        "key": "C",
+        "text": "Sistema de arquivos do Amazon EFS, montado pelas instâncias e pelas funções.",
+        "explanation": "Correta. O EFS é um sistema de arquivos compartilhado, acessado por NFS, que cresce e encolhe automaticamente conforme os arquivos. Ele pode ser montado por instâncias do EC2 e por funções do Lambda, então todos leem e gravam os mesmos arquivos sem mudar o código."
+      },
+      {
+        "key": "D",
+        "text": "Volumes de instance store em cada instância, sincronizados por um script.",
+        "explanation": "Incorreta. O instance store é um disco local e temporário de cada instância. Não é compartilhado, não é acessível pelas funções do Lambda, e a sincronização por script seria código a mais, sujeito a conflitos."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'duas zonas de disponibilidade e em funções do Lambda' + 'operações comuns de sistema de arquivos' + 'sem provisionamento prévio' → Amazon EFS",
+    "reference": "What is Amazon Elastic File System? — https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html"
+  },
+  {
+    "id": "d1-046",
+    "domain": 1,
+    "skill": "1.1.3",
+    "topic": "SDK e resiliência",
+    "type": "single",
+    "question": "Uma função do Lambda em Python consome uma fila padrão do Amazon SQS. Para cada pedido, ela chama a função interna `cobrar_cartao`, que cobra o cliente e retorna o recibo, e depois gera a nota fiscal. Às vezes a geração da nota demora, a invocação atinge o timeout com a cobrança já concluída, a mensagem é entregue de novo e o cliente é cobrado duas vezes. A equipe quer que uma nova entrega do mesmo `pedidoId` reaproveite o recibo anterior sem repetir a cobrança, com o mínimo de código próprio. Qual solução atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Migrar para uma fila FIFO do SQS com deduplicação baseada em conteúdo ativada.",
+        "explanation": "Incorreta. A deduplicação da fila FIFO descarta mensagens repetidas no momento do envio. Uma mensagem que volta a ser entregue porque o consumidor não terminou não é um envio duplicado, então a cobrança se repetiria."
+      },
+      {
+        "key": "B",
+        "text": "Limitar a função a uma execução por vez, com simultaneidade reservada igual a 1.",
+        "explanation": "Incorreta. A simultaneidade reservada limita quantas instâncias da função executam ao mesmo tempo. Processar uma mensagem por vez não impede que a mesma mensagem seja processada de novo depois de um timeout."
+      },
+      {
+        "key": "C",
+        "text": "Ativar `ReportBatchItemFailures` no mapeamento de origem de eventos.",
+        "explanation": "Incorreta. Com essa opção, a função informa quais mensagens do lote falharam, e só elas voltam à fila. Uma invocação que atinge o timeout não chega a devolver essa resposta, então a mensagem seria reentregue e cobrada outra vez."
+      },
+      {
+        "key": "D",
+        "text": "Decorar `cobrar_cartao` com `idempotent_function`, do Powertools for AWS Lambda.",
+        "explanation": "Correta. O decorador usa uma camada de persistência, como uma tabela do DynamoDB, com uma chave de idempotência extraída do argumento (aqui, o `pedidoId`). Quando `cobrar_cartao` retorna, o resultado é gravado como concluído, antes da etapa da nota fiscal. Na nova entrega, dentro da validade do registro (uma hora por padrão, ajustável), o recibo salvo é devolvido sem nova cobrança. No handler, chame `register_lambda_context`, para que um registro interrompido por timeout não fique em andamento até o fim dessa validade. Decorar só o handler não bastaria: com o timeout, o registro não chegaria a ser concluído, e a invocação seria executada de novo."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'mensagem é entregue de novo' + 'com a cobrança já concluída' + 'mínimo de código próprio' → idempotência na função de cobrança, com resultado persistido (Powertools Idempotency)",
+    "reference": "Idempotency - Powertools for AWS Lambda (Python) — https://docs.aws.amazon.com/powertools/python/latest/utilities/idempotency/"
+  },
+  {
+    "id": "d1-047",
+    "domain": 1,
+    "skill": "1.1.3",
+    "topic": "SDK e resiliência",
+    "type": "single",
+    "question": "A página de produto de uma loja chama de forma síncrona um serviço interno de recomendações. Quando esse serviço fica sobrecarregado, cada chamada espera 30 segundos, o cliente HTTP repete a requisição três vezes e a página inteira falha, o que ainda aumenta a carga sobre o serviço. O requisito é manter a página de produto no ar, mesmo sem recomendações, e parar de pressionar o serviço enquanto ele estiver com problemas. Qual abordagem atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Aumentar o número de novas tentativas, com backoff exponencial e jitter.",
+        "explanation": "Incorreta. Novas tentativas com backoff ajudam em falhas passageiras. Quando as chamadas falham de forma consistente por sobrecarga, repetir mais vezes aumenta a carga sobre o serviço e o tempo em que a página fica esperando."
+      },
+      {
+        "key": "B",
+        "text": "Usar circuit breaker e exibir a página sem recomendações quando ele abrir.",
+        "explanation": "Correta. O circuit breaker monitora as chamadas que falham e, acima de um limite, para de enviar requisições ao serviço, liberando só algumas para testar a recuperação. Enquanto isso, a página entrega sua função principal sem a seção de recomendações, o que é degradação normal."
+      },
+      {
+        "key": "C",
+        "text": "Aumentar o timeout do cliente HTTP para dar mais tempo ao serviço responder.",
+        "explanation": "Incorreta. Um timeout maior faz cada requisição da página esperar ainda mais por um serviço que não está respondendo. A página continua dependendo totalmente das recomendações para ser exibida."
+      },
+      {
+        "key": "D",
+        "text": "Adicionar instâncias ao serviço da página de produto com o Auto Scaling.",
+        "explanation": "Incorreta. Mais instâncias aumentam a capacidade da página de produto, que não é o componente com problema. Cada instância nova continuaria presa esperando o serviço de recomendações e enviando mais chamadas a ele."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'manter a página de produto no ar, mesmo sem recomendações' + 'parar de pressionar o serviço' → circuit breaker com degradação normal",
+    "reference": "Circuit breaker pattern — https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html · REL05-BP01 Implement graceful degradation to transform applicable hard dependencies into soft dependencies — https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_graceful_degradation.html"
+  },
+  {
+    "id": "d1-048",
+    "domain": 1,
+    "skill": "1.1.10",
+    "topic": "IA no desenvolvimento",
+    "type": "multiple",
+    "question": "Um assistente web chama a URL de função de uma função do Lambda em Node.js, que invoca um modelo no Amazon Bedrock com `Converse` e devolve o texto. Em respostas longas, o usuário espera até 20 segundos sem ver nada. A equipe quer que o navegador receba o texto conforme o modelo o gera, mantendo a função e a URL de função; as permissões do IAM necessárias já foram concedidas. Quais mudanças são necessárias? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Trocar a chamada por `StartAsyncInvoke` e ler o resultado gravado no Amazon S3.",
+        "explanation": "Incorreta. `StartAsyncInvoke` inicia uma invocação assíncrona, cujo resultado é entregue depois, em um bucket. O usuário continuaria sem ver nada até a resposta inteira estar pronta."
+      },
+      {
+        "key": "B",
+        "text": "Chamar `ConverseStream` e gravar cada trecho recebido no stream de resposta da função.",
+        "explanation": "Correta. `ConverseStream` envia as mesmas mensagens ao modelo, mas devolve a resposta em um stream. Com o handler envolvido por `awslambda.streamifyResponse()`, a função repassa cada trecho ao stream de resposta assim que ele chega, em vez de acumular o texto inteiro."
+      },
+      {
+        "key": "C",
+        "text": "Reduzir `maxTokens` em `inferenceConfig` para a resposta completa chegar mais cedo.",
+        "explanation": "Incorreta. `maxTokens` limita o tamanho da resposta gerada. Isso encurta ou trunca a resposta, mas ela continua sendo entregue de uma só vez, sem texto parcial."
+      },
+      {
+        "key": "D",
+        "text": "Aumentar a memória da função para que o texto do modelo seja gerado mais depressa.",
+        "explanation": "Incorreta. Mais memória dá mais CPU ao código da função. O texto é gerado pelo modelo no Bedrock, e a função passa quase todo o tempo esperando essa resposta, que continuaria chegando ao navegador só no fim."
+      },
+      {
+        "key": "E",
+        "text": "Definir o modo de invocação da URL de função como `RESPONSE_STREAM`.",
+        "explanation": "Correta. O modo padrão, `BUFFERED`, só entrega o resultado quando o payload está completo. Com `RESPONSE_STREAM`, o Lambda invoca a função com streaming de resposta e envia ao cliente os trechos à medida que ficam disponíveis."
+      }
+    ],
+    "correct": [
+      "B",
+      "E"
+    ],
+    "trigger": "'URL de função' + 'conforme o modelo o gera' → ConverseStream no código + modo de invocação RESPONSE_STREAM na URL de função",
+    "reference": "Invoking a response streaming enabled function using Lambda function URLs — https://docs.aws.amazon.com/lambda/latest/dg/config-rs-invoke-furls.html · Inference using Converse API — https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html"
+  },
+  {
+    "id": "d1-049",
+    "domain": 1,
+    "skill": "1.2.1",
+    "topic": "Lambda",
+    "type": "single",
+    "question": "Uma desenvolvedora precisa que uma função do Lambda já existente consulte um banco Amazon RDS em sub-redes privadas. Ela executa o comando abaixo, e a chamada falha informando que o perfil de execução da função não tem permissão para chamar `CreateNetworkInterface` no Amazon EC2. O usuário dela tem acesso de administrador à conta. Qual é a correção?",
+    "code": {
+      "lang": "bash",
+      "text": "aws lambda update-function-configuration \\\n  --function-name consulta-pedidos \\\n  --vpc-config SubnetIds=subnet-0a1b2c3d,subnet-4e5f6a7b,SecurityGroupIds=sg-0f9e8d7c"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Adicionar `ec2:CreateNetworkInterface` à política de identidade do usuário que executa o comando.",
+        "explanation": "Incorreta. O usuário já é administrador, e não é ele quem cria as interfaces de rede: o serviço Lambda usa as permissões do perfil de execução da função para criar as interfaces nas sub-redes."
+      },
+      {
+        "key": "B",
+        "text": "Criar um endpoint da VPC de interface para o serviço Lambda nas duas sub-redes privadas.",
+        "explanation": "Incorreta. Esse endpoint permite que recursos dentro da VPC chamem a API do Lambda sem passar pela internet. Ele não dá à função as interfaces de rede de que ela precisa para alcançar o banco."
+      },
+      {
+        "key": "C",
+        "text": "Anexar a política gerenciada `AWSLambdaVPCAccessExecutionRole` ao perfil de execução da função.",
+        "explanation": "Correta. Para anexar a função a uma VPC, o perfil de execução precisa de permissões do EC2 como `ec2:CreateNetworkInterface`, `ec2:DescribeNetworkInterfaces` e `ec2:DeleteNetworkInterface`. Essa política gerenciada traz essas permissões e as de log."
+      },
+      {
+        "key": "D",
+        "text": "Liberar a porta do banco no grupo de segurança do RDS para o grupo de segurança da função.",
+        "explanation": "Incorreta. Essa regra será necessária para a conexão com o banco, mas o erro acontece antes, na configuração da VPC, e trata de permissão do IAM para criar interfaces de rede, não de tráfego bloqueado."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'perfil de execução da função não tem permissão' + 'sub-redes privadas' → política AWSLambdaVPCAccessExecutionRole no perfil de execução",
+    "reference": "Giving Lambda Event Functions access to resources in an Amazon VPC — https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html"
+  },
+  {
+    "id": "d1-050",
+    "domain": 1,
+    "skill": "1.1.4",
+    "topic": "API Gateway e APIs",
+    "type": "single",
+    "question": "Uma REST API do Amazon API Gateway valida o corpo do `POST /clientes` com um validador de requisição e um modelo JSON Schema. Quando o corpo é inválido, o cliente recebe apenas uma mensagem genérica de requisição inválida. O time de front-end pede que essa resposta 400 siga o formato de erro padrão da empresa e descreva o que falhou na validação, sem que o back-end seja invocado. O que a desenvolvedora deve configurar?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Personalizar a resposta de gateway `BAD_REQUEST_BODY` com um modelo de corpo que use `$context.error.validationErrorString`.",
+        "explanation": "Correta. `BAD_REQUEST_BODY` é a resposta que o API Gateway gera quando o corpo não passa no validador. O modelo dessa resposta aceita substituição simples de variáveis, e `$context.error.validationErrorString` traz a mensagem detalhada da validação."
+      },
+      {
+        "key": "B",
+        "text": "Criar um modelo de mapeamento VTL na resposta de integração do status 400 que monte o corpo no formato da empresa.",
+        "explanation": "Incorreta. Modelos de mapeamento da resposta de integração transformam o que o back-end devolve. Em uma requisição inválida, o API Gateway nem chama a integração e responde por conta própria, então esse modelo não é aplicado."
+      },
+      {
+        "key": "C",
+        "text": "Personalizar a resposta de gateway `BAD_REQUEST_PARAMETERS` com um modelo de corpo que use a variável `$context.error.messageString`.",
+        "explanation": "Incorreta. `BAD_REQUEST_PARAMETERS` vale para falhas na validação de parâmetros da requisição, como cabeçalhos e query strings, e não do corpo. Além disso, `$context.error.messageString` traz só a mensagem genérica entre aspas."
+      },
+      {
+        "key": "D",
+        "text": "Associar um modelo JSON Schema de erro à resposta de método do status 400 para o API Gateway gerar o corpo nesse formato.",
+        "explanation": "Incorreta. O modelo da resposta de método apenas declara o formato esperado do corpo, útil para documentação e geração de SDK. Ele não altera o conteúdo das respostas de erro geradas pelo próprio API Gateway."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'validador de requisição' + 'descreva o que falhou na validação' + 'sem que o back-end seja invocado' → resposta de gateway BAD_REQUEST_BODY personalizada",
+    "reference": "Gateway response types for API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/supported-gateway-response-types.html · Variables for data transformations for API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-mapping-template-reference.html"
+  },
+  {
+    "id": "d1-051",
+    "domain": 1,
+    "skill": "1.2.4",
+    "topic": "DynamoDB",
+    "type": "single",
+    "question": "Uma função do Lambda consome o DynamoDB Streams da tabela `Contratos` para alimentar uma trilha de auditoria. Para cada alteração, a função precisa registrar o valor anterior e o valor novo dos atributos modificados, sem fazer leituras adicionais na tabela. Hoje os registros do stream trazem apenas os atributos de chave. O que a desenvolvedora deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Manter o stream como `KEYS_ONLY` e chamar `GetItem` com `ConsistentRead` para cada registro recebido pela função.",
+        "explanation": "Incorreta. Além de exigir a leitura extra que o cenário proíbe, o `GetItem` devolve só o estado atual do item. O valor anterior à alteração já não existe na tabela e não pode ser recuperado assim."
+      },
+      {
+        "key": "B",
+        "text": "Manter o stream atual e adicionar `FilterCriteria` ao mapeamento para incluir `OldImage` e `NewImage` nos registros.",
+        "explanation": "Incorreta. `FilterCriteria` escolhe quais registros invocam a função, com base no conteúdo que o stream já traz. O filtro não acrescenta dados a um registro: quem define o conteúdo é o tipo de visão do stream."
+      },
+      {
+        "key": "C",
+        "text": "Desabilitar o stream e habilitar outro com `NEW_IMAGE`, apontando o mapeamento de origem de eventos para o novo stream.",
+        "explanation": "Incorreta. `NEW_IMAGE` grava o item inteiro como ficou depois da alteração, mas não a imagem anterior. A função saberia o valor novo e continuaria sem o valor antigo para a auditoria."
+      },
+      {
+        "key": "D",
+        "text": "Desabilitar o stream e habilitar outro com `NEW_AND_OLD_IMAGES`, apontando o mapeamento para o novo stream.",
+        "explanation": "Correta. `NEW_AND_OLD_IMAGES` grava no stream a imagem do item antes e depois da alteração, o que dispensa leituras na tabela. Como o `StreamViewType` não pode ser editado, é preciso desabilitar o stream atual e criar um novo."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'valor anterior e o valor novo' + 'sem fazer leituras adicionais' + 'apenas os atributos de chave' → novo stream com NEW_AND_OLD_IMAGES",
+    "reference": "Change data capture for DynamoDB Streams — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html"
+  },
+  {
+    "id": "d1-052",
+    "domain": 1,
+    "skill": "1.1.8",
+    "topic": "Mensageria e eventos",
+    "type": "single",
+    "question": "Uma plataforma de hospedagem precisa enviar um lembrete 48 horas depois de cada reserva confirmada, com precisão de poucos minutos, publicando uma mensagem em uma fila do Amazon SQS que o serviço de notificações já consome. São milhares de reservas por dia, cada uma com o próprio horário. A equipe quer o menor esforço operacional e não aceita rotinas que consultem periodicamente a tabela de reservas. Qual solução atende?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Enviar a mensagem à fila já na confirmação da reserva, com `DelaySeconds` de 172.800 segundos.",
+        "explanation": "Incorreta. O atraso de uma mensagem no SQS, seja pela fila de atraso ou pelo temporizador da mensagem, é de no máximo 15 minutos (900 segundos). Um valor de 48 horas é rejeitado pelo serviço."
+      },
+      {
+        "key": "B",
+        "text": "Criar, na confirmação da reserva, um agendamento único no EventBridge Scheduler com expressão `at()` e a fila como alvo.",
+        "explanation": "Correta. O EventBridge Scheduler aceita agendamentos únicos, definidos com a expressão `at()`, que invocam o alvo uma vez na data e hora indicadas. Ele tem o SQS como alvo e é o recomendado quando o atraso passa dos 15 minutos do SQS."
+      },
+      {
+        "key": "C",
+        "text": "Gravar um item com TTL do DynamoDB para 48 horas e publicar na fila quando a exclusão aparecer no stream da tabela.",
+        "explanation": "Incorreta. O TTL do DynamoDB não remove o item no instante da expiração: a exclusão costuma ocorrer em até alguns dias. O lembrete sairia em um horário imprevisível, fora da precisão exigida."
+      },
+      {
+        "key": "D",
+        "text": "Criar uma regra do EventBridge com `rate(1 minute)` que invoque uma função para buscar as reservas com lembrete vencido.",
+        "explanation": "Incorreta. Funcionaria, mas é exatamente a rotina de consulta periódica que a equipe descartou: a função roda a cada minuto, lê a tabela mesmo sem nada a enviar e exige código e índice próprios."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'48 horas depois de cada reserva' + 'cada uma com o próprio horário' + 'não aceita rotinas que consultem periodicamente' → agendamento único no EventBridge Scheduler",
+    "reference": "Amazon SQS delay queues — https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html · Schedule types in EventBridge Scheduler — https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html"
+  },
+  {
+    "id": "d1-053",
+    "domain": 1,
+    "skill": "1.1.6",
+    "topic": "Streaming de dados",
+    "type": "single",
+    "question": "Uma função do Lambda consome um stream do Kinesis Data Streams com 4 shards e faz uma chamada HTTP para cada registro. A métrica `IteratorAge` cresce nos picos, embora os shards estejam longe dos limites de gravação e de leitura. A ordem só precisa ser mantida entre registros com a mesma chave de partição (o ID do dispositivo), e a equipe não quer alterar o stream nem os produtores. O que a desenvolvedora deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Aumentar `ParallelizationFactor` no mapeamento da origem de eventos para processar lotes simultâneos por shard.",
+        "explanation": "Correta. Com `ParallelizationFactor` de 2 a 10, o Lambda processa vários lotes do mesmo shard ao mesmo tempo e continua garantindo a ordem no nível da chave de partição. A vazão sobe sem mexer no stream."
+      },
+      {
+        "key": "B",
+        "text": "Aumentar `BatchSize` no mapeamento da origem de eventos para entregar mais registros em cada invocação da função.",
+        "explanation": "Incorreta. Um lote maior reduz o número de invocações, mas cada shard continua com um único lote em processamento por vez, e a função ainda faz uma chamada HTTP por registro. O tempo por registro não cai."
+      },
+      {
+        "key": "C",
+        "text": "Registrar a função como consumidor com enhanced fan-out para obter vazão de leitura dedicada em cada shard.",
+        "explanation": "Incorreta. Enhanced fan-out dá a cada consumidor vazão de leitura própria e ajuda quando vários consumidores disputam o shard. Aqui a leitura não é o gargalo: o atraso vem do processamento de cada lote."
+      },
+      {
+        "key": "D",
+        "text": "Configurar um valor maior de simultaneidade reservada na função para liberar mais invocações em cada shard.",
+        "explanation": "Incorreta. A simultaneidade reservada define um teto e uma garantia de execuções da função, mas não muda quantos lotes o mapeamento retira de cada shard, que por padrão é um por vez."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'cresce nos picos' + 'mesma chave de partição' + 'não quer alterar o stream' → aumentar ParallelizationFactor",
+    "reference": "Using Lambda to process records from Amazon Kinesis Data Streams — https://docs.aws.amazon.com/lambda/latest/dg/with-kinesis.html"
+  },
+  {
+    "id": "d1-054",
+    "domain": 1,
+    "skill": "1.3.1",
+    "topic": "Armazenamento e cache",
+    "type": "multiple",
+    "question": "Uma clínica guarda laudos em PDF em um bucket do Amazon S3. Depois de 90 dias os laudos quase não são consultados, mas, quando são, o portal precisa abri-los na hora com um `GetObject` comum, sem etapa de restauração. Passados 1.825 dias (5 anos), os laudos devem ser removidos. A equipe quer o menor custo de armazenamento e nenhuma rotina própria. Quais ações a regra de ciclo de vida deve ter? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Transição para `GLACIER` (S3 Glacier Flexible Retrieval) aos 90 dias da criação do objeto.",
+        "explanation": "Incorreta. Objetos no S3 Glacier Flexible Retrieval ficam arquivados e sem acesso em tempo real: é preciso restaurá-los antes, com espera de minutos a horas. O portal não conseguiria abrir o laudo na hora."
+      },
+      {
+        "key": "B",
+        "text": "Transição para `GLACIER_IR` (S3 Glacier Instant Retrieval) aos 90 dias da criação do objeto.",
+        "explanation": "Correta. O S3 Glacier Instant Retrieval é voltado a dados de longa duração, raramente acessados, que ainda exigem recuperação em milissegundos. O objeto continua disponível para `GetObject` sem restauração, com custo de armazenamento de arquivamento."
+      },
+      {
+        "key": "C",
+        "text": "Transição para `DEEP_ARCHIVE` (S3 Glacier Deep Archive) aos 90 dias da criação do objeto.",
+        "explanation": "Incorreta. O S3 Glacier Deep Archive tem o menor custo de armazenamento, mas os objetos ficam arquivados e a restauração leva horas. Isso quebra o requisito de abrir o laudo imediatamente."
+      },
+      {
+        "key": "D",
+        "text": "Retenção do S3 Object Lock em modo de conformidade por 1.825 dias em cada laudo gravado.",
+        "explanation": "Incorreta. O Object Lock impede que a versão do objeto seja excluída ou sobrescrita até o fim da retenção. Ele protege o laudo durante os 5 anos, mas não o remove quando o prazo termina."
+      },
+      {
+        "key": "E",
+        "text": "Ação `Expiration` na mesma regra, com 1.825 dias contados da criação do objeto.",
+        "explanation": "Correta. A ação de expiração do ciclo de vida faz o próprio S3 remover os objetos quando atingem a idade definida. Assim a exclusão após 5 anos acontece sem função agendada nem script da equipe."
+      }
+    ],
+    "correct": [
+      "B",
+      "E"
+    ],
+    "trigger": "'quase não são consultados' + 'sem etapa de restauração' + 'devem ser removidos' → transição para GLACIER_IR + ação Expiration",
+    "reference": "Understanding and managing Amazon S3 storage classes — https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html · Managing the lifecycle of objects — https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html"
+  },
+  {
+    "id": "d1-055",
+    "domain": 1,
+    "skill": "1.1.5",
+    "topic": "SDK e resiliência",
+    "type": "single",
+    "question": "Um serviço de backup em uma instância do Amazon EC2 envia ao Amazon S3, com uma única chamada `PutObject`, um arquivo de despejo de banco. O arquivo passou a ter 12 GB, e o envio começou a ser rejeitado. A conexão também oscila, e a equipe quer reenviar apenas o trecho que falhar, escrevendo o mínimo de código. O que a desenvolvedora deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Ativar o S3 Transfer Acceleration no bucket e manter o `PutObject` apontado para o endpoint acelerado.",
+        "explanation": "Incorreta. O Transfer Acceleration encaminha o tráfego por pontos de presença para acelerar envios de longa distância. Ele não muda o limite de 5 GB de um envio em operação única nem permite reenviar só uma parte."
+      },
+      {
+        "key": "B",
+        "text": "Gerar uma URL pré-assinada de `PutObject` no serviço e enviar o arquivo com uma requisição HTTP PUT.",
+        "explanation": "Incorreta. A URL pré-assinada só delega a autorização da mesma operação. Continua sendo um PUT único, sujeito ao limite de 5 GB, e qualquer falha de rede obriga a recomeçar o envio do arquivo inteiro."
+      },
+      {
+        "key": "C",
+        "text": "Aumentar o tempo limite de leitura e o número máximo de tentativas do cliente do SDK para o `PutObject`.",
+        "explanation": "Incorreta. Tempo limite e tentativas tratam falhas transitórias, mas cada tentativa reenvia o objeto inteiro, e o S3 continua recusando um arquivo de 12 GB em operação única, cujo limite é 5 GB."
+      },
+      {
+        "key": "D",
+        "text": "Usar o gerenciador de transferência de alto nível do SDK, que divide o arquivo e faz o upload multipart.",
+        "explanation": "Correta. Um PUT único aceita objetos de até 5 GB. O upload multipart envia o objeto em partes independentes, reenviando só a parte que falhar, e a API de alto nível do SDK combina as operações necessárias em uma única chamada."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'uma única chamada' + '12 GB' + 'reenviar apenas o trecho que falhar' → upload multipart pelo gerenciador de transferência do SDK",
+    "reference": "Uploading objects — https://docs.aws.amazon.com/AmazonS3/latest/userguide/upload-objects.html · Uploading an object using multipart upload — https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpu-upload-object.html"
+  },
+  {
+    "id": "d1-056",
+    "domain": 1,
+    "skill": "1.1.9",
+    "topic": "IA no desenvolvimento",
+    "type": "single",
+    "question": "Um time usa o Kiro em um repositório de microsserviços e quer que o agente consulte a documentação interna das APIs por meio de um servidor MCP mantido pela empresa. Todo desenvolvedor que clonar o repositório deve receber essa configuração pronta, e ela não deve valer para os outros projetos de cada pessoa. Onde o servidor MCP deve ser configurado?",
+    "options": [
+      {
+        "key": "A",
+        "text": "No arquivo `~/.kiro/settings/mcp.json` de cada desenvolvedor, dentro da chave `mcpServers`.",
+        "explanation": "Incorreta. Esse é o arquivo no nível do usuário: vale para todos os workspaces da pessoa e fica fora do repositório. Cada desenvolvedor teria de editá-lo à mão, e o servidor apareceria também nos outros projetos."
+      },
+      {
+        "key": "B",
+        "text": "Em um arquivo de steering na pasta `.kiro/steering/`, com a URL do servidor e inclusão `always`.",
+        "explanation": "Incorreta. Arquivos de steering informam ao Kiro padrões, bibliotecas e convenções do projeto. Eles orientam o agente, mas não registram servidores MCP nem disponibilizam as ferramentas desses servidores."
+      },
+      {
+        "key": "C",
+        "text": "No arquivo `.kiro/settings/mcp.json` versionado no repositório, dentro da chave `mcpServers`.",
+        "explanation": "Correta. O Kiro lê a configuração de MCP em dois níveis. O arquivo `.kiro/settings/mcp.json` do workspace vale só para aquele projeto e, por estar no repositório, chega pronto a quem o clona."
+      },
+      {
+        "key": "D",
+        "text": "Em um hook do agente acionado ao salvar arquivos, com o comando que inicia o servidor MCP.",
+        "explanation": "Incorreta. Hooks executam comandos de shell ou prompts quando um evento acontece na sessão, como salvar um arquivo. Iniciar o processo por um hook não registra o servidor como fonte de ferramentas do agente."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'servidor MCP' + 'clonar o repositório' + 'não deve valer para os outros projetos' → .kiro/settings/mcp.json no workspace",
+    "reference": "Configuration - MCP - Kiro — https://kiro.dev/docs/mcp/configuration/"
+  },
+  {
+    "id": "d1-057",
+    "domain": 1,
+    "skill": "1.2.2",
+    "topic": "Lambda",
+    "type": "single",
+    "question": "Uma equipe reescreveu em Go uma função do Lambda e a compila para um binário nativo Linux, que já inclui o cliente de interface de runtime do Lambda para Go. A função será implantada como arquivo .zip, sem imagem de contêiner. Como a função deve ser configurada para que o Lambda consiga iniciar o binário?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Runtime `provided.al2023`, com o binário chamado `main` na raiz do .zip e o campo `Handler` definido como `main`.",
+        "explanation": "Incorreta. Nos runtimes somente de sistema operacional, o Lambda procura um executável chamado `bootstrap`. O valor de `Handler` não muda esse ponto de entrada, e a invocação falha com `Runtime.InvalidEntrypoint`."
+      },
+      {
+        "key": "B",
+        "text": "Runtime `provided.al2023`, com o binário chamado `bootstrap` na raiz do .zip e com permissão de execução.",
+        "explanation": "Correta. Linguagens compiladas para binário nativo, como Go, usam um runtime somente de sistema operacional. O ponto de entrada é um arquivo executável chamado `bootstrap`, que o Lambda procura primeiro na raiz do pacote de implantação."
+      },
+      {
+        "key": "C",
+        "text": "Runtime `go1.x`, com o binário na raiz do .zip e o campo `Handler` igual ao nome do arquivo binário.",
+        "explanation": "Incorreta. O runtime gerenciado `go1.x` foi descontinuado. A documentação orienta que funções em Go usem um runtime somente de sistema operacional, como `provided.al2023`, com o binário nomeado conforme esse runtime exige."
+      },
+      {
+        "key": "D",
+        "text": "Runtime `provided.al2023`, com o binário chamado `main` em uma camada e o campo `Handler` igual a `/opt/main`.",
+        "explanation": "Incorreta. O Lambda até procura o ponto de entrada nas camadas, depois da raiz do pacote, mas o arquivo precisa se chamar `bootstrap`. Um binário com outro nome não é iniciado, qualquer que seja o `Handler`."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'binário nativo Linux' + 'arquivo .zip' + 'iniciar o binário' → runtime provided.al2023 com executável bootstrap",
+    "reference": "Supporting a new programming language for AWS Lambda Event Functions — https://docs.aws.amazon.com/lambda/latest/dg/runtimes-custom.html · Deploy Go Lambda Event Functions with .zip file archives — https://docs.aws.amazon.com/lambda/latest/dg/golang-package.html"
+  },
+  {
+    "id": "d1-058",
+    "domain": 1,
+    "skill": "1.2.3",
+    "topic": "Lambda",
+    "type": "single",
+    "question": "O serviço de pedidos invoca de forma síncrona a função `calcula-frete` com o código abaixo. Quando `calcula-frete` lança uma exceção não tratada, o bloco `if` não é acionado, e o código falha logo depois com `KeyError: 'valor'`. O que explica esse comportamento e como corrigi-lo?",
+    "code": {
+      "lang": "python",
+      "text": "resp = lambda_client.invoke(\n    FunctionName=\"calcula-frete\",\n    InvocationType=\"RequestResponse\",\n    Payload=json.dumps(pedido),\n)\nif resp[\"StatusCode\"] != 200:\n    raise RuntimeError(\"falha ao calcular o frete\")\n\nfrete = json.loads(resp[\"Payload\"].read())\nsalvar_frete(pedido[\"id\"], frete[\"valor\"])"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "O SDK repete a invocação em silêncio depois do erro; desativar as novas tentativas do cliente faz a exceção aparecer.",
+        "explanation": "Incorreta. As novas tentativas do SDK tratam erros do serviço, como throttling e falhas de rede. Um erro lançado pelo código da função volta como resposta bem-sucedida da operação `Invoke`, e o SDK não a repete."
+      },
+      {
+        "key": "B",
+        "text": "Erros de função só chegam ao chamador na invocação assíncrona; trocar `InvocationType` para o valor `Event`.",
+        "explanation": "Incorreta. Com `Event`, o Lambda enfileira o evento e responde 202 de imediato, sem resultado nem erro da função. O serviço de pedidos deixaria de receber o valor do frete na própria chamada."
+      },
+      {
+        "key": "C",
+        "text": "O erro só é devolvido quando `LogType` vale `Tail`; incluir esse parâmetro na chamada e ler o campo `LogResult`.",
+        "explanation": "Incorreta. `LogType` igual a `Tail` devolve em `LogResult` os últimos 4 KB do log de execução, em base64. É um recurso de depuração e não é o campo que indica se a função terminou com erro."
+      },
+      {
+        "key": "D",
+        "text": "O Lambda responde com status 200 mesmo quando a função falha; verificar o campo `FunctionError` da resposta.",
+        "explanation": "Correta. Na invocação síncrona, o status é 200 sempre que o Lambda consegue executar a função, ainda que ela termine com erro. O campo `FunctionError` indica a falha, e os detalhes do erro vêm no payload, que por isso não tem `valor`."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'de forma síncrona' + 'lança uma exceção não tratada' + 'não é acionado' → status 200 com FunctionError na resposta",
+    "reference": "Invoke — https://docs.aws.amazon.com/lambda/latest/api/API_Invoke.html"
+  },
+  {
+    "id": "d1-059",
+    "domain": 1,
+    "skill": "1.1.4",
+    "topic": "API Gateway e APIs",
+    "type": "single",
+    "question": "Uma HTTP API do Amazon API Gateway encaminha as requisições, por uma integração `HTTP_PROXY`, a um serviço legado que não pode ser alterado. O serviço exige o cabeçalho `x-correlation-id` com o ID de requisição gerado pelo API Gateway e não deve receber o cabeçalho `x-debug`, que alguns clientes enviam. A equipe não quer colocar uma função do Lambda no caminho da requisição. O que a desenvolvedora deve configurar?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Um modelo de mapeamento VTL na requisição de integração que acrescente `x-correlation-id` e omita `x-debug`.",
+        "explanation": "Incorreta. Modelos de mapeamento em VTL são um recurso das REST APIs, usado para transformar o corpo da requisição. As HTTP APIs não oferecem transformação de corpo e não têm esse tipo de modelo."
+      },
+      {
+        "key": "B",
+        "text": "Uma variável de estágio com o valor de `x-correlation-id`, referenciada na URI da integração `HTTP_PROXY`.",
+        "explanation": "Incorreta. Uma variável de estágio guarda um valor fixo por estágio, como o endereço do back-end. Ela não carrega um ID diferente a cada requisição, e referenciá-la na URI não cria nem remove cabeçalhos."
+      },
+      {
+        "key": "C",
+        "text": "Mapeamento de parâmetros na integração, com `append:header.x-correlation-id` e `remove:header.x-debug`.",
+        "explanation": "Correta. Nas HTTP APIs, o mapeamento de parâmetros altera cabeçalhos, query strings e caminho antes de a requisição chegar à integração. A chave `append:header.x-correlation-id` pode receber `$context.requestId`, e `remove:header.x-debug` retira o cabeçalho."
+      },
+      {
+        "key": "D",
+        "text": "Um autorizador Lambda que devolva o ID no contexto e negue as requisições que tragam o cabeçalho `x-debug`.",
+        "explanation": "Incorreta. O autorizador decide se a requisição é permitida e pode devolver dados de contexto, mas não reescreve cabeçalhos. Além de rejeitar clientes em vez de só retirar o cabeçalho, ele põe uma função do Lambda no caminho."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'HTTP API' + 'serviço legado que não pode ser alterado' + 'não quer colocar uma função do Lambda' → mapeamento de parâmetros na integração",
+    "reference": "Transform API requests and responses for HTTP APIs in API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-parameter-mapping.html"
+  },
+  {
+    "id": "d1-060",
+    "domain": 1,
+    "skill": "1.3.1",
+    "topic": "DynamoDB",
+    "type": "single",
+    "question": "A tabela `Cotacoes` do DynamoDB usa TTL para remover cotações vencidas. Por exigência de auditoria, uma função do Lambda ligada ao stream da tabela deve arquivar no Amazon S3 somente os itens removidos pelo TTL. Cotações excluídas pelos usuários com `DeleteItem` não podem ser arquivadas, mesmo que já estivessem vencidas. Como o filtro do mapeamento da origem de eventos deve reconhecer as exclusões feitas pelo TTL?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Selecionar os registros cujo `userIdentity` tenha `type` igual a `Service` e `principalId` `dynamodb.amazonaws.com`.",
+        "explanation": "Correta. Quando o TTL exclui um item, o registro do stream traz o campo `userIdentity` com `type` igual a `Service` e `principalId` igual a `dynamodb.amazonaws.com`. Exclusões feitas por usuários não trazem essa marca, e o filtro as deixa de fora."
+      },
+      {
+        "key": "B",
+        "text": "Selecionar os registros cujo `eventName` seja `REMOVE`, pois apenas o processo de TTL grava esse tipo de evento no stream.",
+        "explanation": "Incorreta. `REMOVE` é o nome do evento de qualquer exclusão de item, inclusive as feitas com `DeleteItem`. O filtro arquivaria também as cotações apagadas pelos usuários, o que a auditoria proíbe."
+      },
+      {
+        "key": "C",
+        "text": "Selecionar os registros `REMOVE` em que o atributo de TTL presente em `OldImage` seja menor que o horário atual.",
+        "explanation": "Incorreta. O TTL remove os itens em até alguns dias depois da expiração. Nesse intervalo, um usuário pode excluir uma cotação já vencida, e a comparação de horário a trataria como exclusão feita pelo TTL."
+      },
+      {
+        "key": "D",
+        "text": "Selecionar os registros `REMOVE` cujo `ApproximateCreationDateTime` seja igual ao valor do atributo de TTL do item.",
+        "explanation": "Incorreta. `ApproximateCreationDateTime` é o momento aproximado em que a alteração foi gravada no stream. Como o TTL exclui o item algum tempo depois da expiração, esse horário não coincide com o atributo de TTL."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'somente os itens removidos pelo TTL' + 'excluídas pelos usuários' + 'não podem ser arquivadas' → filtrar por userIdentity do serviço DynamoDB",
+    "reference": "DynamoDB Streams and Time to Live — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/time-to-live-ttl-streams.html"
+  },
+  {
+    "id": "d1-061",
+    "domain": 1,
+    "skill": "1.1.2",
+    "topic": "Mensageria e eventos",
+    "type": "multiple",
+    "question": "Um fluxo Standard do AWS Step Functions precisa pausar até que o sistema antifraude de um parceiro, que leva de minutos a horas, devolva o veredito sobre o pedido. O serviço de integração com o parceiro roda na mesma conta e lê as solicitações de uma fila do Amazon SQS. A equipe não quer consultas periódicas dentro do fluxo. Quais ações implementam essa pausa? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Usar no estado `Task` o recurso `arn:aws:states:::sqs:sendMessage.waitForTaskToken` e enviar `$$.Task.Token` no corpo da mensagem.",
+        "explanation": "Correta. O sufixo `.waitForTaskToken` faz o Step Functions pausar a tarefa até receber o token de volta. O token é lido do objeto de contexto com `$$.Task.Token` e segue na mensagem para quem vai concluir o trabalho."
+      },
+      {
+        "key": "B",
+        "text": "Usar no estado `Task` a integração com o SQS no padrão Request Response e definir `TimeoutSeconds` com 24 horas.",
+        "explanation": "Incorreta. No padrão Request Response, o fluxo avança assim que o SQS confirma o recebimento da mensagem. `TimeoutSeconds` só limita a duração da tarefa: não faz o fluxo esperar o veredito do parceiro."
+      },
+      {
+        "key": "C",
+        "text": "Fazer o serviço de integração chamar `StartExecution` com o mesmo nome de execução quando o veredito do parceiro chegar.",
+        "explanation": "Incorreta. `StartExecution` inicia execuções da máquina de estado. A operação não entrega resultado a uma tarefa em espera nem retoma um fluxo pausado, então o pedido original continuaria parado."
+      },
+      {
+        "key": "D",
+        "text": "Fazer o serviço de integração chamar `SendTaskSuccess` ou `SendTaskFailure` com o token recebido quando o veredito chegar.",
+        "explanation": "Correta. A tarefa em espera só termina quando o token volta em uma chamada `SendTaskSuccess` ou `SendTaskFailure`. O serviço de integração devolve o veredito nessa chamada, e o fluxo segue para o próximo estado."
+      },
+      {
+        "key": "E",
+        "text": "Acrescentar um estado `Wait` seguido de um estado `Choice` que consulte o veredito em laço até que ele exista.",
+        "explanation": "Incorreta. O laço de `Wait` e `Choice` funciona, mas é a consulta periódica que a equipe descartou: gera transições de estado e chamadas ao parceiro mesmo quando ainda não há veredito."
+      }
+    ],
+    "correct": [
+      "A",
+      "D"
+    ],
+    "trigger": "'precisa pausar' + 'de minutos a horas' + 'não quer consultas periódicas' → waitForTaskToken + SendTaskSuccess ou SendTaskFailure",
+    "reference": "Discover service integration patterns in Step Functions — https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html"
+  },
+  {
+    "id": "d1-062",
+    "domain": 1,
+    "skill": "1.3.2",
+    "topic": "Armazenamento e cache",
+    "type": "single",
+    "question": "Um marketplace mantém o catálogo de 4 milhões de produtos em uma tabela do DynamoDB, lida pela chave do produto. A nova barra de busca precisa encontrar termos em qualquer posição do título e da descrição e ordenar os resultados por relevância, respondendo em milissegundos. A equipe quer manter o DynamoDB como fonte dos dados e não escrever código próprio de sincronização. Qual solução atende?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Executar `Scan` na tabela com uma `FilterExpression` que aplique `contains` aos atributos de título e descrição.",
+        "explanation": "Incorreta. O `Scan` lê a tabela inteira a cada busca, e o filtro só descarta itens depois da leitura. Com 4 milhões de produtos isso é lento e caro, e o resultado não vem ordenado por relevância."
+      },
+      {
+        "key": "B",
+        "text": "Indexar a tabela no Amazon OpenSearch Service pela integração zero-ETL e enviar as buscas da barra ao índice.",
+        "explanation": "Correta. O OpenSearch Service faz busca textual em vários campos e pontua cada resultado por relevância. A integração zero-ETL carrega a tabela e replica as alterações pelo DynamoDB Streams, sem código de sincronização."
+      },
+      {
+        "key": "C",
+        "text": "Criar um índice secundário global com a descrição como chave de classificação e consultar com `begins_with`.",
+        "explanation": "Incorreta. `begins_with` só encontra valores que começam pelo termo informado e exige a chave de partição do índice. Não há busca no meio do texto nem em dois atributos, e a ordem é a da chave, não a de relevância."
+      },
+      {
+        "key": "D",
+        "text": "Exportar a tabela para o Amazon S3 e consultar o título e a descrição no Amazon Athena com o operador `LIKE`.",
+        "explanation": "Incorreta. O Athena executa SQL sobre arquivos no S3 e serve para análises, com respostas que levam segundos. A exportação é uma cópia de um momento, e `LIKE` não classifica os resultados por relevância."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'em qualquer posição do título e da descrição' + 'ordenar os resultados por relevância' + 'não escrever código próprio de sincronização' → OpenSearch Service com integração zero-ETL",
+    "reference": "DynamoDB zero-ETL integration with Amazon OpenSearch Service — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/OpenSearchIngestionForDynamoDB.html · Searching data in Amazon OpenSearch Service — https://docs.aws.amazon.com/opensearch-service/latest/developerguide/searching.html"
+  },
+  {
+    "id": "d1-063",
+    "domain": 1,
+    "skill": "1.1.3",
+    "topic": "SDK e resiliência",
+    "type": "single",
+    "question": "Um serviço Java no Amazon ECS usa o AWS SDK for Java 2.x para ler itens do DynamoDB. Em raros momentos, uma chamada fica pendurada por dezenas de segundos e derruba o tempo de resposta da API. A equipe quer que cada tentativa seja abandonada após 500 ms, para que o SDK tente de novo, e que a operação inteira, somadas as tentativas, nunca passe de 2 segundos. Qual configuração do cliente atende?",
+    "options": [
+      {
+        "key": "A",
+        "text": "`apiCallTimeout` de 500 ms e `apiCallAttemptTimeout` de 2 segundos no `ClientOverrideConfiguration`.",
+        "explanation": "Incorreta. Os valores estão trocados. `apiCallTimeout` limita a operação inteira, então 500 ms encerraria a chamada antes de qualquer nova tentativa, e o tempo por tentativa precisa ser menor que o tempo total."
+      },
+      {
+        "key": "B",
+        "text": "`connectionTimeout` de 500 ms no cliente HTTP e estratégia de novas tentativas com no máximo 4 tentativas.",
+        "explanation": "Incorreta. `connectionTimeout` limita só o tempo para abrir a conexão com o endpoint. Uma resposta que demora depois de conectada continua sem limite, e nada restringe a duração total da operação."
+      },
+      {
+        "key": "C",
+        "text": "`apiCallTimeout` de 2 segundos no `ClientOverrideConfiguration`, sem definir tempo limite para cada tentativa.",
+        "explanation": "Incorreta. O limite total de 2 segundos passa a valer, mas uma única tentativa pendurada pode consumir esse tempo todo. Sem limite por tentativa, o SDK não a abandona aos 500 ms para tentar de novo."
+      },
+      {
+        "key": "D",
+        "text": "`apiCallAttemptTimeout` de 500 ms e `apiCallTimeout` de 2 segundos no `ClientOverrideConfiguration`.",
+        "explanation": "Correta. `apiCallAttemptTimeout` é o tempo máximo de uma tentativa: ao estourar, o SDK tenta de novo em vez de falhar a chamada. `apiCallTimeout` limita a operação inteira, incluídas as tentativas e as esperas entre elas."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'cada tentativa seja abandonada após 500 ms' + 'a operação inteira' + 'nunca passe de 2 segundos' → apiCallAttemptTimeout 500 ms + apiCallTimeout 2 s",
+    "reference": "Configure timeouts in AWS SDK for Java 2.x — https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/timeouts.html"
+  },
+  {
+    "id": "d1-064",
+    "domain": 1,
+    "skill": "1.1.10",
+    "topic": "IA no desenvolvimento",
+    "type": "multiple",
+    "question": "Uma aplicação chama a operação `Converse` do Amazon Bedrock e envia em `toolConfig` a definição da ferramenta `consultar_estoque`, implementada por uma função Python da própria aplicação. Quando o usuário pergunta pelo estoque de um produto, ele não recebe texto algum, e a resposta da API é a mostrada abaixo. O que o código precisa fazer para obter a resposta final do modelo? (Escolha DUAS.)",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"output\": {\n    \"message\": {\n      \"role\": \"assistant\",\n      \"content\": [\n        {\n          \"toolUse\": {\n            \"toolUseId\": \"tooluse_kZJMlvQmRJ6eAyJE5GIl7Q\",\n            \"name\": \"consultar_estoque\",\n            \"input\": { \"sku\": \"CAF-250\" }\n          }\n        }\n      ]\n    }\n  },\n  \"stopReason\": \"tool_use\"\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Repetir a mesma chamada `Converse` até `stopReason` ser `end_turn`, pois o Bedrock executa a ferramenta em segundo plano.",
+        "explanation": "Incorreta. Nesse modo de uso de ferramentas, o modelo não chama a ferramenta, e o Bedrock também não a executa. Repetir a chamada sem enviar o resultado só faz o modelo pedir a ferramenta outra vez."
+      },
+      {
+        "key": "B",
+        "text": "Executar na aplicação a função `consultar_estoque` com o `input` que veio no bloco `toolUse` da resposta.",
+        "explanation": "Correta. `stopReason` igual a `tool_use` indica que o modelo pediu uma ferramenta. Com a operação `Converse`, quem executa a ferramenta é o código da aplicação, usando o nome e o `input` informados no bloco `toolUse`."
+      },
+      {
+        "key": "C",
+        "text": "Aumentar `maxTokens` em `inferenceConfig`, pois a resposta foi cortada antes de o modelo gerar o texto final.",
+        "explanation": "Incorreta. Uma resposta cortada pelo limite de tokens viria com `stopReason` igual a `max_tokens`. Aqui o valor é `tool_use`: o modelo parou de propósito, à espera do resultado da ferramenta."
+      },
+      {
+        "key": "D",
+        "text": "Conceder `lambda:InvokeFunction` ao perfil da aplicação, para o Bedrock invocar a ferramenta definida em `toolConfig`.",
+        "explanation": "Incorreta. A ferramenta é uma função Python local, não uma função do Lambda, e a definição em `toolConfig` só descreve nome e parâmetros ao modelo. Não há chamada do Bedrock que dependa dessa permissão."
+      },
+      {
+        "key": "E",
+        "text": "Chamar `Converse` de novo com as mensagens anteriores e uma mensagem `user` com um bloco `toolResult` de mesmo `toolUseId`.",
+        "explanation": "Correta. O resultado volta ao modelo em uma mensagem de papel `user` com um bloco `toolResult`, que repete o `toolUseId` do pedido para o modelo associar os dois. Com isso o modelo gera o texto final."
+      }
+    ],
+    "correct": [
+      "B",
+      "E"
+    ],
+    "trigger": "'definição da ferramenta' + 'não recebe texto algum' + 'resposta final do modelo' → executar a ferramenta na aplicação + devolver toolResult em nova chamada Converse",
+    "reference": "Client-side tool use — https://docs.aws.amazon.com/bedrock/latest/userguide/tool-use-client-side.html"
+  },
+  {
+    "id": "d1-065",
+    "domain": 1,
+    "skill": "1.2.4",
+    "topic": "Lambda",
+    "type": "single",
+    "question": "A função do Lambda abaixo é acionada por notificações de evento do Amazon S3 quando um arquivo chega ao bucket. Ela funciona para `relatorio.pdf`, mas falha com `NoSuchKey` para um arquivo enviado com o nome `nota fiscal 0425.pdf`, e o log mostra que a chave recebida foi `nota+fiscal+0425.pdf`. O objeto existe no bucket com o nome original. Qual é a correção?",
+    "code": {
+      "lang": "python",
+      "text": "def handler(event, context):\n    rec = event[\"Records\"][0][\"s3\"]\n    bucket = rec[\"bucket\"][\"name\"]\n    key = rec[\"object\"][\"key\"]\n    obj = s3.get_object(Bucket=bucket, Key=key)\n    processar(obj[\"Body\"].read())"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Decodificar a chave com `urllib.parse.unquote_plus` antes do `get_object`, pois o evento do S3 traz a chave codificada em URL.",
+        "explanation": "Correta. Na mensagem de evento do S3, o nome da chave do objeto vem codificado em URL, e um espaço aparece como `+`. O `GetObject` espera o nome real, então a função precisa decodificar a chave antes de usá-la."
+      },
+      {
+        "key": "B",
+        "text": "Trocar cada espaço da chave por `%20` antes do `get_object`, pois a API do S3 exige que a chave chegue codificada em URL.",
+        "explanation": "Incorreta. O parâmetro `Key` recebe o nome literal do objeto, e o SDK cuida da codificação ao montar a requisição. Com `%20` no valor, o S3 procuraria um objeto cujo nome contém esses caracteres."
+      },
+      {
+        "key": "C",
+        "text": "Repetir o `get_object` com espera entre as tentativas, pois um objeto recém-gravado pode ainda não estar visível para leitura no bucket.",
+        "explanation": "Incorreta. O S3 oferece consistência forte de leitura após gravação: o objeto pode ser lido assim que o upload termina. Repetir a chamada com a mesma chave codificada daria sempre o mesmo erro."
+      },
+      {
+        "key": "D",
+        "text": "Adicionar `s3:ListBucket` ao perfil de execução, pois sem essa permissão o S3 responde `NoSuchKey` para chaves com espaço.",
+        "explanation": "Incorreta. Sem `s3:ListBucket`, o S3 responde 403 (acesso negado) quando o objeto pedido não existe. O erro 404 indica que a permissão já existe e que a chave enviada não corresponde a nenhum objeto."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'notificações de evento do Amazon S3' + 'a chave recebida foi' + 'com o nome original' → decodificar a chave codificada em URL",
+    "reference": "Event message structure — https://docs.aws.amazon.com/AmazonS3/latest/userguide/notification-content-structure.html"
+  },
+  {
+    "id": "d1-066",
+    "domain": 1,
+    "skill": "1.1.2",
+    "topic": "API Gateway e APIs",
+    "type": "multiple",
+    "question": "Um portal gera relatórios que levam alguns minutos para ficar prontos. Hoje o navegador consulta um endpoint de status a cada 2 segundos, o que gera milhares de chamadas inúteis. A equipe quer que o back-end avise o navegador no momento em que o relatório terminar, com serviços gerenciados e sem consultas repetidas. Quais ações implementam essa notificação? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Criar uma HTTP API com tempo limite de integração de 10 minutos e manter a requisição aberta até o relatório terminar.",
+        "explanation": "Incorreta. O tempo limite máximo de integração de uma HTTP API é de 30 segundos, sem possibilidade de aumento. Uma requisição não pode ficar aberta pelos minutos que o relatório leva."
+      },
+      {
+        "key": "B",
+        "text": "Criar uma WebSocket API no API Gateway e gravar o `connectionId` de cada usuário na integração da rota `$connect`.",
+        "explanation": "Correta. A WebSocket API mantém uma conexão de duas vias com o navegador. Guardar o ID da conexão em um banco, na rota `$connect`, permite que o back-end saiba depois para qual conexão enviar o aviso."
+      },
+      {
+        "key": "C",
+        "text": "Ativar o cache do estágio em uma REST API para o endpoint de status, com TTL de 2 segundos para as respostas.",
+        "explanation": "Incorreta. O cache reduz as chamadas que chegam ao back-end, mas o navegador continua consultando o endpoint a cada 2 segundos. O aviso segue dependendo de consultas repetidas, que a equipe quer eliminar."
+      },
+      {
+        "key": "D",
+        "text": "Ao terminar o relatório, enviar um POST à URL de callback `@connections` da API com o `connectionId` do usuário.",
+        "explanation": "Correta. O back-end envia mensagens a um cliente conectado com um POST assinado em `@connections/{connection_id}`, a operação `PostToConnection`. Assim o aviso sai do servidor no instante em que o relatório termina."
+      },
+      {
+        "key": "E",
+        "text": "Ao terminar o relatório, publicar em um tópico do SNS com uma assinatura HTTPS que aponte para o navegador do usuário.",
+        "explanation": "Incorreta. Uma assinatura HTTPS do SNS entrega a mensagem por POST a um endpoint acessível na rede, que precisa confirmar a assinatura. O navegador do usuário não é um servidor que receba esse tipo de requisição."
+      }
+    ],
+    "correct": [
+      "B",
+      "D"
+    ],
+    "trigger": "'o back-end avise o navegador' + 'sem consultas repetidas' → WebSocket API com connectionId gravado + POST em @connections",
+    "reference": "Use @connections commands in your backend service — https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-how-to-call-websocket-api-connections.html · Manage connected users and client apps: $connect and $disconnect routes — https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-route-keys-connect-disconnect.html"
+  },
+  {
+    "id": "d1-067",
+    "domain": 1,
+    "skill": "1.1.5",
+    "topic": "DynamoDB",
+    "type": "single",
+    "question": "Totens de atendimento geram senhas numeradas por agência. Hoje o código lê o atributo `ultimaSenha` com `GetItem`, soma 1 e grava o resultado com `PutItem`; no horário de pico, dois totens às vezes emitem a mesma senha. A equipe aceita pular um número quando houver nova tentativa, mas não aceita senha repetida, e quer obter o novo número em uma única chamada ao DynamoDB. O que a desenvolvedora deve usar?",
+    "options": [
+      {
+        "key": "A",
+        "text": "`GetItem` com `ConsistentRead` e, em seguida, `PutItem` com o valor lido mais 1.",
+        "explanation": "Incorreta. A leitura consistente devolve o valor mais recente, mas dois totens ainda podem ler o mesmo número antes de qualquer um gravar. O intervalo entre ler e gravar continua existindo, e são duas chamadas."
+      },
+      {
+        "key": "B",
+        "text": "`PutItem` com o valor lido mais 1 e `ReturnValues` igual a `ALL_NEW` para receber o número gravado.",
+        "explanation": "Incorreta. No `PutItem`, `ReturnValues` só aceita `NONE` e `ALL_OLD`. Além disso, a gravação continua dependendo de uma leitura anterior, que é justamente a origem das senhas repetidas."
+      },
+      {
+        "key": "C",
+        "text": "`UpdateItem` com a expressão `ADD ultimaSenha :um` e `ReturnValues` igual a `UPDATED_NEW`.",
+        "explanation": "Correta. O incremento com `UpdateItem` é um contador atômico: cada requisição soma 1 no servidor, sem leitura prévia e sem interferir nas outras gravações. `UPDATED_NEW` devolve o atributo já atualizado na mesma chamada."
+      },
+      {
+        "key": "D",
+        "text": "`UpdateItem` com a expressão `ADD ultimaSenha :um` e, em seguida, `GetItem` com `ConsistentRead`.",
+        "explanation": "Incorreta. O incremento fica atômico, mas a leitura vem em outra chamada. Se um segundo totem incrementar nesse intervalo, os dois leem o mesmo valor final e emitem a mesma senha."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'soma 1 e grava' + 'não aceita senha repetida' + 'em uma única chamada' → UpdateItem com ADD e ReturnValues UPDATED_NEW",
+    "reference": "UpdateItem — https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_UpdateItem.html · Working with items and attributes in DynamoDB — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/WorkingWithItems.html"
+  },
+  {
+    "id": "d1-068",
+    "domain": 1,
+    "skill": "1.1.1",
+    "topic": "Mensageria e eventos",
+    "type": "single",
+    "question": "Mensagens de pedidos chegam a uma fila do Amazon SQS. Só os pedidos com `tipo` igual a `internacional` devem iniciar uma máquina de estado do AWS Step Functions, já acrescidos dos dados do cliente devolvidos por uma função do Lambda de consulta. Hoje uma segunda função lê a fila, filtra, chama a consulta e executa `StartExecution`. A equipe quer eliminar esse código de integração e não pagar pelo processamento das mensagens descartadas. Qual solução atende?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Criar uma regra no barramento padrão do EventBridge com um padrão de evento para os pedidos e a máquina de estado como alvo.",
+        "explanation": "Incorreta. Uma regra avalia eventos publicados no barramento, e as mensagens da fila não chegam a ele sozinhas. Alguém teria de ler a fila e chamar `PutEvents`, e a regra não faz o enriquecimento com os dados do cliente."
+      },
+      {
+        "key": "B",
+        "text": "Criar um pipe no EventBridge Pipes com a fila como origem, um filtro, a consulta como enriquecimento e a máquina de estado como alvo.",
+        "explanation": "Correta. O EventBridge Pipes liga uma origem a um alvo, ponto a ponto, com filtro e enriquecimento opcionais, e reduz o código de integração. A cobrança incide apenas sobre os eventos que passam pelo filtro."
+      },
+      {
+        "key": "C",
+        "text": "Configurar na fila um mapeamento da origem de eventos com `FilterCriteria` e manter a função que consulta o cliente e chama `StartExecution`.",
+        "explanation": "Incorreta. O filtro do mapeamento evita invocações para os pedidos descartados, mas a função de integração permanece: é ela que chama a consulta e inicia a máquina de estado, o código que a equipe quer eliminar."
+      },
+      {
+        "key": "D",
+        "text": "Publicar os pedidos em um tópico do SNS com política de filtro por `tipo` e assinar a máquina de estado diretamente no tópico.",
+        "explanation": "Incorreta. O SNS entrega a protocolos como HTTP/S, e-mail, SMS, SQS e Lambda, e uma máquina de estado não é um tipo de assinatura. A troca ainda exigiria alterar os produtores e não enriquece a mensagem."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'chegam a uma fila' + 'eliminar esse código de integração' + 'não pagar pelo processamento das mensagens descartadas' → EventBridge Pipes com filtro e enriquecimento",
+    "reference": "Amazon EventBridge Pipes — https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes.html"
+  },
+  {
+    "id": "d1-069",
+    "domain": 1,
+    "skill": "1.1.7",
+    "topic": "Streaming de dados",
+    "type": "single",
+    "question": "Sensores publicam leituras em JSON em um stream do Kinesis Data Streams com `PutRecord`. A função do Lambda abaixo, ligada ao stream por um mapeamento da origem de eventos, falha em todos os registros com `json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)`. Os produtores foram conferidos e enviam JSON válido. Qual é a correção?",
+    "code": {
+      "lang": "python",
+      "text": "def handler(event, context):\n    for record in event[\"Records\"]:\n        leitura = json.loads(record[\"kinesis\"][\"data\"])\n        registrar(leitura[\"sensor\"], leitura[\"temperatura\"])"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Ler o conteúdo de `record[\"body\"]`, que é o campo em que o mapeamento entrega o payload de cada registro do stream.",
+        "explanation": "Incorreta. O campo `body` existe nos eventos do SQS. Em um evento do Kinesis, o payload fica em `kinesis.data`, e a troca apenas mudaria o erro para uma chave inexistente no registro."
+      },
+      {
+        "key": "B",
+        "text": "Descompactar `record[\"kinesis\"][\"data\"]` com gzip, pois o Kinesis entrega os registros comprimidos à função do Lambda.",
+        "explanation": "Incorreta. O Kinesis Data Streams não comprime os registros por conta própria. Dados em base64 e comprimidos com gzip são o formato das assinaturas do CloudWatch Logs, não o dos registros deste stream."
+      },
+      {
+        "key": "C",
+        "text": "Ativar `ReportBatchItemFailures` no mapeamento, para que o Lambda entregue cada registro do lote já convertido em objeto.",
+        "explanation": "Incorreta. `ReportBatchItemFailures` permite que a função informe quais registros do lote falharam, para o Lambda repetir a partir deles. A opção não altera o formato em que os dados chegam no evento."
+      },
+      {
+        "key": "D",
+        "text": "Decodificar `record[\"kinesis\"][\"data\"]` de base64 antes do `json.loads`, pois o evento traz esses dados codificados.",
+        "explanation": "Correta. No evento que o Lambda recebe do Kinesis, o campo `data` de cada registro vem codificado em base64. É preciso decodificá-lo para obter os bytes originais e só então desserializar o JSON."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'stream do Kinesis Data Streams' + 'falha em todos os registros' + 'enviam JSON válido' → decodificar o campo data de base64",
+    "reference": "Tutorial: Using Lambda with Kinesis Data Streams — https://docs.aws.amazon.com/lambda/latest/dg/with-kinesis-example.html"
+  },
+  {
+    "id": "d1-070",
+    "domain": 1,
+    "skill": "1.3.3",
+    "topic": "Armazenamento e cache",
+    "type": "single",
+    "question": "Uma aplicação lê e grava a tabela `Revisoes` do DynamoDB por meio de um cluster do DAX, sempre com leituras eventualmente consistentes. Depois de um `PutItem` que cria uma revisão, o `GetItem` dessa revisão pelo DAX já a devolve, mas a `Query` que lista as revisões do documento continua, por alguns minutos, devolvendo a lista sem a revisão nova. O que explica esse comportamento?",
+    "options": [
+      {
+        "key": "A",
+        "text": "O DAX guarda resultados de `Query` em um cache de consultas próprio, que gravações não invalidam e que só se renova com o TTL.",
+        "explanation": "Correta. O DAX tem dois caches distintos. Gravações atualizam o cache de itens, mas não invalidam nem alteram os conjuntos de resultados de `Query` e `Scan`: a lista só muda quando o TTL do cache de consultas expira."
+      },
+      {
+        "key": "B",
+        "text": "A replicação entre os nós do cluster do DAX é assíncrona e costuma levar alguns minutos para alcançar as réplicas de leitura.",
+        "explanation": "Incorreta. A replicação entre os nós é eventualmente consistente, mas normalmente termina em menos de um segundo. Ela não explica um atraso de minutos, ainda mais com o item já visível pelo `GetItem`."
+      },
+      {
+        "key": "C",
+        "text": "O `PutItem` feito pelo DAX fica retido no cluster e só é gravado na tabela do DynamoDB quando o TTL do cache de itens expira.",
+        "explanation": "Incorreta. O DAX é um cache write-through: a gravação é repassada ao DynamoDB de forma síncrona e, depois, refletida no cache de itens. O item já está na tabela quando o `PutItem` retorna."
+      },
+      {
+        "key": "D",
+        "text": "O DAX repassa toda `Query` diretamente à tabela, e a leitura eventualmente consistente do DynamoDB demora minutos para convergir.",
+        "explanation": "Incorreta. O DAX só repassa sem cache as leituras fortemente consistentes. As demais são atendidas pelo cache de consultas quando o resultado já está nele, e é esse resultado guardado que a aplicação recebe."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'cluster do DAX' + 'já a devolve' + 'continua, por alguns minutos, devolvendo a lista sem a revisão nova' → cache de consultas do DAX não é invalidado por gravações",
+    "reference": "DAX and DynamoDB consistency models — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html"
+  },
+  {
+    "id": "d1-071",
+    "domain": 1,
+    "skill": "1.1.5",
+    "topic": "SDK e resiliência",
+    "type": "single",
+    "question": "Uma função do Lambda valida arquivos de vídeo de vários gigabytes gravados no Amazon S3. A validação só precisa dos primeiros 512 bytes de cada arquivo, onde fica o cabeçalho do formato. Hoje a função baixa o objeto inteiro, o que estoura a memória e o tempo limite. Qual chamada lê apenas o trecho necessário?",
+    "options": [
+      {
+        "key": "A",
+        "text": "`HeadObject`, lendo os metadados do objeto devolvidos nos cabeçalhos da resposta.",
+        "explanation": "Incorreta. `HeadObject` devolve os metadados do objeto, como tamanho, ETag e tipo de conteúdo, sem nenhum byte do conteúdo. O cabeçalho do formato de vídeo faz parte do conteúdo do arquivo."
+      },
+      {
+        "key": "B",
+        "text": "`GetObject` com o parâmetro `Range` igual a `bytes=0-511`, lendo só esse intervalo.",
+        "explanation": "Correta. O parâmetro `Range` do `GetObject` baixa apenas o intervalo de bytes indicado. Com `bytes=0-511`, a função recebe os primeiros 512 bytes e não precisa trazer gigabytes para a memória."
+      },
+      {
+        "key": "C",
+        "text": "`GetObject` com o parâmetro `PartNumber` igual a 1, lendo só a primeira parte.",
+        "explanation": "Incorreta. `PartNumber` devolve uma parte inteira de um objeto enviado por upload multipart. A primeira parte pode ter de megabytes a gigabytes, muito além dos 512 bytes necessários."
+      },
+      {
+        "key": "D",
+        "text": "`GetObjectAttributes` com `ObjectAttributes` igual a `ObjectParts`, listando as partes.",
+        "explanation": "Incorreta. `GetObjectAttributes` recupera metadados do objeto sem devolver o objeto em si. `ObjectParts` lista as partes de um upload multipart e seus tamanhos, e não traz o conteúdo delas."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'primeiros 512 bytes' + 'baixa o objeto inteiro' + 'lê apenas o trecho necessário' → GetObject com Range bytes=0-511",
+    "reference": "GetObject — https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html"
+  },
+  {
+    "id": "d1-072",
+    "domain": 1,
+    "skill": "1.1.10",
+    "topic": "IA no desenvolvimento",
+    "type": "single",
+    "question": "Outra equipe implantou um agente de atendimento no Amazon Bedrock AgentCore Runtime e informou o ARN do runtime. Uma função do Lambda do portal precisa enviar a pergunta do cliente a esse agente e repassar a resposta em streaming, autenticando-se com o próprio perfil de execução. Qual chamada e qual permissão a desenvolvedora deve usar?",
+    "options": [
+      {
+        "key": "A",
+        "text": "`InvokeAgent` do cliente `bedrock-agent-runtime`, com `agentId` e `agentAliasId`, e a permissão `bedrock:InvokeAgent`.",
+        "explanation": "Incorreta. `InvokeAgent` chama agentes criados no Amazon Bedrock Agents (hoje Classic), identificados por ID e alias. Um agente hospedado no AgentCore Runtime é identificado pelo ARN do runtime e não é alcançado por essa operação."
+      },
+      {
+        "key": "B",
+        "text": "`ConverseStream` do cliente `bedrock-runtime`, com o ARN do runtime em `modelId`, e a permissão `bedrock:InvokeModelWithResponseStream`.",
+        "explanation": "Incorreta. `ConverseStream` envia mensagens a um modelo de base ou perfil de inferência e devolve a resposta em streaming. O campo `modelId` não aceita um runtime do AgentCore, e o agente da outra equipe não seria executado."
+      },
+      {
+        "key": "C",
+        "text": "`InvokeAgentRuntime` do cliente `bedrock-agentcore`, com `agentRuntimeArn`, e a permissão `bedrock-agentcore:InvokeAgentRuntime`.",
+        "explanation": "Correta. `InvokeAgentRuntime` envia a requisição ao endpoint do AgentCore Runtime identificado pelo ARN e devolve uma resposta em streaming. A chamada exige a permissão `bedrock-agentcore:InvokeAgentRuntime` no perfil que a faz."
+      },
+      {
+        "key": "D",
+        "text": "`InvokeInlineAgent` do cliente `bedrock-agent-runtime`, com as instruções do agente, e a permissão `bedrock:InvokeInlineAgent`.",
+        "explanation": "Incorreta. `InvokeInlineAgent` define e executa, na própria chamada, um agente do Amazon Bedrock Agents. Ela criaria outro agente a partir das instruções enviadas, em vez de acionar o que a outra equipe implantou."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'AgentCore Runtime' + 'ARN do runtime' + 'resposta em streaming' → InvokeAgentRuntime com bedrock-agentcore:InvokeAgentRuntime",
+    "reference": "Invoke an AgentCore Runtime agent — https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-invoke-agent.html"
+  }
+]

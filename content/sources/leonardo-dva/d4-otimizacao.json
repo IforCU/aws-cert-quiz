@@ -1,0 +1,1955 @@
+[
+  {
+    "id": "d4-001",
+    "domain": 4,
+    "skill": "4.1.1",
+    "topic": "Causa raiz e erros",
+    "type": "single",
+    "question": "Uma função do Lambda em Python monta o resumo do carrinho de compras de um cliente. Nos testes locais o resultado está correto, mas em produção, de forma intermitente, a resposta de um cliente traz itens que pertencem a requisições anteriores de outros clientes. Não há erros nos logs. Considerando o código abaixo, qual é a causa do defeito?",
+    "code": {
+      "lang": "python",
+      "text": "import boto3\n\ntable = boto3.resource(\"dynamodb\").Table(\"Carts\")\nitems = []\n\ndef handler(event, context):\n    resp = table.get_item(Key={\"cartId\": event[\"cartId\"]})\n    for product in resp[\"Item\"][\"products\"]:\n        items.append(product)\n    return {\"cartId\": event[\"cartId\"], \"items\": items}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "O recurso `table` é criado fora do handler e mantém em cache a resposta da primeira chamada a `get_item`.",
+        "explanation": "Incorreta. Criar clientes e recursos do SDK fora do handler é a prática recomendada para reaproveitar conexões entre invocações, e o SDK não guarda respostas em cache: cada `get_item` vai ao DynamoDB. O defeito está no estado mutável que o código acumula, não no recurso `table`."
+      },
+      {
+        "key": "B",
+        "text": "A chamada `get_item` usa leitura eventualmente consistente e pode devolver itens de outra chave de partição.",
+        "explanation": "Incorreta. A leitura eventualmente consistente pode devolver uma versão desatualizada do mesmo item, mas nunca dados de outra chave. Trocar para leitura fortemente consistente não impediria a mistura de itens de clientes diferentes vista em produção."
+      },
+      {
+        "key": "C",
+        "text": "A lista `items` é declarada fora do handler e sobrevive entre invocações que reutilizam o mesmo ambiente de execução.",
+        "explanation": "Correta. Objetos declarados fora do handler continuam inicializados enquanto o Lambda reutiliza o ambiente de execução (warm start). Como `items` nunca é esvaziada, cada invocação soma seus produtos aos das anteriores; nos testes locais cada execução começa do zero e o problema não aparece. Declarar a lista dentro do handler elimina o vazamento."
+      },
+      {
+        "key": "D",
+        "text": "O evento não é validado, e um `cartId` ausente faz o DynamoDB devolver o carrinho mais recente da tabela.",
+        "explanation": "Incorreta. Sem `cartId` o código lançaria `KeyError` (ou o DynamoDB rejeitaria a chave), o que geraria erro nos logs; o `GetItem` nunca escolhe outro item por conta própria. O enunciado diz que não há erros e que os itens extras vêm de requisições anteriores."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'de forma intermitente' + 'itens que pertencem a requisições anteriores' → variável global reaproveitada no ambiente de execução; declarar dentro do handler",
+    "reference": "Understanding the Lambda execution environment lifecycle — https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html"
+  },
+  {
+    "id": "d4-002",
+    "domain": 4,
+    "skill": "4.1.3",
+    "topic": "Logs e métricas",
+    "type": "single",
+    "question": "Uma API de checkout grava logs estruturados em JSON no CloudWatch Logs, um evento por requisição, no formato abaixo. Durante um incidente, a desenvolvedora precisa descobrir no CloudWatch Logs Insights quais são as 5 rotas com mais eventos de nível `ERROR` no período selecionado. Qual consulta devolve esse resultado?",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"timestamp\": \"2026-11-18T14:03:27.412Z\",\n  \"level\": \"ERROR\",\n  \"service\": \"checkout\",\n  \"route\": \"POST /orders\",\n  \"statusCode\": 502,\n  \"durationMs\": 1840,\n  \"requestId\": \"c7a1f0de-4b1e-4c57-9a55-0d6b8e2f3a11\"\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "`fields route, level | filter level = \"ERROR\" | sort @timestamp desc | limit 5`",
+        "explanation": "Incorreta. Sem `stats` não há agregação: a consulta lista os 5 eventos de erro mais recentes, que podem ser todos da mesma rota. Ela mostra ocorrências individuais, não o ranking de rotas pedido."
+      },
+      {
+        "key": "B",
+        "text": "`filter level = \"ERROR\" | stats count(*) as erros by route | sort erros desc | limit 5`",
+        "explanation": "Correta. O `filter` mantém só os eventos de erro, o `stats count(*) ... by route` conta esses eventos por rota, e `sort` com `limit`, depois do `stats`, deixam as 5 rotas com as maiores contagens. Os campos do JSON são descobertos automaticamente, então `level` e `route` podem ser usados direto."
+      },
+      {
+        "key": "C",
+        "text": "`stats count(*) as erros by route | filter level = \"ERROR\" | sort erros desc | limit 5`",
+        "explanation": "Incorreta. O `stats` vem antes do filtro e conta eventos de todos os níveis. Depois da agregação só existem os campos `erros` e `route`; como `level` não está mais disponível, o `filter` não seleciona os erros e o resultado não responde à pergunta."
+      },
+      {
+        "key": "D",
+        "text": "`filter level = \"ERROR\" | stats count(*) as erros by bin(5m) | sort erros desc | limit 5`",
+        "explanation": "Incorreta. Agrupar por `bin(5m)` conta os erros por janela de tempo. A consulta devolve os 5 intervalos de cinco minutos com mais erros, útil para ver quando o incidente piorou, mas não diz quais rotas falham mais."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'5 rotas com mais eventos de nível' → filter primeiro, depois stats count(*) by route, sort desc e limit 5",
+    "reference": "Sample queries — https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_QuerySyntax-examples.html"
+  },
+  {
+    "id": "d4-003",
+    "domain": 4,
+    "skill": "4.2.4",
+    "topic": "Tracing",
+    "type": "single",
+    "question": "Uma equipe vai colocar em produção um novo microsserviço Java no Amazon ECS e quer ver rastreamentos ponta a ponta no AWS X-Ray, incluindo as chamadas ao DynamoDB e a APIs HTTP externas. Os requisitos são alterar o mínimo possível do código e seguir a recomendação atual da AWS para novas instrumentações, evitando bibliotecas que só recebem correções de segurança. Qual abordagem atende a esses requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Adicionar o X-Ray SDK for Java ao código e executar o daemon do X-Ray como contêiner sidecar na tarefa.",
+        "explanation": "Incorreta. O X-Ray SDK e o daemon funcionam, mas entraram em modo de manutenção em 25 de fevereiro de 2026 e passaram a receber apenas correções de segurança; a AWS recomenda migrar para o OpenTelemetry. Isso contraria o requisito de seguir a recomendação atual para um serviço novo."
+      },
+      {
+        "key": "B",
+        "text": "Chamar a API `PutTraceSegments` do X-Ray no código, montando o documento de segmento a cada requisição.",
+        "explanation": "Incorreta. `PutTraceSegments` envia documentos de segmento direto ao X-Ray, mas obriga a equipe a montar segmentos, subsegmentos e propagação de contexto à mão. É a opção com mais código, o oposto do requisito de alterar o mínimo possível."
+      },
+      {
+        "key": "C",
+        "text": "Ativar eventos de dados do CloudTrail e reconstruir o caminho das requisições pelas chamadas registradas.",
+        "explanation": "Incorreta. O CloudTrail registra chamadas às APIs da AWS para auditoria; ele não mede a latência de cada trecho de uma requisição nem enxerga chamadas a APIs HTTP externas. Não gera traces no X-Ray."
+      },
+      {
+        "key": "D",
+        "text": "Usar o agente de autoinstrumentação do AWS Distro for OpenTelemetry para Java e enviar os traces ao X-Ray.",
+        "explanation": "Correta. O AWS Distro for OpenTelemetry (ADOT) é a distribuição do OpenTelemetry mantida pela AWS e tem agente de autoinstrumentação para Java, que captura requisições recebidas e chamadas a jusante sem mudar o código da aplicação. Os traces chegam ao X-Ray por um coletor (ADOT Collector ou agente do CloudWatch), e o OpenTelemetry é o caminho que a AWS recomenda hoje."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'alterar o mínimo possível do código' + 'recomendação atual da AWS para novas instrumentações' → autoinstrumentação com AWS Distro for OpenTelemetry (ADOT)",
+    "reference": "Instrumenting your application for AWS X-Ray — https://docs.aws.amazon.com/xray/latest/devguide/xray-instrumenting-your-app.html"
+  },
+  {
+    "id": "d4-004",
+    "domain": 4,
+    "skill": "4.2.5",
+    "topic": "Alarmes e health checks",
+    "type": "single",
+    "question": "Um serviço Java roda no Amazon EKS com o trecho de manifesto abaixo. Na inicialização, a aplicação carrega um cache e leva um tempo imprevisível, entre 30 segundos e 3 minutos, para começar a responder em `/healthz`. Os pods estão sendo reiniciados em loop antes de terminar de subir. A equipe quer que os pods concluam a inicialização e que, depois disso, um contêiner travado continue sendo reiniciado em cerca de 30 segundos. Qual alteração atende a esses requisitos?",
+    "code": {
+      "lang": "yaml",
+      "text": "containers:\n  - name: catalog\n    image: 111122223333.dkr.ecr.sa-east-1.amazonaws.com/catalog:1.8.0\n    ports:\n      - containerPort: 8080\n    livenessProbe:\n      httpGet:\n        path: /healthz\n        port: 8080\n      periodSeconds: 10\n      failureThreshold: 3\n    readinessProbe:\n      httpGet:\n        path: /healthz\n        port: 8080\n      periodSeconds: 5"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Remover a `livenessProbe` e manter apenas a `readinessProbe`, que já verifica `/healthz` a cada 5 segundos.",
+        "explanation": "Incorreta. Sem a liveness probe os reinícios param, mas uma falha de readiness só tira o pod dos endpoints do Service; o kubelet não reinicia o contêiner. Um processo travado ficaria parado indefinidamente, o que viola o segundo requisito."
+      },
+      {
+        "key": "B",
+        "text": "Aumentar o `failureThreshold` da `livenessProbe` para 30, mantendo o `periodSeconds` em 10 segundos.",
+        "explanation": "Incorreta. Tolerar 30 falhas dá cerca de 5 minutos para a aplicação subir, mas o mesmo limite vale depois da inicialização: um contêiner travado levaria perto de 5 minutos para ser reiniciado, em vez dos cerca de 30 segundos exigidos."
+      },
+      {
+        "key": "C",
+        "text": "Adicionar uma `startupProbe` em `/healthz` com `periodSeconds: 10` e `failureThreshold: 30` ao contêiner.",
+        "explanation": "Correta. Enquanto a startup probe não tem sucesso, as probes de liveness e readiness ficam desativadas; com 30 tentativas a cada 10 segundos a aplicação tem até 5 minutos para subir. Depois do primeiro sucesso, a liveness probe volta a valer com seus 3 × 10 segundos, e um contêiner travado é reiniciado rapidamente. É o recurso indicado quando o tempo de inicialização é imprevisível."
+      },
+      {
+        "key": "D",
+        "text": "Aumentar o `timeoutSeconds` da `livenessProbe` para 30 segundos, mantendo o `failureThreshold` em 3.",
+        "explanation": "Incorreta. `timeoutSeconds` é quanto cada tentativa espera por uma resposta. Mesmo que cada tentativa espere 30 segundos, três falhas seguidas ainda reiniciam o contêiner antes dos 3 minutos que a inicialização pode levar; além disso, um timeout maior atrasa a detecção de travamentos depois da subida."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'tempo imprevisível' + 'reiniciados em loop antes de terminar de subir' → startupProbe (adia liveness e readiness até a aplicação subir)",
+    "reference": "Running highly-available applications (Amazon EKS best practices) — https://docs.aws.amazon.com/eks/latest/best-practices/application.html"
+  },
+  {
+    "id": "d4-005",
+    "domain": 4,
+    "skill": "4.3.1",
+    "topic": "Concorrência e performance",
+    "type": "single",
+    "question": "Uma função do Lambda atende uma API REST do API Gateway. Para eliminar cold starts, a equipe publicou a versão 7, apontou o alias `prod` para ela e configurou 50 unidades de simultaneidade provisionada nesse alias. Mesmo assim, os traces continuam mostrando inicializações a frio com tráfego baixo, e a métrica `ProvisionedConcurrentExecutions` do alias não registra dados. A integração do API Gateway usa o ARN da função sem qualificador. Qual é a causa mais provável?",
+    "options": [
+      {
+        "key": "A",
+        "text": "A simultaneidade provisionada só entra em uso depois que a função atinge o limite de simultaneidade reservada.",
+        "explanation": "Incorreta. Os ambientes provisionados ficam prontos e atendem primeiro as invocações da versão ou do alias configurado; o excedente é que vai para ambientes sob demanda. A simultaneidade reservada apenas define o teto e o piso da função e não é pré-requisito para usar a provisionada."
+      },
+      {
+        "key": "B",
+        "text": "O API Gateway invoca a função de forma assíncrona, e invocações assíncronas não usam ambientes provisionados.",
+        "explanation": "Incorreta. A integração do API Gateway com o Lambda é síncrona por padrão, e a simultaneidade provisionada vale para qualquer invocação que chegue à versão ou ao alias configurado. O tipo de invocação não explica a métrica sem dados."
+      },
+      {
+        "key": "C",
+        "text": "O alias precisa de uma política do Application Auto Scaling para que os 50 ambientes provisionados sejam ativados.",
+        "explanation": "Incorreta. O Application Auto Scaling é opcional e serve para variar a quantidade provisionada por agenda ou por utilização. Um valor fixo configurado no alias já é alocado sem nenhuma política de escalabilidade."
+      },
+      {
+        "key": "D",
+        "text": "As invocações chegam à versão `$LATEST`, que não usa os ambientes provisionados configurados no alias `prod`.",
+        "explanation": "Correta. A simultaneidade provisionada é aplicada a uma versão publicada ou a um alias, nunca à `$LATEST`. Um ARN sem qualificador invoca a `$LATEST`, então as requisições usam ambientes sob demanda (com cold start) e o alias não emite `ProvisionedConcurrentExecutions`. Basta apontar a integração para o ARN do alias `prod`."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'simultaneidade provisionada nesse alias' + 'ARN da função sem qualificador' → invocações vão para $LATEST; apontar a integração para o ARN do alias",
+    "reference": "Configuring provisioned concurrency for an Event Function — https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html"
+  },
+  {
+    "id": "d4-006",
+    "domain": 4,
+    "skill": "4.3.3",
+    "topic": "Cache e mensageria",
+    "type": "multiple",
+    "question": "Um serviço em instâncias do Amazon EC2 consome uma fila padrão do Amazon SQS. A fatura mostra um volume alto de requisições, e a métrica `NumberOfEmptyReceives` é elevada: os consumidores chamam `ReceiveMessage` em laço, sem informar tempo de espera, pedem uma mensagem por chamada e apagam cada mensagem com uma chamada `DeleteMessage` separada. A equipe quer reduzir o número de requisições à API sem perder mensagens. Quais ações atendem a esse objetivo? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Definir `ReceiveMessageWaitTimeSeconds` da fila como 20 para que as chamadas usem long polling.",
+        "explanation": "Correta. Com tempo de espera maior que zero, o `ReceiveMessage` aguarda até chegar uma mensagem (no máximo 20 segundos) em vez de responder vazio na hora. Isso reduz as respostas vazias, que são cobradas como qualquer requisição, sem mudar a entrega das mensagens."
+      },
+      {
+        "key": "B",
+        "text": "Reduzir o `VisibilityTimeout` da fila para que as mensagens voltem a ficar visíveis mais cedo.",
+        "explanation": "Incorreta. O visibility timeout é o tempo em que uma mensagem recebida fica oculta para outros consumidores. Encurtá-lo faz mensagens ainda em processamento reaparecerem e serem recebidas de novo, o que aumenta as requisições e o trabalho duplicado."
+      },
+      {
+        "key": "C",
+        "text": "Pedir até 10 mensagens por `ReceiveMessage` e apagá-las com uma chamada `DeleteMessageBatch`.",
+        "explanation": "Correta. As ações em lote do SQS tratam até 10 mensagens em uma única requisição. Receber em lotes e apagar com `DeleteMessageBatch` troca até 20 chamadas individuais por 2, reduzindo custo e melhorando a vazão."
+      },
+      {
+        "key": "D",
+        "text": "Trocar a fila padrão por uma fila FIFO para que cada mensagem seja processada exatamente uma vez.",
+        "explanation": "Incorreta. Filas FIFO tratam de ordenação e de eliminação de duplicatas. O laço de `ReceiveMessage` sem espera continuaria gerando o mesmo número de respostas vazias, e a troca ainda exigiria criar outra fila e alterar produtores e consumidores."
+      },
+      {
+        "key": "E",
+        "text": "Configurar `DelaySeconds` na fila para atrasar em alguns segundos a entrega de cada mensagem nova.",
+        "explanation": "Incorreta. Uma fila com atraso só adia o momento em que mensagens novas ficam disponíveis. Os consumidores continuariam consultando a fila sem espera, com ainda mais respostas vazias durante o atraso."
+      }
+    ],
+    "correct": [
+      "A",
+      "C"
+    ],
+    "trigger": "'NumberOfEmptyReceives' + 'uma mensagem por chamada' + 'reduzir o número de requisições' → long polling (espera de até 20 s) e ações em lote (até 10 mensagens)",
+    "reference": "Amazon SQS short and long polling — https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html · Increasing throughput using horizontal scaling and action batching with Amazon SQS — https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-throughput-horizontal-scaling-and-batching.html"
+  },
+  {
+    "id": "d4-007",
+    "domain": 4,
+    "skill": "4.1.4",
+    "topic": "Causa raiz e erros",
+    "type": "single",
+    "question": "Um pipeline empacota uma função do Lambda, envia o arquivo .zip para o bucket de artefatos `acme-artifacts` e chama `UpdateFunctionCode` apontando para esse objeto. A implantação da função que fica na região `sa-east-1` falha com a saída abaixo, embora o perfil do pipeline tenha permissão de leitura no bucket e a mesma etapa funcione para as funções de `us-east-2`. O que corrige a falha?",
+    "code": {
+      "lang": "log",
+      "text": "Error occurred while GetObject. S3 Error Code: PermanentRedirect.\nS3 Error Message: The bucket is in this region: us-east-2.\nPlease use this region to retry the request"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Repetir a chamada `UpdateFunctionCode` informando `us-east-2`, a região indicada na mensagem de erro.",
+        "explanation": "Incorreta. A região da chamada define onde o Lambda procura a função. Em `us-east-2` a chamada atualizaria (ou não encontraria) uma função daquela região, e a função de `sa-east-1` continuaria com o código antigo."
+      },
+      {
+        "key": "B",
+        "text": "Enviar o pacote para um bucket de artefatos criado em `sa-east-1` e usar esse bucket na chamada.",
+        "explanation": "Correta. Quando o pacote de implantação vem do S3, o bucket precisa estar na mesma região da função; o `PermanentRedirect` mostra que o bucket está em `us-east-2`, por isso só as funções daquela região funcionam. A orientação é manter um bucket de artefatos em cada região onde há funções."
+      },
+      {
+        "key": "C",
+        "text": "Acrescentar `s3:GetObject` à política do bucket para o principal de serviço `lambda.amazonaws.com`.",
+        "explanation": "Incorreta. Falta de permissão apareceria como acesso negado, e não como `PermanentRedirect`. O enunciado informa que a leitura do bucket já funciona para as funções de `us-east-2`; o problema é a região do bucket."
+      },
+      {
+        "key": "D",
+        "text": "Ativar o S3 Transfer Acceleration no bucket para que o Lambda consiga ler o objeto de outra região.",
+        "explanation": "Incorreta. O Transfer Acceleration acelera transferências de clientes distantes até o bucket por pontos de presença. Ele não muda a região do bucket nem remove a exigência de o pacote estar na mesma região da função."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'embora o perfil do pipeline tenha permissão de leitura' + 'a mesma etapa funcione para as funções de' outra região → PermanentRedirect: o bucket do pacote precisa estar na mesma região da função",
+    "reference": "Troubleshoot deployment issues in Lambda — https://docs.aws.amazon.com/lambda/latest/dg/troubleshooting-deployment.html"
+  },
+  {
+    "id": "d4-008",
+    "domain": 4,
+    "skill": "4.2.2",
+    "topic": "Logs e métricas",
+    "type": "single",
+    "question": "Uma função do Lambda publica métricas personalizadas gravando no log, a cada pedido processado, o documento em embedded metric format (EMF) abaixo. Um mês depois, a conta mostra dezenas de milhares de métricas personalizadas no namespace `Checkout`, e o custo do CloudWatch disparou. A equipe ainda precisa localizar nos logs o pedido de cada medição. Qual alteração resolve o problema de custo mantendo essa capacidade?",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"_aws\": {\n    \"Timestamp\": 1795096800000,\n    \"CloudWatchMetrics\": [\n      {\n        \"Namespace\": \"Checkout\",\n        \"Dimensions\": [[\"Service\", \"OrderId\"]],\n        \"Metrics\": [{ \"Name\": \"ProcessingTime\", \"Unit\": \"Milliseconds\" }]\n      }\n    ]\n  },\n  \"Service\": \"payments\",\n  \"OrderId\": \"ord-7f3a91c2\",\n  \"ProcessingTime\": 184\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Remover `OrderId` de `Dimensions` e mantê-lo apenas como propriedade na raiz do documento.",
+        "explanation": "Correta. No EMF, cada combinação distinta de valores de dimensão vira uma métrica personalizada; com `OrderId` como dimensão, cada pedido cria uma métrica nova. Fora de `Dimensions`, o campo continua gravado no evento de log e pode ser pesquisado no CloudWatch Logs Insights, enquanto `ProcessingTime` passa a ser agregada só por `Service`."
+      },
+      {
+        "key": "B",
+        "text": "Trocar o EMF por chamadas `PutMetricData` usando as mesmas dimensões `Service` e `OrderId`.",
+        "explanation": "Incorreta. O custo vem da cardinalidade da dimensão, não da forma de envio: `PutMetricData` com `OrderId` criaria a mesma quantidade de métricas. A troca ainda acrescentaria uma chamada de API síncrona a cada pedido e tiraria o identificador do log."
+      },
+      {
+        "key": "C",
+        "text": "Separar as dimensões em dois conjuntos, `[[\"Service\"], [\"OrderId\"]]`, no mesmo documento.",
+        "explanation": "Incorreta. Cada conjunto de dimensões listado gera suas próprias métricas. O conjunto só com `OrderId` continuaria criando uma métrica por pedido, e o conjunto com `Service` seria apenas uma métrica a mais."
+      },
+      {
+        "key": "D",
+        "text": "Definir `StorageResolution` como 60 na definição da métrica `ProcessingTime` do documento.",
+        "explanation": "Incorreta. `StorageResolution` escolhe entre resolução padrão (60) e alta resolução (1), e 60 já é o valor padrão. A resolução não altera quantas métricas distintas são criadas, que é o que encarece a conta neste cenário."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'dezenas de milhares de métricas personalizadas' + 'localizar nos logs o pedido' → tirar o campo de alta cardinalidade de Dimensions e deixá-lo só como propriedade do log",
+    "reference": "Specification: Embedded metric format — https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Embedded_Metric_Format_Specification.html"
+  },
+  {
+    "id": "d4-009",
+    "domain": 4,
+    "skill": "4.2.3",
+    "topic": "Alarmes e health checks",
+    "type": "single",
+    "question": "Uma conta se aproxima com frequência de uma cota de serviço, e a equipe pede aumento dessa cota a cada poucos meses. O serviço publica o uso do recurso no namespace `AWS/Usage` do CloudWatch, integrado ao Service Quotas. A equipe quer ser notificada por um tópico do Amazon SNS quando o uso passar de 80% da cota em vigor, sem precisar editar o alarme a cada aumento de cota. Como o alarme do CloudWatch deve ser configurado?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Sobre a métrica de uso, com limite estático igual a 80% do valor que a cota tem hoje na conta.",
+        "explanation": "Incorreta. Um limite estático funciona até a cota mudar. Depois de cada aumento, o alarme dispararia cedo demais em relação à nova cota, e a equipe teria de recalcular e editar o valor, exatamente o que o requisito proíbe."
+      },
+      {
+        "key": "B",
+        "text": "Sobre a métrica de uso, com detecção de anomalias e uma banda de 2 desvios padrão em torno do esperado.",
+        "explanation": "Incorreta. A detecção de anomalias compara o uso com o padrão histórico esperado. Um crescimento gradual até a cota pode ficar dentro da banda sem disparar, e um pico fora da banda pode disparar longe dos 80%; ela não mede a distância até a cota."
+      },
+      {
+        "key": "C",
+        "text": "Sobre a expressão `m1/SERVICE_QUOTA(m1)*100` maior que 80, em que `m1` é a métrica de uso do recurso.",
+        "explanation": "Correta. A função de metric math `SERVICE_QUOTA` devolve a cota em vigor para a métrica de uso informada. A expressão calcula o uso como percentual da cota, e o alarme com limite 80 e ação para o tópico do SNS acompanha sozinho qualquer aumento de cota."
+      },
+      {
+        "key": "D",
+        "text": "Sobre a expressão `RATE(m1)` maior que 80, em que `m1` é a métrica de uso do recurso na conta.",
+        "explanation": "Incorreta. `RATE` devolve a taxa de variação da métrica por segundo, ou seja, a velocidade com que o uso sobe ou desce. Esse valor não tem relação com o percentual da cota já consumido."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'80% da cota em vigor' + 'sem precisar editar o alarme a cada aumento de cota' → metric math com SERVICE_QUOTA() sobre a métrica de uso",
+    "reference": "Visualizing your service quotas and setting alarms — https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Quotas-Visualize-Alarms.html"
+  },
+  {
+    "id": "d4-010",
+    "domain": 4,
+    "skill": "4.1.2",
+    "topic": "Causa raiz e erros",
+    "type": "single",
+    "question": "Os usuários de uma API REST do API Gateway com integração de proxy do Lambda reclamam de lentidão no método `GET /reports`. No CloudWatch, nas últimas 24 horas, o p99 da métrica `Latency` desse método foi de 2.900 ms e o p99 de `IntegrationLatency` foi de 2.850 ms; `4XXError` e `5XXError` ficaram próximos de zero. Onde a equipe deve concentrar a investigação?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Na sobrecarga do próprio API Gateway, como autorizadores e transformações, que responde pela maior parte da latência.",
+        "explanation": "Incorreta. `Latency` inclui a latência da integração mais a sobrecarga do API Gateway. A diferença entre as duas métricas é de cerca de 50 ms, então a sobrecarga do API Gateway é pequena neste caso; quase todo o tempo é gasto depois que a requisição é repassada ao back-end."
+      },
+      {
+        "key": "B",
+        "text": "No throttling do API Gateway, que retém as requisições acima do limite da conta antes de repassá-las à integração.",
+        "explanation": "Incorreta. O throttling do API Gateway não enfileira requisições: ele as rejeita com `429 Too Many Requests`, o que apareceria em `4XXError`. O enunciado mostra erros próximos de zero e latência alta dentro da integração."
+      },
+      {
+        "key": "C",
+        "text": "No back-end da integração: a função do Lambda e as dependências que ela chama respondem por quase toda a latência.",
+        "explanation": "Correta. `IntegrationLatency` mede o tempo entre o API Gateway repassar a requisição ao back-end e receber a resposta. Como ela responde por 2.850 dos 2.900 ms de `Latency`, o gargalo está na função e no que ela chama; os próximos passos são a duração da função e os traces das chamadas a jusante."
+      },
+      {
+        "key": "D",
+        "text": "Na rede entre os clientes e o endpoint, já que `Latency` inclui o tempo de trânsito da requisição até o API Gateway.",
+        "explanation": "Incorreta. `Latency` é medida do momento em que o API Gateway recebe a requisição até o momento em que devolve a resposta. O trânsito pela rede do cliente fica fora da métrica e não explicaria um valor alto de `IntegrationLatency`."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'Latency' 2.900 ms e 'IntegrationLatency' 2.850 ms → quase toda a latência está no back-end da integração (função e dependências)",
+    "reference": "Amazon API Gateway dimensions and metrics — https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-metrics-and-dimensions.html"
+  },
+  {
+    "id": "d4-011",
+    "domain": 4,
+    "skill": "4.1.5",
+    "topic": "Causa raiz e erros",
+    "type": "single",
+    "question": "Logo após um deploy, o alarme do CloudWatch sobre a métrica `Errors` de uma função do Lambda entrou em estado `ALARM`. A equipe de plantão é pequena e quer que uma ferramenta de IA generativa da AWS examine métricas, logs, eventos de implantação e mudanças registradas no CloudTrail relacionados ao alarme e proponha hipóteses de causa raiz, sem que alguém precise montar consultas à mão em vários consoles. O que a equipe deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Criar uma regra do CloudWatch Contributor Insights no grupo de logs da função para listar os maiores contribuidores.",
+        "explanation": "Incorreta. O Contributor Insights classifica os valores mais frequentes de um campo de log, conforme uma regra que a equipe precisa definir. Ele não correlaciona métricas, implantações e eventos do CloudTrail nem propõe hipóteses de causa raiz."
+      },
+      {
+        "key": "B",
+        "text": "Trocar o alarme por um alarme composto que combine os alarmes de `Errors`, `Throttles` e `Duration` da função.",
+        "explanation": "Incorreta. Um alarme composto combina o estado de outros alarmes para reduzir ruído nas notificações. Ele avisa que há um problema, mas não analisa a telemetria para explicar por que os erros começaram depois do deploy."
+      },
+      {
+        "key": "C",
+        "text": "Executar consultas do CloudWatch Logs Insights no grupo de logs da função, filtrando as mensagens com `ERROR`.",
+        "explanation": "Incorreta. O Logs Insights é útil para examinar os logs, mas exige que alguém escreva e refine as consultas e só cobre logs. O requisito é uma análise por IA que cruze métricas, logs, implantações e mudanças sem consultas manuais."
+      },
+      {
+        "key": "D",
+        "text": "Iniciar uma investigação do CloudWatch (CloudWatch investigations) a partir do alarme que entrou em estado `ALARM`.",
+        "explanation": "Correta. O CloudWatch investigations é um assistente de IA generativa que parte de um alarme, métrica ou consulta e varre a telemetria relacionada: métricas, logs, eventos de implantação, eventos de mudança do CloudTrail e traces do X-Ray. Ele apresenta observações e hipóteses de causa raiz em linguagem natural, poupando a correlação manual entre consoles."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'ferramenta de IA generativa da AWS' + 'proponha hipóteses de causa raiz' → CloudWatch investigations iniciado a partir do alarme",
+    "reference": "CloudWatch investigations — https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Investigations.html"
+  },
+  {
+    "id": "d4-012",
+    "domain": 4,
+    "skill": "4.2.1",
+    "topic": "Logs e métricas",
+    "type": "multiple",
+    "question": "Uma função do Lambda em Node.js registra eventos com `console.debug`, `console.info` e `console.error`, hoje gravados como texto simples no CloudWatch Logs. Em produção, as mensagens de depuração dominam o volume ingerido, e a equipe tem dificuldade para filtrar eventos por campo no CloudWatch Logs Insights. Ela quer logs estruturados e quer deixar de enviar mensagens abaixo de `WARN`, sem alterar o código da função. Quais configurações atendem a esses requisitos? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Definir `SystemLogLevel` como `DEBUG` na configuração de logging da função.",
+        "explanation": "Incorreta. `SystemLogLevel` controla os logs de sistema gerados pelo próprio Lambda (eventos de plataforma), não as mensagens do código. O nível `DEBUG` é o mais detalhado e aumentaria o volume, sem filtrar os logs da aplicação."
+      },
+      {
+        "key": "B",
+        "text": "Definir `LogFormat` como `JSON` na configuração de logging da função.",
+        "explanation": "Correta. Com o formato JSON, o Lambda grava as saídas dos métodos `console` do Node.js como objetos JSON com pares chave-valor, sem mudança no código, o que facilita filtrar por campo no Logs Insights. O formato JSON também é pré-requisito para a filtragem por nível de log."
+      },
+      {
+        "key": "C",
+        "text": "Reduzir a retenção do grupo de logs da função para 1 dia no CloudWatch Logs.",
+        "explanation": "Incorreta. A retenção define por quanto tempo os eventos ficam armazenados. As mensagens de depuração continuariam sendo enviadas e ingeridas, e os logs seguiriam em texto simples."
+      },
+      {
+        "key": "D",
+        "text": "Definir `ApplicationLogLevel` como `WARN` na configuração de logging da função.",
+        "explanation": "Correta. A filtragem por nível faz o Lambda enviar ao CloudWatch Logs apenas os logs da aplicação no nível escolhido e nos mais graves; com `WARN`, as saídas de nível `INFO` e `DEBUG` deixam de ser enviadas. Para os métodos `console` do Node.js isso funciona sem alterar o código, desde que o formato de log seja JSON."
+      },
+      {
+        "key": "E",
+        "text": "Criar um filtro de métrica no grupo de logs que conte as mensagens com `DEBUG`.",
+        "explanation": "Incorreta. Um filtro de métrica transforma ocorrências nos logs em pontos de uma métrica do CloudWatch. Ele age depois da ingestão: não impede o envio das mensagens de depuração nem estrutura os eventos."
+      }
+    ],
+    "correct": [
+      "B",
+      "D"
+    ],
+    "trigger": "'logs estruturados' + 'deixar de enviar mensagens abaixo de' WARN + 'sem alterar o código' → LogFormat JSON e ApplicationLogLevel WARN",
+    "reference": "Log-level filtering — https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs-log-level.html"
+  },
+  {
+    "id": "d4-013",
+    "domain": 4,
+    "skill": "4.2.4",
+    "topic": "Tracing",
+    "type": "multiple",
+    "question": "Uma plataforma multilocatário envia traces ao AWS X-Ray. Durante incidentes, a equipe de suporte precisa encontrar no console os traces de um cliente específico usando expressões de filtro pelo identificador `tenantId`. Os desenvolvedores também querem guardar em cada trace o objeto de resposta do provedor de pagamento, que tem campos aninhados, apenas para consulta ao abrir o trace, sem usá-lo em buscas. Como o código deve registrar esses dados? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Registrar o objeto de resposta do provedor como metadado no subsegmento da chamada.",
+        "explanation": "Correta. Metadados são pares chave-valor com valores de qualquer tipo, inclusive objetos e listas, e não são indexados. Servem para dados que devem ficar guardados no trace e ser vistos nos detalhes do segmento, mas que não serão usados para pesquisar traces."
+      },
+      {
+        "key": "B",
+        "text": "Registrar o identificador `tenantId` como metadado no segmento da requisição.",
+        "explanation": "Incorreta. Metadados não são indexados, portanto não podem ser usados em expressões de filtro. O suporte veria o `tenantId` só depois de abrir cada trace, sem conseguir localizar os traces de um cliente."
+      },
+      {
+        "key": "C",
+        "text": "Registrar o objeto de resposta do provedor como anotação no subsegmento da chamada.",
+        "explanation": "Incorreta. Anotações são pares chave-valor simples, indexados para busca, e o X-Ray indexa no máximo 50 anotações por trace. Um objeto com campos aninhados não cabe nesse formato, e indexá-lo não tem utilidade, já que ele não será usado em buscas."
+      },
+      {
+        "key": "D",
+        "text": "Registrar o identificador `tenantId` como anotação no segmento da requisição.",
+        "explanation": "Correta. Anotações são pares chave-valor simples que o X-Ray indexa para uso em expressões de filtro. Com `tenantId` como anotação, o suporte consegue agrupar e localizar no console os traces de um cliente específico."
+      },
+      {
+        "key": "E",
+        "text": "Criar uma regra de amostragem dedicada para tornar pesquisáveis os traces de cada cliente.",
+        "explanation": "Incorreta. Regras de amostragem decidem quais requisições são registradas e em que proporção. Elas não indexam dados nem criam campos pesquisáveis; sem a anotação, não há como filtrar por `tenantId`."
+      }
+    ],
+    "correct": [
+      "A",
+      "D"
+    ],
+    "trigger": "'expressões de filtro pelo identificador' → anotação (indexada); 'campos aninhados' + 'sem usá-lo em buscas' → metadado (não indexado)",
+    "reference": "AWS X-Ray concepts — https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html"
+  },
+  {
+    "id": "d4-014",
+    "domain": 4,
+    "skill": "4.2.5",
+    "topic": "Alarmes e health checks",
+    "type": "single",
+    "question": "Uma aplicação web roda em instâncias do Amazon EC2 de um grupo do Auto Scaling registrado em um target group de um Application Load Balancer. Às vezes o processo da aplicação trava: o ALB marca o destino como `unhealthy` e para de enviar tráfego, mas a instância segue em execução, passa nas verificações de status do EC2 e continua no grupo, reduzindo a capacidade útil. A equipe quer que essas instâncias sejam substituídas automaticamente, com o menor esforço operacional. O que deve ser feito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Reduzir o `UnhealthyThresholdCount` do target group para que o ALB detecte a falha em menos tentativas.",
+        "explanation": "Incorreta. Esse parâmetro define quantas verificações seguidas precisam falhar para o ALB considerar o destino não íntegro. Um valor menor acelera a detecção, mas o ALB apenas para de rotear; a instância travada continuaria no grupo sem ser substituída."
+      },
+      {
+        "key": "B",
+        "text": "Ativar as verificações de integridade do Elastic Load Balancing no grupo do Auto Scaling, além das do EC2.",
+        "explanation": "Correta. Por padrão, o Amazon EC2 Auto Scaling só substitui instâncias que falham nas verificações do EC2, e uma instância com o processo travado passa nelas. Com as verificações do Elastic Load Balancing ativadas no grupo, o Auto Scaling passa a substituir a instância que o load balancer reporta como não íntegra, sem automação adicional."
+      },
+      {
+        "key": "C",
+        "text": "Criar um alarme do CloudWatch em `UnHealthyHostCount` que notifique a equipe por um tópico do Amazon SNS.",
+        "explanation": "Incorreta. O alarme avisa que há destinos não íntegros, mas a troca da instância dependeria de alguém agir manualmente. O requisito é substituição automática com o menor esforço operacional."
+      },
+      {
+        "key": "D",
+        "text": "Criar uma verificação de integridade do Amazon Route 53 apontando para o nome DNS do load balancer.",
+        "explanation": "Incorreta. As verificações do Route 53 servem para decisões de roteamento de DNS, como failover entre endpoints. Elas avaliam o load balancer como um todo e não fazem o Auto Scaling substituir uma instância específica."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'passa nas verificações de status do EC2' + 'substituídas automaticamente' → ativar as verificações de integridade do ELB no grupo do Auto Scaling",
+    "reference": "Attach an Elastic Load Balancing load balancer to your Auto Scaling group — https://docs.aws.amazon.com/autoscaling/ec2/userguide/attach-load-balancer-asg.html"
+  },
+  {
+    "id": "d4-015",
+    "domain": 4,
+    "skill": "4.3.2",
+    "topic": "Concorrência e performance",
+    "type": "single",
+    "question": "Uma função do Lambda gera miniaturas de imagens, uma tarefa intensiva em CPU. Ela está configurada com 512 MB de memória, e as linhas `REPORT` dos logs mostram duração média de 9 segundos e `Max Memory Used` em torno de 190 MB. A equipe quer reduzir a duração de cada invocação sem alterar o código. Qual ação tem mais chance de atingir esse objetivo?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Aumentar a memória configurada da função, pois o Lambda aloca poder de CPU em proporção à memória.",
+        "explanation": "Correta. A configuração de memória também determina a CPU: o Lambda aloca poder de CPU em proporção à memória configurada. Em uma função limitada por CPU, mais memória significa mais capacidade de processamento e menor duração, mesmo que o uso de memória fique bem abaixo do configurado."
+      },
+      {
+        "key": "B",
+        "text": "Reduzir a memória para 256 MB, já que a função usa menos de 200 MB, liberando recursos para a execução.",
+        "explanation": "Incorreta. Reduzir a memória reduz na mesma proporção a CPU alocada. Para uma tarefa intensiva em CPU, a duração tenderia a aumentar, o oposto do objetivo, ainda que o pico de memória caiba em 256 MB."
+      },
+      {
+        "key": "C",
+        "text": "Configurar simultaneidade provisionada em um alias para manter ambientes de execução já inicializados.",
+        "explanation": "Incorreta. A simultaneidade provisionada elimina o tempo de inicialização do ambiente (cold start). Os 9 segundos são gastos processando a imagem dentro do handler, e esse tempo não muda com ambientes pré-inicializados."
+      },
+      {
+        "key": "D",
+        "text": "Aumentar o timeout configurado da função para dar mais tempo ao processamento de cada imagem.",
+        "explanation": "Incorreta. O timeout é só o limite máximo de execução antes de o Lambda encerrar a invocação. Aumentá-lo evita interrupções, mas não torna o processamento mais rápido."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'intensiva em CPU' + 'reduzir a duração de cada invocação sem alterar o código' → aumentar a memória (a CPU cresce na mesma proporção)",
+    "reference": "Configure Lambda Event Function memory — https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html"
+  },
+  {
+    "id": "d4-016",
+    "domain": 4,
+    "skill": "4.3.6",
+    "topic": "Concorrência e performance",
+    "type": "single",
+    "question": "Uma desenvolvedora usa o Kiro IDE para manter um serviço que já tem alarmes no CloudWatch e traces no Application Signals. Ela quer perguntar ao agente, em linguagem natural, quais operações concentram a latência em produção e receber sugestões de otimização baseadas nessa telemetria, sem sair do editor e com o mínimo de configuração. O que ela deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Criar um arquivo de steering que liste os alarmes do CloudWatch do serviço e as diretrizes de desempenho do time.",
+        "explanation": "Incorreta. Steering é contexto do projeto que orienta o comportamento do agente, como padrões e convenções. Listar os alarmes no arquivo não dá ao agente nenhuma ferramenta para consultar métricas e traces de produção, então as sugestões não se baseariam na telemetria."
+      },
+      {
+        "key": "B",
+        "text": "Criar um hook que dispare uma revisão de desempenho do código a cada alteração de arquivo feita pelo agente.",
+        "explanation": "Incorreta. Hooks automatizam ações do agente em eventos como alterações de arquivo. Uma revisão disparada assim olha apenas o código do repositório; sem acesso ao CloudWatch e ao Application Signals, o agente não sabe quais operações são lentas em produção."
+      },
+      {
+        "key": "C",
+        "text": "Instalar no Kiro o power AWS Observability, que reúne servidores MCP do CloudWatch e do Application Signals.",
+        "explanation": "Correta. O power AWS Observability empacota servidores MCP (entre eles os do CloudWatch e do CloudWatch Application Signals) e arquivos de steering de observabilidade, com instalação em um clique no Kiro. Com ele, o agente consulta alarmes, métricas, logs e traces em linguagem natural e analisa o desempenho por operação, apontando onde está a latência."
+      },
+      {
+        "key": "D",
+        "text": "Abrir uma Bugfix Spec descrevendo a lentidão vista no Application Signals para o agente analisar a causa no código.",
+        "explanation": "Incorreta. Uma Bugfix Spec estrutura a correção de um defeito em análise, design e tarefas a partir da exploração do código. Sozinha, ela não consulta a telemetria de produção: o agente teria só a descrição escrita pela desenvolvedora, e não os dados que mostram quais operações concentram a latência."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'Kiro IDE' + 'em linguagem natural' + 'baseadas nessa telemetria' → power AWS Observability (servidores MCP do CloudWatch e do Application Signals)",
+    "reference": "Accelerate troubleshooting with AWS Observability as a Kiro power — https://aws.amazon.com/blogs/mt/accelerate-troubleshooting-with-aws-observability-as-a-kiro-power/"
+  },
+  {
+    "id": "d4-017",
+    "domain": 4,
+    "skill": "4.3.4",
+    "topic": "Cache e mensageria",
+    "type": "single",
+    "question": "Um catálogo de produtos é servido por uma distribuição do Amazon CloudFront na frente de uma API. As respostas de `GET /products` variam apenas conforme o parâmetro de query string `category`, mas a política de cache atual inclui na chave de cache todos os cookies, todas as query strings e os cabeçalhos `User-Agent` e `Referer`, e a taxa de acertos de cache está em 4%. A origem ainda precisa receber o cabeçalho `User-Agent` para fins de análise. Qual alteração aumenta a taxa de acertos sem tirar esse cabeçalho da origem?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Aumentar o TTL mínimo da política de cache atual para manter cada objeto por mais tempo nos pontos de presença.",
+        "explanation": "Incorreta. O TTL controla por quanto tempo um objeto fica em cache, mas a chave continuaria incluindo cabeçalhos e cookies que variam a cada usuário. Cada variação seguiria gerando uma cópia separada com poucos acertos."
+      },
+      {
+        "key": "B",
+        "text": "Incluir apenas `category` na chave de cache e encaminhar `User-Agent` com uma política de requisição de origem.",
+        "explanation": "Correta. Manter na chave de cache apenas os valores que mudam a resposta aumenta a taxa de acertos, pois requisições com cabeçalhos e cookies diferentes passam a compartilhar o mesmo objeto. A política de requisição de origem envia `User-Agent` à origem sem incluí-lo na chave de cache."
+      },
+      {
+        "key": "C",
+        "text": "Ativar o Origin Shield na distribuição para concentrar as requisições em uma camada regional adicional de cache.",
+        "explanation": "Incorreta. O Origin Shield acrescenta uma camada de cache que reduz a carga na origem, mas usa a mesma chave de cache. Com a chave fragmentada por cabeçalhos e cookies, as requisições continuariam sem coincidir com os objetos armazenados."
+      },
+      {
+        "key": "D",
+        "text": "Aplicar a política gerenciada `CachingDisabled` ao comportamento e deixar a origem responder a cada requisição.",
+        "explanation": "Incorreta. `CachingDisabled` desativa o cache para o comportamento. Todas as requisições iriam à origem, levando a taxa de acertos a zero em vez de aumentá-la."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'variam apenas conforme o parâmetro de query string' + 'taxa de acertos de cache está em 4%' → chave de cache mínima; o cabeçalho segue por política de requisição de origem",
+    "reference": "Understand the cache key — https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/understanding-the-cache-key.html"
+  },
+  {
+    "id": "d4-018",
+    "domain": 4,
+    "skill": "4.3.5",
+    "topic": "Cache e mensageria",
+    "type": "single",
+    "question": "Um tópico do Amazon SNS distribui eventos de pedido para duas filas do Amazon SQS, cada uma consumida por uma função do Lambda. Os clientes reclamam de atraso apenas nas notificações de envio. Na última hora, a fila de envio mostrou `ApproximateAgeOfOldestMessage` crescendo até 40 minutos. A função consumidora, com simultaneidade reservada de 10, teve `Errors` em zero, `Duration` estável em 800 ms, `ConcurrentExecutions` constante em 10 e `Throttles` acima de zero, e cada invocação já recebe lotes cheios. Qual é o gargalo, e o que o resolve?",
+    "options": [
+      {
+        "key": "A",
+        "text": "A fila retém as mensagens por tempo demais; reduzir o `MessageRetentionPeriod` diminui a idade das mensagens.",
+        "explanation": "Incorreta. O período de retenção define quando o SQS descarta mensagens não consumidas. Reduzi-lo faria pedidos atrasados serem apagados sem processamento; a idade cairia por perda de mensagens, não porque o consumo ficou mais rápido."
+      },
+      {
+        "key": "B",
+        "text": "O visibility timeout da fila é curto; aumentá-lo evita que as mensagens sejam recebidas e processadas de novo.",
+        "explanation": "Incorreta. Reprocessamento por visibility timeout curto apareceria com invocações demoradas ou com falhas, e aqui `Duration` é estável em 800 ms e `Errors` está em zero. Aumentar o timeout não cria capacidade de consumo."
+      },
+      {
+        "key": "C",
+        "text": "O tópico do SNS atrasa a entrega à fila; configurar uma política de repetição de entrega acelera a distribuição.",
+        "explanation": "Incorreta. `ApproximateAgeOfOldestMessage` mede mensagens que já estão na fila aguardando processamento, portanto o SNS já as entregou. A outra fila, alimentada pelo mesmo tópico, não apresenta atraso."
+      },
+      {
+        "key": "D",
+        "text": "A simultaneidade reservada de 10 limita o consumo; aumentar esse valor permite processar mais lotes em paralelo.",
+        "explanation": "Correta. `ConcurrentExecutions` parado em 10 com `Throttles` acima de zero mostra que a função atingiu o limite de simultaneidade reservada e que o Lambda está limitando novas invocações. Como a duração é estável e não há erros, falta paralelismo: elevar a simultaneidade reservada deixa o consumidor acompanhar a chegada de mensagens."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'ApproximateAgeOfOldestMessage' crescendo + 'ConcurrentExecutions' constante em 10 + 'Throttles' acima de zero → simultaneidade reservada é o gargalo; aumentar o limite",
+    "reference": "Types of metrics for Lambda Event Functions — https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-types.html"
+  },
+  {
+    "id": "d4-019",
+    "domain": 4,
+    "skill": "4.1.4",
+    "topic": "Causa raiz e erros",
+    "type": "single",
+    "question": "Uma equipe usa o AWS CodeDeploy para implantar uma aplicação em instâncias do Amazon EC2. A equipe corrigiu o script de parada na revisão nova e confirmou que o pacote no Amazon S3 contém a versão corrigida, mas toda implantação continua falhando antes de baixar o pacote, como mostra o diagnóstico abaixo. Qual é a causa e o que destrava a implantação?",
+    "code": {
+      "lang": "log",
+      "text": "DeploymentId: d-4KQ7XJ2PL    Status: Failed\nInstance:     i-0a1b2c3d4e5f67890\n\nLifecycleEvent     Status\nApplicationStop    Failed\nDownloadBundle     Skipped\nBeforeInstall      Skipped\nInstall            Skipped\n\nerrorCode:  ScriptFailed\nscriptName: scripts/stop_app.sh\nmessage:    Script at specified location: scripts/stop_app.sh\n            run as user root failed with exit code 127\nlogTail:    scripts/stop_app.sh: line 4: systemctll: command not found"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "O perfil de instância não consegue ler a revisão no bucket; adicionar a permissão `s3:GetObject` ao perfil.",
+        "explanation": "Incorreta. Sem `s3:GetObject`, a falha apareceria no evento `DownloadBundle`, que aqui nem chegou a rodar (`Skipped`). O erro é `ScriptFailed` em um script que o agente já tinha na instância, com `command not found` no log."
+      },
+      {
+        "key": "B",
+        "text": "O script passou do tempo limite do hook; aumentar o `timeout` do `ApplicationStop` no AppSpec da revisão nova.",
+        "explanation": "Incorreta. Tempo esgotado gera o código `ScriptTimedOut`; aqui o código é `ScriptFailed`, com saída 127 por comando inexistente. Além disso, o AppSpec da revisão nova não é o usado no `ApplicationStop`, então mudar o `timeout` nele não teria efeito."
+      },
+      {
+        "key": "C",
+        "text": "O `ApplicationStop` usa o script da revisão anterior; implantar com `--ignore-application-stop-failures`.",
+        "explanation": "Correta. O `ApplicationStop` acontece antes do download e usa o AppSpec e os scripts da última revisão implantada com sucesso, que ainda tem o erro de digitação. Corrigir a revisão nova não muda isso. Criar a implantação com `--ignore-application-stop-failures` deixa o evento falhar sem derrubar a implantação, e a revisão corrigida passa a ser a referência das próximas."
+      },
+      {
+        "key": "D",
+        "text": "Um arquivo da revisão já existe no destino da instância; implantar com `--file-exists-behavior OVERWRITE`.",
+        "explanation": "Incorreta. `--file-exists-behavior` trata o erro de arquivo já existente no local de destino, que ocorre no evento `Install` e traz outra mensagem. Aqui a implantação parou no `ApplicationStop`, por falha de script, antes de qualquer cópia de arquivo."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'corrigiu o script de parada na revisão nova' + 'antes de baixar o pacote' → ApplicationStop usa o script da revisão anterior; ignorar a falha desse evento na implantação",
+    "reference": "Troubleshoot EC2/On-Premises deployment issues — https://docs.aws.amazon.com/codedeploy/latest/userguide/troubleshooting-deployments.html"
+  },
+  {
+    "id": "d4-020",
+    "domain": 4,
+    "skill": "4.1.3",
+    "topic": "Logs e métricas",
+    "type": "single",
+    "question": "Uma aplicação legada grava no Amazon CloudWatch Logs linhas em texto simples como as do exemplo abaixo, e o código não pode ser alterado. A desenvolvedora precisa de um gráfico com o percentil 95 do tempo de resposta em janelas de 5 minutos no CloudWatch Logs Insights. Qual consulta produz esse resultado?",
+    "code": {
+      "lang": "log",
+      "text": "2026-11-03T10:15:02Z INFO checkout concluido pedido=8841 elapsedMs=1240\n2026-11-03T10:15:03Z INFO checkout concluido pedido=8842 elapsedMs=310\n2026-11-03T10:15:05Z WARN estoque baixo sku=A-204\n2026-11-03T10:15:06Z INFO checkout concluido pedido=8843 elapsedMs=2875"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "`filter elapsedMs > 0 | stats pct(elapsedMs, 95) by bin(5m)`",
+        "explanation": "Incorreta. O Logs Insights só descobre campos automaticamente em alguns tipos de log, como JSON. Em texto simples, `elapsedMs` não existe como campo: o `filter` não casa com nenhum evento e a consulta volta vazia. É preciso extrair o valor antes."
+      },
+      {
+        "key": "B",
+        "text": "`parse @message \"elapsedMs=*\" as ms | stats pct(ms, 95) by bin(5m)`",
+        "explanation": "Correta. O `parse` em modo glob extrai o valor que vem depois de `elapsedMs=` para o campo `ms`. O `stats pct(ms, 95)` calcula o percentil 95, e `by bin(5m)` agrupa em janelas de 5 minutos, o que também permite o gráfico de linha."
+      },
+      {
+        "key": "C",
+        "text": "`parse @message \"elapsedMs=*\" as ms | stats avg(ms), max(ms) by bin(5m)`",
+        "explanation": "Incorreta. A extração e as janelas estão certas, mas `avg` e `max` calculam a média e o valor máximo, não o percentil 95. A média esconde as requisições lentas, e o máximo reflete um único evento extremo."
+      },
+      {
+        "key": "D",
+        "text": "`parse @message \"elapsedMs=*\" as ms | sort ms desc | limit 95`",
+        "explanation": "Incorreta. Esta consulta devolve os 95 eventos mais lentos de todo o período, como lista. Não calcula percentil nem agrupa por tempo, então não gera a série em janelas de 5 minutos."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'texto simples' + 'percentil 95' + 'janelas de 5 minutos' → parse para extrair o campo, depois stats pct(campo, 95) by bin(5m)",
+    "reference": "parse — https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_QuerySyntax-Parse.html"
+  },
+  {
+    "id": "d4-021",
+    "domain": 4,
+    "skill": "4.2.4",
+    "topic": "Tracing",
+    "type": "single",
+    "question": "Uma API de pagamentos instrumentada com o AWS Distro for OpenTelemetry envia rastreamentos ao AWS X-Ray e lê as regras de amostragem configuradas no serviço. Com a regra padrão, a equipe quase nunca encontra rastreamentos das chamadas `POST /refunds/*`, que são raras e estão falhando. A equipe quer registrar todas essas chamadas durante a investigação, sem mudar a amostragem das demais rotas e sem nova implantação. O que deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Alterar a regra `Default` no console do X-Ray para reservatório 0 e taxa de 100%.",
+        "explanation": "Incorreta. A regra `Default` vale para toda requisição que não casa com outra regra. Com taxa de 100%, todas as rotas passariam a ser rastreadas por inteiro, o que muda a amostragem das demais e aumenta o custo."
+      },
+      {
+        "key": "B",
+        "text": "Empacotar com a aplicação um arquivo JSON de regras de amostragem locais com taxa `1.0` para `/refunds/*`.",
+        "explanation": "Incorreta. Regras locais ficam no pacote da aplicação: para criar ou alterar uma delas é preciso implantar de novo, o que o cenário proíbe. Além disso, cada instância amostra por conta própria."
+      },
+      {
+        "key": "C",
+        "text": "Criar um grupo do X-Ray com uma expressão de filtro para as URLs que contêm `/refunds/`.",
+        "explanation": "Incorreta. Um grupo organiza rastreamentos que já foram registrados e gera um mapa e métricas para eles. Ele não muda a decisão de amostragem, então as chamadas raras continuariam quase sempre fora."
+      },
+      {
+        "key": "D",
+        "text": "Criar no X-Ray uma regra com prioridade 1, método `POST`, caminho `/refunds/*` e taxa de 100%.",
+        "explanation": "Correta. As regras são avaliadas em ordem crescente de prioridade e a primeira que casa decide. Uma regra de prioridade 1 restrita ao método e ao caminho registra todas as chamadas de reembolso e deixa as outras rotas com a regra atual. Como a regra fica no serviço, vale sem nova implantação."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'registrar todas essas chamadas' + 'sem nova implantação' → regra de amostragem no serviço, prioridade 1, restrita à rota, taxa de 100%",
+    "reference": "Configuring sampling rules — https://docs.aws.amazon.com/xray/latest/devguide/xray-console-sampling.html"
+  },
+  {
+    "id": "d4-022",
+    "domain": 4,
+    "skill": "4.2.3",
+    "topic": "Alarmes e health checks",
+    "type": "single",
+    "question": "Um serviço publica a métrica personalizada `PaymentErrors` somente quando ocorre um erro de pagamento; em períodos normais, nenhum ponto de dados é enviado. O alarme do Amazon CloudWatch sobre essa métrica (soma maior que 5 em 1 minuto) passa quase o dia todo em `INSUFFICIENT_DATA`, e o painel de operações mostra o serviço com estado indefinido. A equipe quer o alarme em `OK` sempre que não houver erros, sem alterar o código. Qual ajuste no alarme resolve?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Definir `TreatMissingData` como `notBreaching`.",
+        "explanation": "Correta. Com `notBreaching`, os pontos ausentes contam como bons, dentro do limite. Como a métrica só existe quando há erro, a ausência de dados passa a significar `OK`, e o alarme só muda de estado quando chegam pontos acima do limite."
+      },
+      {
+        "key": "B",
+        "text": "Definir `TreatMissingData` como `ignore`.",
+        "explanation": "Incorreta. Com `ignore`, o alarme mantém o estado em que já está quando faltam dados. Ele não iria para `OK` por falta de erros e, depois de um incidente, ficaria preso em `ALARM` mesmo com os erros encerrados."
+      },
+      {
+        "key": "C",
+        "text": "Definir `TreatMissingData` como `breaching`.",
+        "explanation": "Incorreta. Com `breaching`, os pontos ausentes contam como violação do limite. O alarme ficaria em `ALARM` justamente nos períodos sem erro, o oposto do que a equipe quer."
+      },
+      {
+        "key": "D",
+        "text": "Aumentar `EvaluationPeriods` do alarme de 1 para 60 períodos.",
+        "explanation": "Incorreta. Mais períodos de avaliação só ampliam a janela analisada. Se todos os pontos da janela continuam ausentes e o tratamento segue no padrão `missing`, o alarme permanece em `INSUFFICIENT_DATA`, e ainda reage mais devagar a erros reais."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'somente quando ocorre um erro' + 'INSUFFICIENT_DATA' + 'sem alterar o código' → TreatMissingData = notBreaching",
+    "reference": "Configuring how CloudWatch alarms treat missing data — https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html"
+  },
+  {
+    "id": "d4-023",
+    "domain": 4,
+    "skill": "4.3.1",
+    "topic": "Concorrência e performance",
+    "type": "single",
+    "question": "Uma função do AWS Lambda atende uma API e cada ambiente de execução abre a própria conexão com um banco Amazon RDS for MySQL. Nos picos, centenas de ambientes simultâneos esgotam o limite de conexões do banco, e as invocações falham com `Too many connections`. A equipe precisa manter a simultaneidade da função nos picos, com a menor mudança de código. O que deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Definir simultaneidade reservada na função com um valor abaixo do limite de conexões do banco.",
+        "explanation": "Incorreta. A simultaneidade reservada impõe um teto à função: o banco ficaria protegido, mas as invocações acima do teto seriam recusadas com throttling nos picos. O cenário pede manter a simultaneidade."
+      },
+      {
+        "key": "B",
+        "text": "Criar um Amazon RDS Proxy para o banco e apontar a função para o endpoint do proxy.",
+        "explanation": "Correta. O RDS Proxy mantém um pool de conexões com o banco e o compartilha entre os ambientes de execução. A função chega a alta simultaneidade sem esgotar as conexões, e a mudança no código se resume a trocar o endpoint de conexão."
+      },
+      {
+        "key": "C",
+        "text": "Configurar simultaneidade provisionada no alias da função para cobrir os horários de pico.",
+        "explanation": "Incorreta. A simultaneidade provisionada deixa ambientes inicializados para evitar cold start. Cada ambiente continua abrindo a própria conexão, então o número de conexões no banco não diminui."
+      },
+      {
+        "key": "D",
+        "text": "Criar uma réplica de leitura do banco e distribuir as conexões da função entre as duas instâncias.",
+        "explanation": "Incorreta. A réplica só aceita leituras: as gravações continuam todas na instância principal, e o código precisaria separar leitura de gravação. Nada disso compartilha conexões, então o limite volta a estourar quando a simultaneidade cresce."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'esgotam o limite de conexões' + 'manter a simultaneidade' + 'menor mudança de código' → RDS Proxy (pool de conexões compartilhado)",
+    "reference": "Using AWS Lambda with Amazon RDS — https://docs.aws.amazon.com/lambda/latest/dg/services-rds.html"
+  },
+  {
+    "id": "d4-024",
+    "domain": 4,
+    "skill": "4.3.4",
+    "topic": "Cache e mensageria",
+    "type": "multiple",
+    "question": "Um catálogo de produtos usa o Amazon ElastiCache com lazy loading e sem expiração: a aplicação só grava no cache quando ocorre um cache miss. Dois problemas apareceram. Depois que um preço é atualizado no banco, os clientes continuam vendo o preço antigo, e o preço novo precisa aparecer já na leitura seguinte. Além disso, a memória do cache está tomada por produtos que quase ninguém consulta mais. Quais mudanças na aplicação resolvem os dois problemas? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Atualizar a chave no cache sempre que o produto for gravado no banco (write-through).",
+        "explanation": "Correta. No write-through, toda gravação no banco também atualiza o cache, então o dado em cache não fica desatualizado e o preço novo aparece na leitura seguinte."
+      },
+      {
+        "key": "B",
+        "text": "Adicionar réplicas de leitura ao cluster do ElastiCache.",
+        "explanation": "Incorreta. Réplicas aumentam a capacidade de leitura e a disponibilidade do cache. Elas copiam os mesmos dados do nó primário, inclusive o preço antigo e os produtos esquecidos."
+      },
+      {
+        "key": "C",
+        "text": "Trocar os nós do cluster por um tipo com mais memória.",
+        "explanation": "Incorreta. Mais memória só adia o momento em que o cache enche. Os produtos sem consulta continuam ocupando espaço e o preço antigo continua sendo servido."
+      },
+      {
+        "key": "D",
+        "text": "Definir um TTL em cada chave gravada no cache.",
+        "explanation": "Correta. Com TTL, a chave expira depois do tempo definido. Produtos que deixaram de ser consultados saem do cache sozinhos, em vez de ocupar memória para sempre. Sozinho, o TTL apenas limitaria por quanto tempo o preço antigo é servido; por isso ele se soma ao write-through."
+      },
+      {
+        "key": "E",
+        "text": "Carregar o catálogo inteiro no cache na inicialização da aplicação.",
+        "explanation": "Incorreta. O pré-carregamento reduz cache miss logo após a partida, mas enche o cache com produtos que nunca serão lidos e não atualiza nada quando um preço muda depois."
+      }
+    ],
+    "correct": [
+      "A",
+      "D"
+    ],
+    "trigger": "'lazy loading' + 'preço antigo' + 'quase ninguém consulta mais' → write-through na gravação + TTL nas chaves",
+    "reference": "Caching strategies for Memcached — https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+  },
+  {
+    "id": "d4-025",
+    "domain": 4,
+    "skill": "4.1.1",
+    "topic": "Causa raiz e erros",
+    "type": "multiple",
+    "question": "Uma aplicação web em `https://app.exemplo.com` chama uma REST API do Amazon API Gateway com integração de proxy do AWS Lambda, enviando `POST` com `Content-Type: application/json` e o cabeçalho `Authorization`. Pelo `curl`, a API responde 200, mas no navegador a chamada falha e o console mostra `blocked by CORS policy`. O recurso só tem o método `POST`, e a função devolve apenas `statusCode` e `body`. Quais ações corrigem o problema? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Mapear o cabeçalho `Access-Control-Allow-Origin` na resposta de integração do método `POST`.",
+        "explanation": "Incorreta. Esse mapeamento é o caminho das integrações sem proxy. Na integração de proxy não há resposta de integração para configurar: o API Gateway repassa o que a função devolve."
+      },
+      {
+        "key": "B",
+        "text": "Criar no recurso um método `OPTIONS` que responda ao preflight com os cabeçalhos `Access-Control-Allow-*`.",
+        "explanation": "Correta. `POST` com `application/json` e `Authorization` é uma requisição não simples: o navegador envia antes um preflight `OPTIONS`. Como o recurso só tem `POST`, o preflight falha. Um método `OPTIONS` que devolva origem, métodos e cabeçalhos permitidos libera a chamada real."
+      },
+      {
+        "key": "C",
+        "text": "Liberar `execute-api:Invoke` para `https://app.exemplo.com` na política de recursos da API.",
+        "explanation": "Incorreta. A política de recursos controla quem pode invocar a API (contas, faixas de IP, VPCs). O `curl` já recebe 200, então a invocação está liberada; o bloqueio é do navegador, por falta dos cabeçalhos de CORS."
+      },
+      {
+        "key": "D",
+        "text": "Trocar o tipo de endpoint da API de regional para otimizado para borda.",
+        "explanation": "Incorreta. O endpoint otimizado para borda só muda o caminho de rede, passando pelo CloudFront. As respostas continuam sem os cabeçalhos de CORS."
+      },
+      {
+        "key": "E",
+        "text": "Fazer a função devolver o cabeçalho `Access-Control-Allow-Origin` em `headers` nas respostas.",
+        "explanation": "Correta. Na integração de proxy, o back-end é responsável por devolver os cabeçalhos de CORS, porque não existe resposta de integração. Sem `Access-Control-Allow-Origin` na resposta do `POST`, o navegador descarta o resultado mesmo com o preflight aprovado."
+      }
+    ],
+    "correct": [
+      "B",
+      "E"
+    ],
+    "trigger": "'integração de proxy do AWS Lambda' + 'blocked by CORS policy' + 'O recurso só tem o método' → método OPTIONS para o preflight + função devolve o cabeçalho de CORS",
+    "reference": "CORS for REST APIs in API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-cors.html"
+  },
+  {
+    "id": "d4-026",
+    "domain": 4,
+    "skill": "4.2.1",
+    "topic": "Logs e métricas",
+    "type": "single",
+    "question": "Um serviço no Amazon ECS com AWS Fargate grava seus logs em um arquivo dentro do contêiner. Quando uma tarefa é encerrada, os logs se perdem e a equipe não consegue investigar a falha. A equipe quer consultar os logs de todas as tarefas no CloudWatch Logs Insights, com o menor esforço operacional. O que deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Montar um volume do Amazon EFS na tarefa e gravar o arquivo de log nesse volume compartilhado.",
+        "explanation": "Incorreta. O EFS preserva o arquivo depois que a tarefa termina, mas os logs continuam fora do CloudWatch Logs. Não dá para consultá-los no Logs Insights, e a equipe ainda teria de cuidar de nomes, rotação e limpeza dos arquivos."
+      },
+      {
+        "key": "B",
+        "text": "Adicionar à tarefa um contêiner sidecar com o agente do CloudWatch para ler e enviar o arquivo de log.",
+        "explanation": "Incorreta. Funciona, mas exige um contêiner a mais em cada tarefa, um volume compartilhado entre os contêineres e a configuração do agente. É mais esforço do que usar o driver de log que o ECS já oferece."
+      },
+      {
+        "key": "C",
+        "text": "Gravar os logs em `stdout` e `stderr` e configurar o driver `awslogs` na definição de tarefa.",
+        "explanation": "Correta. O driver `awslogs` envia ao CloudWatch Logs o que o contêiner escreve em `stdout` e `stderr`. Os logs passam a sobreviver à tarefa e ficam em um grupo de logs consultável no Logs Insights, sem componente extra para operar."
+      },
+      {
+        "key": "D",
+        "text": "Habilitar o ECS Exec no serviço e copiar o arquivo de log de cada tarefa antes de encerrá-la.",
+        "explanation": "Incorreta. O ECS Exec abre uma sessão em um contêiner em execução. A cópia seria manual e impossível quando a tarefa cai sozinha, que é justamente o caso que a equipe precisa investigar."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'arquivo dentro do contêiner' + 'os logs se perdem' + 'menor esforço operacional' → stdout/stderr + driver awslogs para o CloudWatch Logs",
+    "reference": "Send Amazon ECS logs to CloudWatch — https://docs.aws.amazon.com/AmazonECS/latest/developerguide/using_awslogs.html"
+  },
+  {
+    "id": "d4-027",
+    "domain": 4,
+    "skill": "4.2.3",
+    "topic": "Alarmes e health checks",
+    "type": "single",
+    "question": "A latência p99 de uma API segue um padrão diário e semanal: alta no horário comercial e baixa de madrugada. O alarme de limite fixo dispara todos os dias no pico normal e não percebe degradações que acontecem de madrugada. A equipe quer que um recurso de machine learning do Amazon CloudWatch aprenda o padrão da métrica e avise quando a latência fugir do esperado, sem manter limites manualmente. O que deve configurar?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Um alarme de detecção de anomalias, que dispara quando a métrica sai da faixa de valores esperados.",
+        "explanation": "Correta. A detecção de anomalias aplica algoritmos estatísticos e de machine learning ao histórico da métrica e cria um modelo que considera tendência e padrões por hora, dia e semana. O alarme compara a latência com a faixa esperada para cada horário, e não com um número fixo."
+      },
+      {
+        "key": "B",
+        "text": "Um alarme composto que combine dois alarmes de limite fixo, um ajustado ao dia e outro à madrugada.",
+        "explanation": "Incorreta. O alarme composto combina o estado de outros alarmes com `AND`, `OR` e `NOT` para reduzir ruído. Ele não sabe o horário nem aprende o padrão: os limites continuariam fixos e mantidos à mão."
+      },
+      {
+        "key": "C",
+        "text": "Um alarme de limite fixo sobre a estatística `p99` que exija 3 de 5 pontos de dados em violação.",
+        "explanation": "Incorreta. Exigir M de N pontos evita disparos por picos curtos, mas o limite continua único para o dia todo. Ele seguiria alto demais para a madrugada ou baixo demais para o horário comercial."
+      },
+      {
+        "key": "D",
+        "text": "Uma regra do CloudWatch Contributor Insights sobre os logs de acesso, classificando as rotas mais lentas.",
+        "explanation": "Incorreta. O Contributor Insights analisa logs e mostra os maiores contribuidores de um indicador, como as rotas ou os clientes com mais requisições. Ele não modela o comportamento esperado da métrica ao longo do tempo."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'aprenda o padrão da métrica' + 'sem manter limites manualmente' → alarme de detecção de anomalias (faixa esperada)",
+    "reference": "Using CloudWatch anomaly detection — https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Anomaly_Detection.html"
+  },
+  {
+    "id": "d4-028",
+    "domain": 4,
+    "skill": "4.1.4",
+    "topic": "Causa raiz e erros",
+    "type": "single",
+    "question": "A atualização de uma stack do AWS CloudFormation falhou, e a reversão automática também: uma instância de teste do Amazon RDS, que a stack tentava devolver à configuração anterior, tinha sido excluída manualmente no console. A stack ficou em `UPDATE_ROLLBACK_FAILED`. A instância não é mais necessária, e a stack contém uma tabela do Amazon DynamoDB com dados de produção que não pode ser recriada. Como a equipe devolve a stack a um estado em que possa ser atualizada de novo?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Executar `UpdateStack` com o template anterior à mudança, que é a última versão estável.",
+        "explanation": "Incorreta. Uma stack em `UPDATE_ROLLBACK_FAILED` não aceita atualização, qualquer que seja o template enviado. Primeiro é preciso concluir a reversão; só depois dá para atualizar de novo."
+      },
+      {
+        "key": "B",
+        "text": "Executar `CancelUpdateStack` para interromper a reversão e manter os recursos como estão.",
+        "explanation": "Incorreta. `CancelUpdateStack` só vale para stacks em `UPDATE_IN_PROGRESS`: ele cancela uma atualização em andamento e dispara a reversão. Não tira a stack de uma reversão que já falhou."
+      },
+      {
+        "key": "C",
+        "text": "Excluir a stack com `DeleteStack` e criá-la de novo a partir do template anterior.",
+        "explanation": "Incorreta. Excluir a stack remove os recursos que ela gerencia, e recriá-la geraria uma tabela nova e vazia. O cenário exige preservar a tabela, e há uma saída que não toca nos demais recursos."
+      },
+      {
+        "key": "D",
+        "text": "Executar `ContinueUpdateRollback` com o ID lógico da instância em `ResourcesToSkip`.",
+        "explanation": "Correta. `ContinueUpdateRollback` retoma a reversão a partir de `UPDATE_ROLLBACK_FAILED`. O CloudFormation não sabe que a instância foi excluída fora dele, supõe que ela ainda existe e falha ao tentar revertê-la. Como ela não será recriada, a equipe informa o ID lógico em `ResourcesToSkip`: o CloudFormation marca o recurso como `UPDATE_COMPLETE`, segue com a reversão e leva a stack a `UPDATE_ROLLBACK_COMPLETE`, estado em que ela volta a aceitar atualizações. Antes da próxima atualização, o template deve ser ajustado para refletir a ausência da instância."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'excluída manualmente' + 'UPDATE_ROLLBACK_FAILED' + 'não pode ser recriada' → ContinueUpdateRollback pulando o recurso que não volta (ResourcesToSkip)",
+    "reference": "Continue rolling back an update — https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html"
+  },
+  {
+    "id": "d4-029",
+    "domain": 4,
+    "skill": "4.1.5",
+    "topic": "Causa raiz e erros",
+    "type": "single",
+    "question": "Um desenvolvedor recém-chegado precisa descobrir, no grupo de logs de uma função do AWS Lambda, quantos erros de cada tipo ocorreram nas últimas 24 horas. Ele não conhece a sintaxe do CloudWatch Logs Insights e quer que um recurso de IA escreva a consulta, explique cada linha e permita refiná-la, para depois salvá-la em um painel. O que ele deve usar?",
+    "options": [
+      {
+        "key": "A",
+        "text": "O gerador de consultas do Logs Insights, com o pedido descrito em linguagem natural.",
+        "explanation": "Correta. O Logs Insights gera e atualiza consultas a partir de um pedido em linguagem natural e mostra uma explicação linha a linha de como a consulta funciona. O resultado é uma consulta comum, que pode ser refinada e salva. O usuário precisa da permissão `cloudwatch:GenerateQuery` ou de uma política gerenciada que a inclua."
+      },
+      {
+        "key": "B",
+        "text": "O recurso `Summarize results` do Logs Insights, aplicado a uma consulta `fields @message`.",
+        "explanation": "Incorreta. Esse recurso produz um resumo em texto dos resultados de uma consulta que já foi executada. Ele não escreve a consulta de contagem por tipo de erro que o desenvolvedor quer entender, refinar e salvar."
+      },
+      {
+        "key": "C",
+        "text": "Uma sessão do Live Tail no grupo de logs da função, com filtro pelo termo `ERROR`.",
+        "explanation": "Incorreta. O Live Tail mostra os eventos novos quase em tempo real, à medida que são ingeridos. Ele não consulta as últimas 24 horas, não agrega por tipo de erro e não gera consulta alguma."
+      },
+      {
+        "key": "D",
+        "text": "Um detector de anomalias de log criado no grupo de logs da função, com alarme associado.",
+        "explanation": "Incorreta. O detector usa machine learning e reconhecimento de padrões para apontar conteúdo fora do habitual nos logs que chegam. Ele não conta os erros conhecidos por tipo nem entrega uma consulta explicada."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'não conhece a sintaxe' + 'escreva a consulta, explique cada linha' → geração de consulta em linguagem natural no Logs Insights",
+    "reference": "Use natural language to generate and update CloudWatch Logs Insights queries — https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatchLogs-Insights-Query-Assist.html"
+  },
+  {
+    "id": "d4-030",
+    "domain": 4,
+    "skill": "4.2.2",
+    "topic": "Logs e métricas",
+    "type": "multiple",
+    "question": "Um serviço em instâncias do Amazon EC2 publica a métrica personalizada `PendingOrders` com `PutMetricData` a cada 5 segundos. Hoje a métrica tem resolução padrão e o alarme usa período de 60 segundos, então picos de poucos segundos passam despercebidos. A equipe precisa que o alarme avalie a métrica a cada 10 segundos. Quais mudanças são necessárias? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Habilitar o monitoramento detalhado nas instâncias do EC2.",
+        "explanation": "Incorreta. O monitoramento detalhado faz o EC2 enviar as métricas da própria instância a cada 1 minuto, em vez de 5. Não muda a resolução de uma métrica personalizada nem permite avaliação abaixo de 1 minuto."
+      },
+      {
+        "key": "B",
+        "text": "Publicar os pontos de dados com `StorageResolution` igual a 1.",
+        "explanation": "Correta. `StorageResolution` aceita 1 ou 60. Com 1, a métrica personalizada vira de alta resolução e o CloudWatch a armazena com granularidade de 1 segundo, condição para um alarme com período abaixo de 1 minuto."
+      },
+      {
+        "key": "C",
+        "text": "Configurar o alarme com período de 10 segundos.",
+        "explanation": "Correta. Sobre uma métrica publicada com `StorageResolution` igual a 1, o alarme pode ter período de 10, 20 ou 30 segundos (alarme de alta resolução, com cobrança maior). Com 10 segundos, ele passa a enxergar os picos curtos. O mesmo período sobre uma métrica de resolução padrão deixaria o alarme sem dados na maior parte das avaliações."
+      },
+      {
+        "key": "D",
+        "text": "Publicar os pontos de dados com `Unit` igual a `Count/Second`.",
+        "explanation": "Incorreta. `Unit` apenas descreve a unidade de medida do valor publicado. Não altera a granularidade com que o CloudWatch armazena a métrica."
+      },
+      {
+        "key": "E",
+        "text": "Trocar a estatística do alarme de `Average` para `Maximum`, mantendo o período.",
+        "explanation": "Incorreta. `Maximum` faria o alarme olhar o maior valor de cada minuto, mas a avaliação continuaria acontecendo uma vez a cada 60 segundos, não a cada 10."
+      }
+    ],
+    "correct": [
+      "B",
+      "C"
+    ],
+    "trigger": "'resolução padrão' + 'a cada 10 segundos' → StorageResolution 1 (alta resolução) + alarme com período de 10 segundos",
+    "reference": "PutMetricAlarm — https://docs.aws.amazon.com/AmazonCloudWatch/latest/APIReference/API_PutMetricAlarm.html"
+  },
+  {
+    "id": "d4-031",
+    "domain": 4,
+    "skill": "4.1.2",
+    "topic": "Tracing",
+    "type": "single",
+    "question": "Depois de uma implantação do serviço `orders`, o mapa de rastreamento do AWS X-Ray mostra o nó do serviço `inventory`, chamado pelo `orders` via HTTP, com boa parte do anel em amarelo. Nos rastreamentos, os subsegmentos dessas chamadas têm `error` verdadeiro, `fault` e `throttle` falsos, e duram poucos milissegundos. O `inventory` não foi alterado. O que esses dados indicam?",
+    "options": [
+      {
+        "key": "A",
+        "text": "O `inventory` está falhando com erros 5xx e precisa de mais capacidade para atender o `orders`.",
+        "explanation": "Incorreta. Erros 5xx são falhas do servidor: o X-Ray os marca como `fault` e pinta o nó de vermelho. Aqui `fault` é falso e a cor é amarela."
+      },
+      {
+        "key": "B",
+        "text": "O `inventory` está limitando as chamadas do `orders` com respostas 429 por excesso de requisições.",
+        "explanation": "Incorreta. Respostas 429 são marcadas como `throttle` e aparecem em roxo no mapa. Nos subsegmentos do cenário, `throttle` é falso."
+      },
+      {
+        "key": "C",
+        "text": "O `inventory` está devolvendo erros 4xx: as requisições enviadas pelo `orders` ficaram inválidas.",
+        "explanation": "Correta. Amarelo e `error` verdadeiro indicam erros de cliente (série 400). O `inventory` responde rápido e recusa as chamadas, e só o `orders` mudou: a investigação deve começar pela requisição que a versão nova monta (caminho, corpo, autenticação)."
+      },
+      {
+        "key": "D",
+        "text": "O `orders` está esgotando o tempo limite das chamadas antes de o `inventory` conseguir responder.",
+        "explanation": "Incorreta. Tempo limite esgotado produz subsegmentos longos, com duração próxima do timeout configurado. Os subsegmentos do cenário duram poucos milissegundos e trazem uma resposta de erro do destino."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'anel em amarelo' + 'duram poucos milissegundos' + 'não foi alterado' → erro de cliente (4xx): o defeito está na requisição do chamador",
+    "reference": "Using the X-Ray trace map — https://docs.aws.amazon.com/xray/latest/devguide/xray-console-servicemap.html"
+  },
+  {
+    "id": "d4-032",
+    "domain": 4,
+    "skill": "4.2.3",
+    "topic": "Alarmes e health checks",
+    "type": "single",
+    "question": "Uma equipe implanta uma aplicação em instâncias do Amazon EC2 com o AWS CodeDeploy. A pessoa de plantão quer receber um e-mail sempre que uma implantação do grupo de implantação de produção terminar com sucesso ou com falha. A solução não pode exigir código nem mudanças na revisão da aplicação. O que a equipe deve configurar?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Um hook `AfterInstall` no AppSpec, com um script que publica uma mensagem de status em um tópico do Amazon SNS.",
+        "explanation": "Incorreta. O hook exige script e mudança na revisão, o que o cenário proíbe. Ele também roda em cada instância no meio da implantação: não informa o resultado final e nem chega a rodar quando a falha acontece antes dele."
+      },
+      {
+        "key": "B",
+        "text": "Um gatilho no grupo de implantação para os eventos de sucesso e de falha, com um tópico do Amazon SNS.",
+        "explanation": "Correta. Um grupo de implantação aceita gatilhos para eventos de implantação, como sucesso e falha. O CodeDeploy publica a notificação no tópico do SNS, e a assinatura de e-mail a entrega à pessoa de plantão, sem código e sem alterar a revisão."
+      },
+      {
+        "key": "C",
+        "text": "Uma trilha do AWS CloudTrail, um filtro de métrica para `CreateDeployment` e um alarme do CloudWatch.",
+        "explanation": "Incorreta. O CloudTrail registra a chamada de API que inicia a implantação. Um filtro sobre `CreateDeployment` avisaria que alguém começou uma implantação, não se ela terminou com sucesso ou com falha."
+      },
+      {
+        "key": "D",
+        "text": "Uma função do AWS Lambda agendada que chama `ListDeployments` e envia o resultado pelo Amazon SNS.",
+        "explanation": "Incorreta. Funcionaria por consulta periódica, mas exige escrever e manter código, o que o cenário proíbe, e o aviso chegaria com o atraso do agendamento."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'terminar com sucesso ou com falha' + 'não pode exigir código' → gatilho do grupo de implantação do CodeDeploy com tópico do SNS",
+    "reference": "Monitoring deployments with Amazon SNS event notifications — https://docs.aws.amazon.com/codedeploy/latest/userguide/monitoring-sns-event-notifications.html"
+  },
+  {
+    "id": "d4-033",
+    "domain": 4,
+    "skill": "4.2.5",
+    "topic": "Alarmes e health checks",
+    "type": "single",
+    "question": "Um Deployment no Amazon EKS usa o trecho de manifesto abaixo. O endpoint `/health` executa uma consulta no banco Amazon Aurora e só responde 200 se a consulta funcionar. Durante um failover do banco, de cerca de 40 segundos, todos os pods foram reiniciados ao mesmo tempo, e o serviço levou vários minutos para se recuperar. A equipe quer que uma indisponibilidade do banco, qualquer que seja a duração, deixe de reiniciar os pods, e que um processo travado continue sendo reiniciado automaticamente. Qual mudança atende?",
+    "code": {
+      "lang": "yaml",
+      "text": "containers:\n  - name: api\n    image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/api:4.2.0\n    ports:\n      - containerPort: 8080\n    livenessProbe:\n      httpGet:\n        path: /health\n        port: 8080\n      periodSeconds: 5\n      failureThreshold: 3"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Aumentar o `failureThreshold` da `livenessProbe` para 12, tolerando um minuto de falha do banco.",
+        "explanation": "Incorreta. Os pods sobreviveriam a um failover de 40 segundos, mas a sonda continuaria dependendo do banco: uma indisponibilidade de mais de um minuto ainda reiniciaria todos ao mesmo tempo. Além disso, um travamento real do processo levaria mais tempo para ser detectado."
+      },
+      {
+        "key": "B",
+        "text": "Adicionar uma `startupProbe` no mesmo endpoint `/health`, com `failureThreshold` igual a 30.",
+        "explanation": "Incorreta. A `startupProbe` só adia as outras sondas enquanto o contêiner inicia. Depois que ela passa, a `livenessProbe` volta a depender do banco e reinicia os pods no próximo failover."
+      },
+      {
+        "key": "C",
+        "text": "Remover a `livenessProbe` e usar o mesmo endpoint `/health` em uma `readinessProbe`.",
+        "explanation": "Incorreta. A falha de uma `readinessProbe` só tira o pod do balanceamento, sem reiniciá-lo, então o banco deixaria de causar reinícios. Mas, sem `livenessProbe`, um processo travado nunca seria reiniciado. E a sonda de prontidão presa ao banco faria todos os pods saírem do balanceamento juntos a cada indisponibilidade, o que o guia de boas práticas do EKS também recomenda evitar."
+      },
+      {
+        "key": "D",
+        "text": "Apontar a `livenessProbe` para um endpoint que verifica só o processo, sem consultar o banco.",
+        "explanation": "Correta. A `livenessProbe` deve detectar apenas o que se resolve reiniciando o pod, como um processo travado. O guia de boas práticas do EKS recomenda que ela não dependa de fatores externos ao pod, como um banco de dados, justamente para que uma falha externa não faça todos os pods falharem na sonda e serem substituídos de uma vez. Com um endpoint que só verifica o próprio processo, o banco pode ficar fora pelo tempo que for sem provocar reinícios."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'executa uma consulta no banco' + 'todos os pods foram reiniciados ao mesmo tempo' + 'qualquer que seja a duração' → livenessProbe em endpoint sem dependência externa",
+    "reference": "Running highly-available applications — https://docs.aws.amazon.com/eks/latest/best-practices/application.html"
+  },
+  {
+    "id": "d4-034",
+    "domain": 4,
+    "skill": "4.3.2",
+    "topic": "Concorrência e performance",
+    "type": "single",
+    "question": "Uma função do AWS Lambda em Java 21 com um framework de injeção de dependências leva cerca de 6 segundos para inicializar. O tráfego é esporádico e imprevisível, então quase toda chamada depois de um período ocioso sofre cold start. A função é invocada por um alias que aponta para versões publicadas. A equipe quer reduzir a latência de inicialização sem pagar por ambientes ociosos e com mudança mínima. O que deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Ativar o SnapStart na função e publicar uma nova versão para o alias usado.",
+        "explanation": "Correta. Com o SnapStart, o Lambda inicializa a função ao publicar a versão, guarda um snapshot do ambiente já inicializado e retoma os novos ambientes a partir dele, em vez de inicializar do zero. Vale para versões publicadas e, nos runtimes gerenciados de Java, não tem custo adicional."
+      },
+      {
+        "key": "B",
+        "text": "Configurar simultaneidade provisionada no alias que recebe as invocações.",
+        "explanation": "Incorreta. A simultaneidade provisionada elimina o cold start mantendo ambientes inicializados o tempo todo, e esses ambientes são cobrados mesmo sem tráfego. Com uso esporádico, a equipe pagaria justamente por ambientes ociosos."
+      },
+      {
+        "key": "C",
+        "text": "Agendar no EventBridge Scheduler uma invocação da função a cada 5 minutos.",
+        "explanation": "Incorreta. A invocação periódica tende a manter um único ambiente ativo, sem garantia. Chamadas simultâneas, ou feitas depois que o Lambda recicla esse ambiente, continuam pagando os 6 segundos de inicialização."
+      },
+      {
+        "key": "D",
+        "text": "Mover o framework e as demais dependências para uma camada (layer) do Lambda.",
+        "explanation": "Incorreta. A camada muda apenas a forma de empacotar e compartilhar dependências. As classes continuam sendo carregadas e o framework continua inicializando a cada cold start, então o tempo de inicialização não cai."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'Java 21' + 'cerca de 6 segundos para inicializar' + 'sem pagar por ambientes ociosos' → SnapStart em versão publicada",
+    "reference": "Improving startup performance with Lambda SnapStart — https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html"
+  },
+  {
+    "id": "d4-035",
+    "domain": 4,
+    "skill": "4.3.3",
+    "topic": "Cache e mensageria",
+    "type": "single",
+    "question": "Uma função do AWS Lambda consome uma fila padrão do Amazon SQS com alto volume de mensagens pequenas e grava os dados em lote em um banco. Hoje o mapeamento da origem de eventos usa lotes de 10 mensagens, o que gera um número enorme de invocações curtas. A equipe quer reduzir as invocações entregando até 500 mensagens por invocação e aceita esperar até 30 segundos para formar o lote. Qual configuração do mapeamento atende?",
+    "options": [
+      {
+        "key": "A",
+        "text": "`BatchSize` igual a 500 e `MaximumBatchingWindowInSeconds` igual a 0.",
+        "explanation": "Incorreta. Para um lote acima de 10 mensagens, o Lambda exige uma janela de lote de pelo menos 1 segundo. Essa combinação é recusada na configuração do mapeamento."
+      },
+      {
+        "key": "B",
+        "text": "`BatchSize` igual a 10 e `MaximumBatchingWindowInSeconds` igual a 30.",
+        "explanation": "Incorreta. A janela define só o tempo máximo de espera para juntar registros. Com `BatchSize` 10, cada invocação continua levando no máximo 10 mensagens, e com volume alto o lote enche antes de a janela terminar."
+      },
+      {
+        "key": "C",
+        "text": "`BatchSize` igual a 500 e `MaximumBatchingWindowInSeconds` igual a 30.",
+        "explanation": "Correta. Em fila padrão, o lote pode chegar a 10.000 registros, e lotes acima de 10 exigem janela de pelo menos 1 segundo (o máximo é 300). O Lambda junta mensagens até completar 500, até a janela de 30 segundos acabar ou até o lote atingir o limite de tamanho do payload."
+      },
+      {
+        "key": "D",
+        "text": "`BatchSize` igual a 10 e `ScalingConfig` com `MaximumConcurrency` igual a 50.",
+        "explanation": "Incorreta. `MaximumConcurrency` limita quantas invocações simultâneas o mapeamento dispara, o que protege um destino mais lento. Ele não aumenta o número de mensagens por invocação, então o total de invocações não cai."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'lotes de 10 mensagens' + 'até 500 mensagens por invocação' + 'até 30 segundos' → BatchSize 500 com janela de lote (obrigatória acima de 10)",
+    "reference": "Creating and configuring an Amazon SQS event source mapping — https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html"
+  },
+  {
+    "id": "d4-036",
+    "domain": 4,
+    "skill": "4.3.5",
+    "topic": "Cache e mensageria",
+    "type": "single",
+    "question": "Uma fila padrão do Amazon SQS recebe pedidos com volume muito variável: de dezenas a milhares de mensagens por minuto. O requisito de negócio é que nenhum pedido espere mais de 5 minutos para ser processado. A equipe quer um alarme do Amazon CloudWatch que mostre quando os consumidores ficam para trás em relação a esse requisito, qualquer que seja o volume. Qual métrica e limite devem ser usados?",
+    "options": [
+      {
+        "key": "A",
+        "text": "`ApproximateNumberOfMessagesVisible`, com alarme acima de 1.000 mensagens.",
+        "explanation": "Incorreta. Essa métrica mostra quantas mensagens aguardam na fila. Com volume variável, 1.000 mensagens podem ser drenadas em segundos no pico, enquanto poucas mensagens podem esperar muito mais de 5 minutos em horário fraco. A contagem não mede tempo de espera."
+      },
+      {
+        "key": "B",
+        "text": "`ApproximateAgeOfOldestMessage`, com alarme acima de 300 segundos.",
+        "explanation": "Correta. Essa métrica informa a idade, em segundos, da mensagem mais antiga ainda não processada. Ela expressa diretamente o tempo de espera, independentemente do volume, e 300 segundos correspondem ao requisito de 5 minutos."
+      },
+      {
+        "key": "C",
+        "text": "`ApproximateNumberOfMessagesNotVisible`, com alarme acima de 1.000 mensagens.",
+        "explanation": "Incorreta. Essa métrica conta as mensagens em trânsito, que já foram recebidas por um consumidor e ainda não foram excluídas. Ela reflete o que está em processamento, não há quanto tempo as mensagens esperam na fila."
+      },
+      {
+        "key": "D",
+        "text": "`NumberOfEmptyReceives`, com alarme acima de 300 recebimentos vazios por minuto.",
+        "explanation": "Incorreta. Essa métrica conta as chamadas `ReceiveMessage` que voltaram sem mensagens. Valor alto aponta fila vazia ou consumidores ociosos, o contrário de consumidores atrasados."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'nenhum pedido espere mais de 5 minutos' + 'qualquer que seja o volume' → ApproximateAgeOfOldestMessage acima de 300 segundos",
+    "reference": "Available CloudWatch metrics for Amazon SQS — https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-available-cloudwatch-metrics.html"
+  },
+  {
+    "id": "d4-037",
+    "domain": 4,
+    "skill": "4.1.1",
+    "topic": "Causa raiz e erros",
+    "type": "single",
+    "question": "Uma equipe assinou uma fila do Amazon SQS em um tópico do Amazon SNS que já recebia eventos de pedido em JSON. A função do AWS Lambda que consome a fila usa uma biblioteca compartilhada que interpreta o corpo de cada mensagem como o JSON do pedido e lê o campo `orderId`, mas toda invocação falha porque o campo não é encontrado. O corpo de uma das mensagens, copiado do log, está abaixo (os campos `Signature`, `SigningCertURL` e `UnsubscribeURL` foram omitidos). A equipe não pode alterar a biblioteca. Qual mudança resolve a falha?",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"Type\": \"Notification\",\n  \"MessageId\": \"8f2b6c1e-4d7a-5e90-b3a1-0c9d2e7f4a11\",\n  \"TopicArn\": \"arn:aws:sns:sa-east-1:111122223333:eventos-pedidos\",\n  \"Message\": \"{\\\"orderId\\\":\\\"P-8841\\\",\\\"total\\\":259.9}\",\n  \"Timestamp\": \"2026-11-03T14:22:05.118Z\",\n  \"SignatureVersion\": \"1\"\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Publicar os eventos no tópico com o parâmetro `MessageStructure` definido como `json`.",
+        "explanation": "Incorreta. `MessageStructure` igual a `json` serve para enviar, em uma única publicação, um texto diferente para cada protocolo (SMS, e-mail, SQS). A entrega à fila continuaria embrulhada nos metadados do SNS, e o pedido seguiria dentro do campo `Message`."
+      },
+      {
+        "key": "B",
+        "text": "Adicionar à assinatura uma filter policy com `FilterPolicyScope` igual a `MessageBody`.",
+        "explanation": "Incorreta. A filter policy decide quais mensagens a assinatura recebe, com base nos atributos ou no corpo. Ela não muda o formato do que é entregue: as mensagens aceitas continuariam chegando com os metadados do SNS em volta do pedido."
+      },
+      {
+        "key": "C",
+        "text": "Ativar o atributo `RawMessageDelivery` na assinatura da fila no tópico.",
+        "explanation": "Correta. Por padrão, o SNS entrega à fila um JSON próprio, com metadados como `Type`, `MessageId` e `TopicArn`, e o conteúdo publicado vai como texto no campo `Message`. Por isso a biblioteca não acha `orderId` na raiz do corpo. Com `RawMessageDelivery` igual a `true` na assinatura (via `SetSubscriptionAttributes`), os metadados são removidos e a fila recebe a mensagem exatamente como foi publicada, sem mudança no código."
+      },
+      {
+        "key": "D",
+        "text": "Configurar uma `RedrivePolicy` na assinatura, apontando para uma dead-letter queue.",
+        "explanation": "Incorreta. A `RedrivePolicy` da assinatura guarda em uma dead-letter queue as mensagens que o SNS não conseguiu entregar ao destino. Aqui a entrega funciona; o que falha é a leitura do corpo, que chega em um formato diferente do esperado."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'assinou uma fila do Amazon SQS em um tópico do Amazon SNS' + 'não pode alterar a biblioteca' → raw message delivery na assinatura (corpo sem os metadados do SNS)",
+    "reference": "Amazon SNS raw message delivery — https://docs.aws.amazon.com/sns/latest/dg/sns-large-payload-raw-message-delivery.html"
+  },
+  {
+    "id": "d4-038",
+    "domain": 4,
+    "skill": "4.1.3",
+    "topic": "Logs e métricas",
+    "type": "single",
+    "question": "Uma API grava no Amazon CloudWatch Logs uma linha JSON por requisição, com os campos `level` e `durationMs`, entre outros. Durante um incidente, uma desenvolvedora quer acompanhar em uma sessão do Live Tail somente os eventos em que `level` é `ERROR` e `durationMs` passa de 3000. Qual padrão de filtro ela deve informar?",
+    "options": [
+      {
+        "key": "A",
+        "text": "`{ ($.level = \"ERROR\") && ($.durationMs > 3000) }`",
+        "explanation": "Correta. Para eventos em JSON, o padrão de filtro vai entre chaves, cada campo é apontado por um seletor iniciado por `$.`, textos são comparados com `=` e números aceitam operadores como `>`. As duas condições são combinadas com `&&`. A mesma sintaxe vale para Live Tail, `FilterLogEvents`, filtros de métrica e filtros de assinatura."
+      },
+      {
+        "key": "B",
+        "text": "`[level = \"ERROR\", durationMs > 3000]`",
+        "explanation": "Incorreta. Colchetes definem um padrão para eventos delimitados por espaço, em que cada nome representa uma coluna da linha, como em logs de acesso. Uma linha JSON não tem esse formato de duas colunas, e o padrão não casa com os eventos."
+      },
+      {
+        "key": "C",
+        "text": "`ERROR durationMs 3000`",
+        "explanation": "Incorreta. Termos soltos formam um padrão para texto não estruturado: ele devolve os eventos que contêm todos os termos, sem nenhuma comparação numérica. Um erro com `durationMs` de 4500 ficaria de fora, porque o evento não contém o termo 3000."
+      },
+      {
+        "key": "D",
+        "text": "`fields @message | filter level = \"ERROR\" and durationMs > 3000`",
+        "explanation": "Incorreta. O texto está na linguagem de consulta do CloudWatch Logs Insights, com comandos encadeados por barra vertical. Ela serve para consultar logs já ingeridos, não como padrão de filtro do Live Tail, que usa a sintaxe de filter pattern."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'uma linha JSON por requisição' + 'Live Tail' + 'padrão de filtro' → padrão JSON entre chaves, com seletores `$.campo` e `&&`",
+    "reference": "Filter pattern syntax for metric filters, subscription filters, filter log events, and Live Tail — https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/FilterAndPatternSyntax.html"
+  },
+  {
+    "id": "d4-039",
+    "domain": 4,
+    "skill": "4.2.4",
+    "topic": "Tracing",
+    "type": "multiple",
+    "question": "Uma REST API do Amazon API Gateway tem o rastreamento do AWS X-Ray ativado no estágio e invoca uma função do AWS Lambda que foi criada pela AWS CLI, com a configuração padrão de rastreamento. O mapa de rastreamento mostra o nó da API, mas nenhum segmento da função aparece. A equipe quer ver nos rastreamentos o tempo gasto na função, sem alterar o código nem adicionar bibliotecas. Quais ações atendem ao requisito? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Criar uma regra de amostragem do X-Ray com taxa de 100% para as rotas dessa API.",
+        "explanation": "Incorreta. A regra de amostragem define quais requisições são rastreadas pelo serviço que toma a decisão, aqui o API Gateway. No modo `PassThrough`, o Lambda não envia rastreamentos nem quando o cabeçalho recebido diz que a requisição foi amostrada."
+      },
+      {
+        "key": "B",
+        "text": "Definir o modo de rastreamento da função como `Active` em `TracingConfig`.",
+        "explanation": "Correta. Sem rastreamento ativo, a função fica no modo `PassThrough`: o Lambda só repassa o cabeçalho de rastreamento aos serviços seguintes e não envia segmentos. Com `Active`, o Lambda cria e envia ao X-Ray os segmentos das invocações amostradas, sem nenhuma mudança no código."
+      },
+      {
+        "key": "C",
+        "text": "Adicionar à função uma camada com o daemon do X-Ray e iniciá-lo no começo do handler.",
+        "explanation": "Incorreta. Com o rastreamento ativo, o próprio Lambda gera e envia os segmentos da função; não há daemon para empacotar em camada. Além disso, mexer no handler contraria a restrição de não alterar o código."
+      },
+      {
+        "key": "D",
+        "text": "Anexar a política `AWSXRayDaemonWriteAccess` ao perfil de execução da função.",
+        "explanation": "Correta. A função precisa de permissão para enviar dados de rastreamento ao X-Ray. O console do Lambda acrescenta essa permissão ao ativar o rastreamento, mas em funções configuradas por CLI ou por infraestrutura como código é preciso anexar `AWSXRayDaemonWriteAccess` (ou permissões equivalentes) ao perfil de execução."
+      },
+      {
+        "key": "E",
+        "text": "Manter o modo `PassThrough` e ativar os logs de execução no estágio do API Gateway.",
+        "explanation": "Incorreta. Os logs de execução do estágio registram no CloudWatch Logs o processamento de cada requisição pela API. Eles não criam segmentos no X-Ray, e no modo `PassThrough` a função continua sem enviar rastreamentos."
+      }
+    ],
+    "correct": [
+      "B",
+      "D"
+    ],
+    "trigger": "'configuração padrão de rastreamento' + 'nenhum segmento da função aparece' + 'sem alterar o código' → modo Active na função + permissão de gravação no X-Ray no perfil de execução",
+    "reference": "Visualize Lambda Event Function invocations using AWS X-Ray — https://docs.aws.amazon.com/lambda/latest/dg/services-xray.html"
+  },
+  {
+    "id": "d4-040",
+    "domain": 4,
+    "skill": "4.2.3",
+    "topic": "Alarmes e health checks",
+    "type": "multiple",
+    "question": "Um serviço de pagamentos tem dois alarmes do Amazon CloudWatch, `cpu-alta` e `latencia-alta`, e cada um notifica um tópico do Amazon SNS que aciona o plantão. Picos isolados de CPU durante tarefas em lote acordam a equipe sem que os clientes sejam afetados. A equipe quer ser acionada somente quando os dois problemas ocorrerem ao mesmo tempo e continuar vendo o estado de cada alarme no painel. Quais ações atendem ao requisito? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Criar um alarme composto com a regra `ALARM(\"cpu-alta\") AND ALARM(\"latencia-alta\")` e a notificação ao tópico.",
+        "explanation": "Correta. Um alarme composto define o próprio estado a partir do estado de outros alarmes, combinados com lógica booleana. Com `AND`, ele só entra em `ALARM` quando os dois alarmes de métrica estão em `ALARM` ao mesmo tempo, e é nele que fica a ação de notificação."
+      },
+      {
+        "key": "B",
+        "text": "Criar um alarme composto com a regra `ALARM(\"cpu-alta\") OR ALARM(\"latencia-alta\")` e a notificação ao tópico.",
+        "explanation": "Incorreta. Com `OR`, o alarme composto entra em `ALARM` quando qualquer um dos dois dispara. O pico isolado de CPU continuaria acionando o plantão, que é justamente o ruído a eliminar."
+      },
+      {
+        "key": "C",
+        "text": "Criar um alarme de metric math com a expressão `m1 + m2`, somando CPU e latência, e um limite único.",
+        "explanation": "Incorreta. Somar métricas de unidades diferentes não expressa a condição de as duas estarem acima dos respectivos limites: um valor muito alto de uma delas ultrapassa o limite único sozinho. A condição desejada é sobre o estado de dois alarmes."
+      },
+      {
+        "key": "D",
+        "text": "Definir `TreatMissingData` como `notBreaching` no alarme `cpu-alta`.",
+        "explanation": "Incorreta. `TreatMissingData` define como o alarme avalia períodos sem dados. Durante as tarefas em lote a métrica de CPU existe e está alta, então o alarme continuaria disparando e notificando."
+      },
+      {
+        "key": "E",
+        "text": "Remover as ações de notificação dos alarmes `cpu-alta` e `latencia-alta`, mantendo os dois ativos.",
+        "explanation": "Correta. Para reduzir ruído, as ações ficam só no alarme composto e os alarmes monitorados são mantidos sem ações. Eles continuam sendo avaliados e visíveis no painel, e servem de entrada para a regra do composto, mas deixam de acionar o plantão sozinhos."
+      }
+    ],
+    "correct": [
+      "A",
+      "E"
+    ],
+    "trigger": "'somente quando os dois problemas ocorrerem ao mesmo tempo' + 'continuar vendo o estado de cada alarme' → alarme composto com AND e ações apenas no composto",
+    "reference": "Composite alarms — https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-combining.html"
+  },
+  {
+    "id": "d4-041",
+    "domain": 4,
+    "skill": "4.3.1",
+    "topic": "Concorrência e performance",
+    "type": "multiple",
+    "question": "Uma função do AWS Lambda atende a um portal interno usado em dias úteis, das 8h às 18h. Às 8h o tráfego sobe de quase zero ao pico em menos de um minuto, e fora desse horário quase não há invocações. Hoje o alias `prod` mantém 200 unidades de simultaneidade provisionada o tempo todo. A equipe quer reduzir esse custo sem voltar a ter cold starts no início do expediente e sem escrever automação própria. Quais ações atendem ao requisito? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Trocar a simultaneidade provisionada por simultaneidade reservada de 200 unidades na função.",
+        "explanation": "Incorreta. A simultaneidade reservada garante e limita quantas execuções simultâneas a função pode ter, sem custo adicional, mas não inicializa ambientes com antecedência. O pico das 8h voltaria a encontrar cold starts."
+      },
+      {
+        "key": "B",
+        "text": "Criar uma política de target tracking sobre `LambdaProvisionedConcurrencyUtilization` com alvo de 70%.",
+        "explanation": "Incorreta. O target tracking só ajusta a simultaneidade provisionada depois que alarmes do CloudWatch detectam a mudança de utilização, o que exige 3 pontos de dados (cerca de 3 minutos de carga sustentada), e é indicado para tráfego sem padrão previsível. Com a subida em menos de um minuto, os ambientes extras chegariam tarde, e as primeiras requisições das 8h encontrariam cold starts."
+      },
+      {
+        "key": "C",
+        "text": "Registrar o alias `prod` como alvo escalável no Application Auto Scaling, com capacidade mínima e máxima.",
+        "explanation": "Correta. O Application Auto Scaling gerencia a simultaneidade provisionada de um alias ou de uma versão depois que esse recurso é registrado como alvo escalável (dimensão `lambda:function:ProvisionedConcurrency`), com capacidade mínima e máxima. Esse registro é o pré-requisito para qualquer ajuste automático, agendado ou por utilização."
+      },
+      {
+        "key": "D",
+        "text": "Criar ações agendadas que elevem a simultaneidade provisionada antes das 8h e a reduzam depois das 18h.",
+        "explanation": "Correta. Para padrões de tráfego previsíveis, a recomendação é a escalabilidade agendada do Application Auto Scaling: as ações agendadas deixam os ambientes inicializados antes do pico e reduzem a simultaneidade provisionada fora do expediente, cortando o custo ocioso sem código próprio."
+      },
+      {
+        "key": "E",
+        "text": "Agendar no Amazon EventBridge invocações periódicas da função para manter os ambientes aquecidos.",
+        "explanation": "Incorreta. Invocações periódicas são automação própria e mantêm, na melhor das hipóteses, poucos ambientes ativos, sem garantia do Lambda. Elas não asseguram ambientes prontos para o pico simultâneo das 8h."
+      }
+    ],
+    "correct": [
+      "C",
+      "D"
+    ],
+    "trigger": "'das 8h às 18h' + 'em menos de um minuto' + 'sem escrever automação própria' → escalabilidade agendada da simultaneidade provisionada (Application Auto Scaling)",
+    "reference": "Configuring provisioned concurrency for an Event Function — https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html"
+  },
+  {
+    "id": "d4-042",
+    "domain": 4,
+    "skill": "4.3.3",
+    "topic": "Cache e mensageria",
+    "type": "single",
+    "question": "Uma função do AWS Lambda tem simultaneidade reservada de 100 e dois mapeamentos de origem de eventos do Amazon SQS: a fila `pedidos`, que é urgente, e a fila `relatorios`, que recebe milhares de mensagens de uma vez. Quando a fila `relatorios` enche, suas invocações ocupam quase toda a simultaneidade da função e as mensagens de `pedidos` atrasam. A equipe quer que a fila `relatorios` use no máximo 20 execuções simultâneas, sem reduzir o limite da função. O que a equipe deve configurar?",
+    "options": [
+      {
+        "key": "A",
+        "text": "`BatchSize` igual a 20 no mapeamento de origem de eventos da fila `relatorios`.",
+        "explanation": "Incorreta. `BatchSize` define quantas mensagens, no máximo, cada invocação recebe. Ele não limita quantas invocações o mapeamento dispara em paralelo: com a fila cheia, o Lambda continua aumentando a quantidade de leitores e de execuções simultâneas."
+      },
+      {
+        "key": "B",
+        "text": "`MaximumBatchingWindowInSeconds` igual a 20 no mapeamento de origem de eventos da fila `relatorios`.",
+        "explanation": "Incorreta. A janela de lote é o tempo que o Lambda espera para juntar mensagens antes de invocar a função. Ela muda o tamanho e o ritmo dos lotes, mas não impõe um teto de execuções simultâneas para a fila."
+      },
+      {
+        "key": "C",
+        "text": "Simultaneidade reservada de 20 na função, em vez das 100 unidades atuais.",
+        "explanation": "Incorreta. A simultaneidade reservada é um limite da função inteira, somando as duas filas. Reduzi-la contraria o requisito, deixa `pedidos` disputando as mesmas 20 execuções e ainda faz o Lambda aplicar throttling às invocações que passam do limite."
+      },
+      {
+        "key": "D",
+        "text": "`MaximumConcurrency` igual a 20 no `ScalingConfig` do mapeamento da fila `relatorios`.",
+        "explanation": "Correta. A simultaneidade máxima é uma configuração do mapeamento de origem de eventos do SQS: ela limita quantas instâncias da função aquela fila pode invocar ao mesmo tempo, e cada mapeamento pode ter o próprio valor. Serve justamente para impedir que uma fila consuma toda a simultaneidade reservada da função. O valor aceito vai de 2 a 1.000 e não há cobrança pelo recurso."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'dois mapeamentos de origem de eventos' + 'no máximo 20 execuções simultâneas' + 'sem reduzir o limite da função' → MaximumConcurrency no ScalingConfig do mapeamento",
+    "reference": "Configuring scaling behavior for SQS event source mappings — https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html"
+  },
+  {
+    "id": "d4-043",
+    "domain": 4,
+    "skill": "4.2.2",
+    "topic": "Logs e métricas",
+    "type": "single",
+    "question": "Uma função do AWS Lambda em Python chama `PutMetricData` de forma síncrona três vezes por invocação para publicar métricas de negócio. Nos picos, essas chamadas somam dezenas de milissegundos à duração e às vezes falham por throttling da API do Amazon CloudWatch. A equipe cria métricas novas com frequência e quer publicá-las sem chamadas de API no handler e sem criar um recurso a mais para cada métrica. O que a equipe deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Agrupar as três métricas em uma única chamada `PutMetricData` ao final de cada invocação.",
+        "explanation": "Incorreta. Agrupar reduz a quantidade de chamadas, mas a função continua fazendo uma chamada síncrona à API do CloudWatch em toda invocação, sujeita à mesma latência e ao mesmo throttling nos picos."
+      },
+      {
+        "key": "B",
+        "text": "Gravar na saída padrão um JSON no embedded metric format (EMF) com as métricas da invocação.",
+        "explanation": "Correta. Com o EMF, as métricas personalizadas são geradas de forma assíncrona a partir de logs: a função só escreve um JSON estruturado na saída padrão, e o CloudWatch extrai as métricas. Não há chamada a `PutMetricData` (basta a permissão `logs:PutLogEvents`), e uma métrica nova exige apenas mudar o que o código escreve."
+      },
+      {
+        "key": "C",
+        "text": "Registrar os valores em log comum e criar um filtro de métrica no grupo de logs para cada um.",
+        "explanation": "Incorreta. Filtros de métrica também transformam logs em métricas sem chamada de API, mas cada métrica precisa do próprio filtro configurado no grupo de logs. Isso contraria o requisito de não criar um recurso a mais a cada métrica nova."
+      },
+      {
+        "key": "D",
+        "text": "Gravar os valores como anotações do AWS X-Ray no subsegmento de cada invocação.",
+        "explanation": "Incorreta. Anotações são pares de chave e valor indexados para filtrar rastreamentos no X-Ray. Elas não viram métricas personalizadas do CloudWatch e só existem nas requisições amostradas, o que distorceria qualquer contagem."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'de forma síncrona três vezes por invocação' + 'sem chamadas de API no handler' + 'sem criar um recurso a mais para cada métrica' → embedded metric format (métricas assíncronas a partir do log)",
+    "reference": "Embedding metrics within logs — https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Embedded_Metric_Format.html"
+  },
+  {
+    "id": "d4-044",
+    "domain": 4,
+    "skill": "4.1.4",
+    "topic": "Causa raiz e erros",
+    "type": "single",
+    "question": "Ontem, a primeira implantação de uma stack do AWS CloudFormation falhou porque o template pedia um bucket do Amazon S3 com um nome que já existia. Um desenvolvedor corrigiu o nome no template e executou o pipeline de novo, mas a etapa de deploy terminou com a saída abaixo. O que ele deve fazer para implantar o template corrigido?",
+    "code": {
+      "lang": "log",
+      "text": "$ aws cloudformation deploy --stack-name pedidos-api \\\n    --template-file packaged.yaml --capabilities CAPABILITY_IAM\n\nAn error occurred (ValidationError) when calling the CreateChangeSet\noperation: Stack:arn:aws:cloudformation:sa-east-1:111122223333:stack/\npedidos-api/5c1e9a70-9b1d-11ef-8f4e-0a1b2c3d4e5f is in ROLLBACK_COMPLETE\nstate and can not be updated."
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Excluir a stack `pedidos-api` e executar o deploy outra vez, para criá-la do zero.",
+        "explanation": "Correta. `ROLLBACK_COMPLETE` só existe depois de uma criação de stack que falhou: os recursos criados na tentativa foram removidos e sobrou apenas o registro da stack. Nesse estado, a única operação permitida é a exclusão. Depois de excluir, o deploy cria a stack de novo com o template corrigido."
+      },
+      {
+        "key": "B",
+        "text": "Executar `continue-update-rollback` na stack e, em seguida, repetir o deploy do template.",
+        "explanation": "Incorreta. `continue-update-rollback` retoma a reversão de uma atualização que ficou em `UPDATE_ROLLBACK_FAILED`. Aqui a reversão da criação terminou com sucesso; não há reversão pendente para continuar."
+      },
+      {
+        "key": "C",
+        "text": "Repetir o deploy com a opção `--disable-rollback`, para preservar os recursos já criados.",
+        "explanation": "Incorreta. `--disable-rollback` muda o que acontece quando uma operação falha: os recursos provisionados com sucesso são preservados em vez de revertidos. A opção não torna atualizável uma stack que já está em `ROLLBACK_COMPLETE`, e o change set continuaria sendo recusado."
+      },
+      {
+        "key": "D",
+        "text": "Trocar o comando por `update-stack`, que atualiza a stack sem criar um change set.",
+        "explanation": "Incorreta. O problema não é o change set, e sim o estado da stack. Qualquer atualização, direta ou por change set, é recusada enquanto a stack estiver em `ROLLBACK_COMPLETE`."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'primeira implantação' + 'falhou' + 'executou o pipeline de novo' → stack em ROLLBACK_COMPLETE só aceita exclusão; excluir e criar de novo",
+    "reference": "View CloudFormation stack events — https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/view-stack-events.html"
+  },
+  {
+    "id": "d4-045",
+    "domain": 4,
+    "skill": "4.3.2",
+    "topic": "Concorrência e performance",
+    "type": "single",
+    "question": "Um serviço do Amazon ECS no AWS Fargate gera relatórios em PDF. A definição de tarefa tem `memory` de 2048 MiB no nível da tarefa, e o único contêiner tem `memory` de 512 e `memoryReservation` de 256. Ao gerar relatórios grandes, as tarefas param com o motivo `OutOfMemoryError: Container killed due to memory usage`, embora o processo precise de no máximo 900 MiB. Qual mudança resolve o problema?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Aumentar o `memory` da tarefa para 4096 MiB, mantendo a definição do contêiner como está.",
+        "explanation": "Incorreta. A tarefa já tem 2048 MiB, mais que o dobro do pico de 900 MiB. O que encerra o contêiner é o limite definido para ele, de 512 MiB, e esse limite continuaria igual; a mudança só aumentaria o custo."
+      },
+      {
+        "key": "B",
+        "text": "Aumentar o `memoryReservation` do contêiner para 500 MiB, mantendo o `memory` do contêiner.",
+        "explanation": "Incorreta. `memoryReservation` é o limite flexível: a quantidade reservada para o contêiner, que pode ser ultrapassada quando há memória livre. O teto continua sendo o `memory` do contêiner, de 512 MiB, abaixo do pico do processo."
+      },
+      {
+        "key": "C",
+        "text": "Aumentar o `memory` do contêiner para 1024 MiB, valor que cabe no tamanho da tarefa.",
+        "explanation": "Correta. O `memory` da definição do contêiner é um limite rígido: se o contêiner tenta usar mais que isso, ele é encerrado, mesmo com memória sobrando na tarefa. Com o pico de 900 MiB, o limite de 512 MiB é a causa do erro. Elevar o limite do contêiner para um valor acima do pico e dentro dos 2048 MiB da tarefa resolve sem aumentar a tarefa."
+      },
+      {
+        "key": "D",
+        "text": "Aumentar o `stopTimeout` do contêiner, para que o processo libere memória antes de parar.",
+        "explanation": "Incorreta. `stopTimeout` é o tempo de espera entre o pedido de parada do contêiner e o encerramento forçado, quando o ECS interrompe uma tarefa. Ele não tem relação com o limite de memória que provoca o encerramento do contêiner."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'Container killed due to memory usage' + 'no máximo 900 MiB' → limite rígido de memória do contêiner abaixo do pico; aumentar o memory do contêiner",
+    "reference": "Amazon ECS task definition parameters for Fargate — https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html"
+  },
+  {
+    "id": "d4-046",
+    "domain": 4,
+    "skill": "4.1.5",
+    "topic": "Causa raiz e erros",
+    "type": "single",
+    "question": "Depois de cada deploy, um serviço passa a gravar no Amazon CloudWatch Logs mensagens de erro inéditas, que nem sempre trazem palavras como `ERROR` ou `Exception`. Os filtros de métrica da equipe só contam textos já conhecidos, e as falhas novas são percebidas tarde. A equipe quer que o CloudWatch aprenda sozinho o conteúdo habitual do grupo de logs e aponte desvios nos eventos que chegam, com a possibilidade de criar alarme e sem manter uma lista de padrões. O que a equipe deve usar?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Um filtro de métrica com o padrão `?ERROR ?Exception ?Timeout` e um alarme sobre a contagem.",
+        "explanation": "Incorreta. O filtro de métrica conta os eventos que contêm pelo menos um dos termos listados. Ele continua dependendo de uma lista mantida pela equipe e não enxerga mensagens inéditas que não tragam nenhuma dessas palavras."
+      },
+      {
+        "key": "B",
+        "text": "Um detector de anomalias de log (log anomaly detector) criado no grupo de logs do serviço.",
+        "explanation": "Correta. O detector usa machine learning e reconhecimento de padrões para estabelecer uma linha de base do conteúdo habitual do grupo de logs. Ele treina com os eventos das duas últimas semanas e depois analisa os logs que chegam, sinalizando como anomalia o que foge do conhecido, com prioridade atribuída automaticamente. Também é possível criar alarmes para o detector, sem escrever padrões."
+      },
+      {
+        "key": "C",
+        "text": "Um alarme com detecção de anomalias aplicado à métrica de erros 5xx do serviço.",
+        "explanation": "Incorreta. A detecção de anomalias de métricas cria uma faixa de valores esperados para um número, como a contagem de erros 5xx. Ela não lê o conteúdo dos logs: uma mensagem nova que não altere essa contagem passaria despercebida."
+      },
+      {
+        "key": "D",
+        "text": "O gerador de consultas em linguagem natural do Logs Insights, executado após cada deploy.",
+        "explanation": "Incorreta. O gerador escreve consultas do Logs Insights a partir de um pedido em texto. Alguém precisa pedir e executar a consulta a cada deploy, sabendo o que procurar; não há aprendizado do conteúdo habitual nem análise contínua dos eventos que chegam."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'mensagens de erro inéditas' + 'aprenda sozinho o conteúdo habitual' + 'sem manter uma lista de padrões' → detector de anomalias de log no grupo de logs",
+    "reference": "Log anomaly detection — https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/LogsAnomalyDetection.html"
+  },
+  {
+    "id": "d4-047",
+    "domain": 4,
+    "skill": "4.2.1",
+    "topic": "Logs e métricas",
+    "type": "single",
+    "question": "O processamento de um pedido passa por três funções do AWS Lambda em Python, ligadas por filas do Amazon SQS. As três usam o Logger do Powertools for AWS Lambda e gravam logs em JSON, mas o único identificador em cada linha é o `function_request_id` da própria invocação. Para atender a chamados de suporte, a equipe quer recuperar toda a jornada de um pedido com uma única consulta do CloudWatch Logs Insights, filtrando por um só campo. O que a equipe deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Enviar os logs das três funções para um mesmo grupo de logs, definido em `LoggingConfig`.",
+        "explanation": "Incorreta. Várias funções podem gravar no mesmo grupo de logs, o que facilita consultar tudo em um lugar. Mas as linhas continuariam sem um campo em comum que identifique o pedido, e o Logs Insights já consegue consultar vários grupos de uma vez."
+      },
+      {
+        "key": "B",
+        "text": "Filtrar pelo `function_request_id` da primeira função, repetido pelo Lambda nas etapas seguintes.",
+        "explanation": "Incorreta. O `function_request_id` é o ID de requisição de uma invocação. Cada função invocada a partir de uma fila recebe um ID próprio, então o valor da primeira etapa não aparece nos logs das outras duas."
+      },
+      {
+        "key": "C",
+        "text": "Reduzir o nível de log das três funções para `DEBUG`, registrando mais detalhes de cada etapa.",
+        "explanation": "Incorreta. O nível `DEBUG` aumenta a quantidade de linhas e o custo de ingestão, mas não cria vínculo entre as etapas. Sem um identificador comum, mais detalhe não permite juntar a jornada de um pedido."
+      },
+      {
+        "key": "D",
+        "text": "Propagar um ID de correlação nas mensagens e registrá-lo no Logger com `set_correlation_id`.",
+        "explanation": "Correta. Um ID de correlação gerado no início da jornada e enviado junto de cada mensagem permite que todas as funções gravem o mesmo valor. No Logger do Powertools, `correlation_id_path` extrai o ID do evento e `set_correlation_id` o define em qualquer ponto do código; a partir daí toda linha JSON traz o campo `correlation_id`, e um único filtro por esse campo devolve a jornada inteira."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'ligadas por filas' + 'toda a jornada de um pedido' + 'filtrando por um só campo' → ID de correlação propagado e gravado em todas as linhas de log estruturado",
+    "reference": "Logger - Powertools for AWS Lambda (Python) — https://docs.aws.amazon.com/powertools/python/latest/core/logger/"
+  },
+  {
+    "id": "d4-048",
+    "domain": 4,
+    "skill": "4.3.5",
+    "topic": "Logs e métricas",
+    "type": "single",
+    "question": "Uma tabela do Amazon DynamoDB em modo provisionado registra throttling nos horários de pico, embora o consumo total fique bem abaixo da capacidade provisionada. A equipe suspeita que poucas chaves de partição concentram o tráfego e precisa confirmar quais são as chaves mais acessadas e quais mais sofrem throttling, sem alterar a aplicação e com o menor esforço operacional. O que a equipe deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Ativar o CloudWatch Contributor Insights para DynamoDB na tabela e consultar os gráficos.",
+        "explanation": "Correta. Com o Contributor Insights ativado na tabela ou em um índice secundário global, o DynamoDB cria as regras por conta própria e entrega relatórios e gráficos com as chaves dos itens mais acessados e dos que mais sofrem throttling. É uma configuração da tabela, sem mudança na aplicação, e mostra exatamente a concentração de tráfego que a equipe quer confirmar."
+      },
+      {
+        "key": "B",
+        "text": "Ativar o DynamoDB Streams na tabela e contar as chaves em uma função do AWS Lambda.",
+        "explanation": "Incorreta. O stream registra as modificações de itens que foram concluídas. Leituras e requisições recusadas por throttling não aparecem nele, e ainda seria preciso escrever e manter o código de contagem."
+      },
+      {
+        "key": "C",
+        "text": "Comparar as métricas `ConsumedReadCapacityUnits` e `ThrottledRequests` da tabela no CloudWatch.",
+        "explanation": "Incorreta. Essas métricas são agregadas por tabela ou por índice. Elas confirmam que há throttling com capacidade sobrando, o que a equipe já sabe, mas não dizem quais chaves concentram o tráfego."
+      },
+      {
+        "key": "D",
+        "text": "Instrumentar a aplicação com o AWS X-Ray e agrupar os rastreamentos por operação do DynamoDB.",
+        "explanation": "Incorreta. O rastreamento mostra latência e erros das chamadas ao DynamoDB em cada requisição amostrada. Exige alterar a aplicação e não produz um ranking das chaves de partição mais acessadas ou mais recusadas."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'poucas chaves de partição concentram o tráfego' + 'quais são as chaves mais acessadas' + 'sem alterar a aplicação' → CloudWatch Contributor Insights para DynamoDB",
+    "reference": "CloudWatch contributor insights for DynamoDB: How it works — https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/contributorinsights_HowItWorks.html"
+  },
+  {
+    "id": "d4-049",
+    "domain": 4,
+    "skill": "4.1.2",
+    "topic": "Tracing",
+    "type": "single",
+    "question": "Uma aplicação já envia rastreamentos ao AWS X-Ray. A equipe quer um mapa de rastreamento que considere apenas as requisições com tempo de resposta acima de 3 segundos e uma métrica no Amazon CloudWatch com a contagem desses rastreamentos, para criar um alarme. Tudo deve ser feito sem alterar o código da aplicação. O que a equipe deve configurar?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Uma regra de amostragem do X-Ray com taxa de 100%, para registrar todas as requisições.",
+        "explanation": "Incorreta. A regra de amostragem controla quantas requisições são registradas, e essa decisão é tomada antes de se saber quanto a requisição vai demorar. Ela não separa os rastreamentos lentos em um mapa próprio nem publica uma contagem deles."
+      },
+      {
+        "key": "B",
+        "text": "Um filtro de métrica no CloudWatch Logs que conte as linhas de log com duração acima de 3 segundos.",
+        "explanation": "Incorreta. O filtro de métrica gera uma contagem a partir dos logs, desde que a aplicação registre a duração. Ele não tem relação com os rastreamentos e não produz um mapa de rastreamento restrito às requisições lentas."
+      },
+      {
+        "key": "C",
+        "text": "Um grupo do X-Ray definido pela expressão de filtro `responsetime > 3`.",
+        "explanation": "Correta. Um grupo é um conjunto de rastreamentos definido por uma expressão de filtro. O X-Ray compara cada rastreamento recebido com a expressão, permite aplicar o grupo como filtro no mapa de rastreamento e publica no CloudWatch, a cada minuto, métricas com a quantidade de rastreamentos que casam. `responsetime` é a palavra-chave numérica do tempo de resposta, em segundos. Nada muda no código."
+      },
+      {
+        "key": "D",
+        "text": "Uma anotação `lenta` gravada nos segmentos das requisições demoradas, usada como filtro no console.",
+        "explanation": "Incorreta. Anotações são indexadas e servem para filtrar rastreamentos, mas precisam ser gravadas pelo código instrumentado, o que contraria a restrição. Além disso, o tempo de resposta já é um dado do rastreamento, disponível para filtro sem anotação."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'apenas as requisições com tempo de resposta acima de 3 segundos' + 'uma métrica no Amazon CloudWatch' + 'sem alterar o código' → grupo do X-Ray com expressão de filtro",
+    "reference": "Configuring groups — https://docs.aws.amazon.com/xray/latest/devguide/xray-console-groups.html"
+  },
+  {
+    "id": "d4-050",
+    "domain": 4,
+    "skill": "4.2.5",
+    "topic": "Alarmes e health checks",
+    "type": "single",
+    "question": "Para diminuir o tamanho da imagem, uma equipe trocou a imagem base de um serviço do Amazon ECS no AWS Fargate por uma imagem mínima, que contém apenas o binário da aplicação e um shell. Depois do deploy, as tarefas passaram a ser substituídas em sequência com o motivo `Task failed container health checks`. A aplicação fica pronta em cerca de 5 segundos e responde normalmente em `/health` quando acessada pelo load balancer. A definição do contêiner não mudou e tem o trecho abaixo. Qual é a causa mais provável?",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"healthCheck\": {\n    \"command\": [\n      \"CMD-SHELL\",\n      \"curl -f http://localhost:8080/health || exit 1\"\n    ],\n    \"interval\": 30,\n    \"timeout\": 5,\n    \"retries\": 3,\n    \"startPeriod\": 60\n  }\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "O comando usa `localhost`, que não alcança a aplicação em tarefas com modo de rede `awsvpc`.",
+        "explanation": "Incorreta. O health check do contêiner é executado dentro do próprio contêiner e se conecta à aplicação pela interface de loopback, em `localhost` ou `127.0.0.1`. O modo de rede da tarefa não impede esse acesso."
+      },
+      {
+        "key": "B",
+        "text": "O comando roda dentro do contêiner, e a nova imagem não traz o utilitário `curl`.",
+        "explanation": "Correta. O comando do health check é executado dentro do contêiner, então precisa existir na imagem. Na imagem mínima o `curl` não está presente: o shell não encontra o comando, o código de saída é diferente de zero e, após as tentativas, o contêiner é marcado como `UNHEALTHY` e o serviço substitui a tarefa. A correção é incluir a ferramenta na imagem ou trocar o comando por algo que a imagem contenha."
+      },
+      {
+        "key": "C",
+        "text": "O `startPeriod` de 60 segundos é curto, e as falhas da inicialização esgotam as tentativas.",
+        "explanation": "Incorreta. O `startPeriod` é a carência em que falhas não contam para o limite de tentativas. A aplicação fica pronta em cerca de 5 segundos, bem antes dos 60 configurados, e o parâmetro já funcionava antes da troca da imagem."
+      },
+      {
+        "key": "D",
+        "text": "O security group da tarefa não libera a porta 8080 para o agente do ECS fazer a verificação.",
+        "explanation": "Incorreta. A verificação não vem de fora pela rede: o comando roda no contêiner e fala com a aplicação localmente. Security groups não participam desse caminho, e o acesso pelo load balancer mostra que a porta já está liberada para quem precisa."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'imagem mínima' + 'apenas o binário da aplicação e um shell' + 'Task failed container health checks' → comando do health check roda no contêiner e precisa existir na imagem",
+    "reference": "Determine Amazon ECS task health using container health checks — https://docs.aws.amazon.com/AmazonECS/latest/developerguide/healthcheck.html"
+  },
+  {
+    "id": "d4-051",
+    "domain": 4,
+    "skill": "4.3.1",
+    "topic": "Concorrência e performance",
+    "type": "single",
+    "question": "Uma API roda em instâncias do Amazon EC2 em um grupo do Auto Scaling, atrás de um Application Load Balancer. A aplicação passa a maior parte do tempo esperando respostas de um serviço externo: a CPU quase não varia com a carga e fica abaixo de 25% mesmo com as instâncias saturadas, e a política de target tracking de CPU a 60% nunca aumenta a frota. Cada instância atende bem até cerca de 800 requisições por minuto, e os picos não têm horário previsível. Qual política de escalabilidade a equipe deve adotar?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Target tracking com `ASGAverageCPUUtilization`, reduzindo o valor de destino de 60% para 20%.",
+        "explanation": "Incorreta. Para o target tracking, a métrica precisa refletir o quanto a instância está ocupada e variar na proporção da quantidade de instâncias. Nesta aplicação a CPU fica baixa com pouca ou muita carga, então um destino de 20% faria a frota oscilar sem relação com a demanda."
+      },
+      {
+        "key": "B",
+        "text": "Target tracking com uma métrica personalizada baseada no `TargetResponseTime` do load balancer.",
+        "explanation": "Incorreta. A latência pode subir com a utilização, mas não muda de forma proporcional ao número de instâncias, e por isso não é uma métrica adequada ao target tracking. Aqui ela ainda depende do serviço externo: adicionar instâncias não a reduziria."
+      },
+      {
+        "key": "C",
+        "text": "Ações agendadas que aumentem a capacidade desejada nos horários de maior movimento do dia.",
+        "explanation": "Incorreta. A escalabilidade agendada ajusta a capacidade em horários definidos e serve para carga previsível. Os picos desta API não têm horário certo, então a frota ficaria pequena nos picos fora da agenda e ociosa no restante."
+      },
+      {
+        "key": "D",
+        "text": "Target tracking com `ALBRequestCountPerTarget` e destino pouco abaixo do limite por instância.",
+        "explanation": "Correta. `ALBRequestCountPerTarget` é uma métrica predefinida do target tracking: a média de requisições do Application Load Balancer por destino do grupo. Ela mede a carga real de cada instância e cai na proporção em que instâncias são adicionadas, ao contrário da CPU neste caso. A política exige o `ResourceLabel` que identifica o target group."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'fica abaixo de 25% mesmo com as instâncias saturadas' + '800 requisições por minuto' + 'não têm horário previsível' → target tracking por requisições por destino (ALBRequestCountPerTarget)",
+    "reference": "Target tracking scaling policies for Amazon EC2 Auto Scaling — https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html"
+  },
+  {
+    "id": "d4-052",
+    "domain": 4,
+    "skill": "4.3.6",
+    "topic": "Concorrência e performance",
+    "type": "single",
+    "question": "Uma desenvolvedora executou, no terminal integrado do Kiro IDE, um teste de carga local com um profiler. A saída lista as funções que mais consomem tempo de CPU. Ela quer que o agente do Kiro analise esse resultado junto com o código e proponha melhorias de eficiência, sem copiar e colar a saída no chat. O que ela deve incluir na mensagem do chat?",
+    "options": [
+      {
+        "key": "A",
+        "text": "O provedor de contexto `#terminal`, com o pedido de análise da saída do profiler.",
+        "explanation": "Correta. O provedor `#terminal` inclui no contexto da conversa a saída recente do terminal ativo e o histórico de comandos. Assim o agente recebe o resultado do profiler como está e pode cruzá-lo com o código para apontar os gargalos e sugerir mudanças, sem cópia manual."
+      },
+      {
+        "key": "B",
+        "text": "O provedor de contexto `#problems`, com o pedido de correção dos pontos mais lentos.",
+        "explanation": "Incorreta. `#problems` inclui os problemas apontados no arquivo atual, como erros e avisos de compilação ou de lint. A saída de um profiler executado no terminal não faz parte desse conjunto."
+      },
+      {
+        "key": "C",
+        "text": "O provedor de contexto `#git diff`, com o pedido de revisão das mudanças recentes.",
+        "explanation": "Incorreta. `#git diff` inclui as alterações atuais do repositório Git. Ele serve para explicar ou revisar o que mudou, mas não leva ao agente o resultado do teste de carga."
+      },
+      {
+        "key": "D",
+        "text": "O provedor de contexto `#codebase`, com o pedido de busca das funções mais custosas.",
+        "explanation": "Incorreta. `#codebase` deixa o Kiro localizar por conta própria os arquivos relevantes do projeto. Ele traz código, não medições: sem a saída do profiler, o agente só poderia supor onde o tempo de CPU é gasto."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'no terminal integrado do Kiro IDE' + 'A saída lista as funções' + 'sem copiar e colar' → provedor de contexto #terminal no chat do Kiro",
+    "reference": "Chat - IDE 1.x - Docs - Kiro — https://kiro.dev/docs/ide/chat/"
+  },
+  {
+    "id": "d4-053",
+    "domain": 4,
+    "skill": "4.3.4",
+    "topic": "Cache e mensageria",
+    "type": "single",
+    "question": "Um front-end estático é publicado várias vezes ao dia em um bucket do Amazon S3 servido pelo Amazon CloudFront. O `index.html` tem cache curto, mas `app.js` e `app.css` são entregues com `Cache-Control: max-age=31536000` para aproveitar o cache do navegador. Depois de cada deploy, muitos usuários continuam executando o `app.js` antigo, guardado no navegador ou em proxies corporativos. A equipe quer que todos recebam os arquivos novos logo após o deploy, sem abrir mão do cache longo e com rollback simples. O que a equipe deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Criar uma invalidação para o caminho `/*` na distribuição ao final de cada deploy.",
+        "explanation": "Incorreta. A invalidação remove os arquivos dos caches de borda do CloudFront, e a próxima requisição busca a versão nova na origem. Quem tem o arquivo guardado no navegador ou atrás de um proxy corporativo continua vendo a versão antiga até ela expirar."
+      },
+      {
+        "key": "B",
+        "text": "Ativar o versionamento do bucket do S3 de origem, mantendo os nomes atuais dos arquivos.",
+        "explanation": "Incorreta. O versionamento de objetos do S3 guarda versões anteriores de uma mesma chave e não tem relação com nomes de arquivo versionados. A URL continuaria igual, e os caches do navegador seguiriam entregando a cópia antiga."
+      },
+      {
+        "key": "C",
+        "text": "Incluir um identificador de versão no nome dos arquivos e atualizar o `index.html`.",
+        "explanation": "Correta. Com nomes de arquivo versionados, cada deploy gera URLs novas, que nenhum cache conhece. O controle sobre o que é entregue vale até para quem tem a versão anterior guardada localmente ou atrás de um proxy, e o cache longo é mantido. Voltar à versão anterior é só apontar o `index.html`, de cache curto, para os nomes antigos, e não há custo de invalidação."
+      },
+      {
+        "key": "D",
+        "text": "Definir `MinTTL`, `DefaultTTL` e `MaxTTL` iguais a 0 na política de cache da distribuição.",
+        "explanation": "Incorreta. Com os três TTLs em zero, o cache do CloudFront é desativado e toda requisição vai à origem, o que elimina o benefício da borda. Os navegadores e proxies que já guardaram o arquivo com `max-age` longo continuariam usando a cópia antiga."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'guardado no navegador ou em proxies corporativos' + 'sem abrir mão do cache longo' + 'rollback simples' → nomes de arquivo versionados em vez de invalidação",
+    "reference": "Invalidate files to remove content — https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html"
+  }
+]

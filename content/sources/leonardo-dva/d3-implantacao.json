@@ -1,0 +1,1963 @@
+[
+  {
+    "id": "d3-001",
+    "domain": 3,
+    "skill": "3.3.1",
+    "topic": "Empacotamento e artefatos",
+    "type": "single",
+    "question": "Uma função do Lambda em Python faz inferência com bibliotecas científicas. Com as novas dependências, o conteúdo descompactado do pacote passou a ter cerca de 1,4 GB, e o deploy do arquivo .zip é rejeitado por exceder o tamanho máximo. A equipe não quer baixar bibliotecas em tempo de execução nem dividir a função em várias. Qual forma de empacotamento resolve o problema?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Mover as bibliotecas para cinco camadas (layers) do Lambda e deixar apenas o código do handler no arquivo .zip.",
+        "explanation": "Incorreta. Camadas servem para compartilhar dependências e deixar o pacote da função menor, mas o limite de 250 MB descompactados vale para o conteúdo da função somado ao de todas as camadas. Com 1,4 GB de bibliotecas, o deploy continua sendo rejeitado."
+      },
+      {
+        "key": "B",
+        "text": "Enviar o arquivo .zip para um bucket do Amazon S3 e criar a função apontando para o objeto, sem upload direto.",
+        "explanation": "Incorreta. O upload pelo S3 contorna apenas o limite de 50 MB do arquivo .zip enviado diretamente pela API ou pelo console. O limite de 250 MB do conteúdo descompactado continua valendo, e o pacote do cenário tem 1,4 GB."
+      },
+      {
+        "key": "C",
+        "text": "Empacotar a função como imagem de contêiner, publicar a imagem no Amazon ECR e criar a função a partir dela.",
+        "explanation": "Correta. Uma função criada a partir de imagem de contêiner aceita até 10 GB de imagem descompactada, incluindo todas as camadas da imagem. As bibliotecas vão dentro da imagem, então nada é baixado em tempo de execução e a função continua sendo uma só."
+      },
+      {
+        "key": "D",
+        "text": "Aumentar o armazenamento efêmero `/tmp` da função para 10.240 MB e manter o deploy por arquivo .zip.",
+        "explanation": "Incorreta. O diretório `/tmp` é espaço de trabalho da execução, configurável de 512 MB a 10.240 MB. Ele não muda o limite de tamanho do pacote de implantação e só ajudaria se as bibliotecas fossem baixadas em tempo de execução, o que a equipe descartou."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'conteúdo descompactado' + 'cerca de 1,4 GB' + 'não quer baixar bibliotecas em tempo de execução' → imagem de contêiner (até 10 GB; .zip + camadas param em 250 MB)",
+    "reference": "Lambda quotas — https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+  },
+  {
+    "id": "d3-002",
+    "domain": 3,
+    "skill": "3.1.1",
+    "topic": "Empacotamento e artefatos",
+    "type": "single",
+    "question": "Um desenvolvedor moveu as dependências de uma função do Lambda em Python para uma camada (layer) e deixou apenas o handler no pacote da função. A camada foi anexada à função sem erros, mas toda invocação falha. A listagem resumida do arquivo da camada e o erro registrado estão abaixo. Qual é a causa da falha?",
+    "code": {
+      "lang": "text",
+      "text": "$ unzip -l deps-layer.zip\n  requests/__init__.py\n  requests/api.py\n  urllib3/__init__.py\n  certifi/cacert.pem\n\n[ERROR] Runtime.ImportModuleError: Unable to import module 'app':\nNo module named 'requests'"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "As bibliotecas estão na raiz do .zip da camada; no runtime Python, elas precisam ficar dentro da pasta `python/`.",
+        "explanation": "Correta. O Lambda extrai a camada em `/opt`, e cada runtime só procura dependências em caminhos específicos dessa pasta. Para Python, o .zip da camada precisa trazer as bibliotecas em `python/` (ou `python/lib/python3.x/site-packages`). Na listagem, `requests` está na raiz, fora do caminho de busca."
+      },
+      {
+        "key": "B",
+        "text": "O handler precisa copiar o conteúdo da camada de `/opt` para `/tmp` antes do primeiro `import` das bibliotecas.",
+        "explanation": "Incorreta. O próprio Lambda extrai o conteúdo da camada em `/opt` ao preparar o ambiente de execução, e o runtime já inclui as pastas certas de `/opt` no caminho de busca. Copiar para `/tmp` não é necessário; o problema é a estrutura de pastas do .zip."
+      },
+      {
+        "key": "C",
+        "text": "A função precisa da variável de ambiente `LD_LIBRARY_PATH` apontando para a raiz de `/opt`, onde a camada é extraída.",
+        "explanation": "Incorreta. `LD_LIBRARY_PATH` indica onde ficam bibliotecas nativas compartilhadas (a pasta `lib` da camada), não módulos Python. O erro do cenário é um módulo Python não encontrado, que se resolve colocando as bibliotecas na pasta `python/` da camada."
+      },
+      {
+        "key": "D",
+        "text": "A camada não inclui o arquivo `requirements.txt`, que o runtime usa para instalar as bibliotecas na inicialização.",
+        "explanation": "Incorreta. O Lambda não instala dependências a partir de `requirements.txt` na inicialização: as bibliotecas precisam estar prontas dentro do pacote da função ou da camada. Elas até estão na camada do cenário, mas fora da pasta `python/` que o runtime consulta."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'camada (layer)' + 'listagem resumida do arquivo da camada' → bibliotecas Python dentro de `python/` no .zip da camada",
+    "reference": "Packaging your layer content — https://docs.aws.amazon.com/lambda/latest/dg/packaging-layers.html"
+  },
+  {
+    "id": "d3-003",
+    "domain": 3,
+    "skill": "3.1.2",
+    "topic": "Contêineres",
+    "type": "single",
+    "question": "O repositório `pagamentos-api` no Amazon ECR recebe uma imagem a cada build e está acumulando imagens antigas. A política de ciclo de vida abaixo já remove imagens sem tag. A equipe quer acrescentar uma segunda regra que mantenha apenas as 30 imagens mais recentes cujas tags começam com `release`, sem afetar imagens com outras tags, como `hotfix-112`. Qual conteúdo do bloco `selection` da nova regra atende ao requisito?",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"rules\": [\n    {\n      \"rulePriority\": 1,\n      \"description\": \"Remove imagens sem tag apos 14 dias\",\n      \"selection\": {\n        \"tagStatus\": \"untagged\",\n        \"countType\": \"sinceImagePushed\",\n        \"countUnit\": \"days\",\n        \"countNumber\": 14\n      },\n      \"action\": { \"type\": \"expire\" }\n    }\n  ]\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "`tagStatus` igual a `any`, `countType` igual a `imageCountMoreThan` e `countNumber` igual a `30`.",
+        "explanation": "Incorreta. Com `tagStatus` igual a `any`, a regra é avaliada contra todas as imagens do repositório. O limite de 30 passaria a contar também as imagens `hotfix-112` e as sem tag, e não só as que começam com `release`."
+      },
+      {
+        "key": "B",
+        "text": "`tagStatus` igual a `tagged`, `tagPrefixList` com `release`, `countType` igual a `sinceImagePushed`, `countUnit` igual a `days` e `countNumber` igual a `30`.",
+        "explanation": "Incorreta. `sinceImagePushed` define um limite de tempo: a regra expiraria imagens `release` enviadas há mais de 30 dias, qualquer que fosse a quantidade. O requisito é por contagem (manter as 30 mais recentes), não por idade."
+      },
+      {
+        "key": "C",
+        "text": "`tagStatus` igual a `untagged`, `countType` igual a `imageCountMoreThan` e `countNumber` igual a `30`.",
+        "explanation": "Incorreta. `untagged` seleciona só imagens sem tag, que a regra 1 já trata. As imagens com tag `release` nunca seriam selecionadas e continuariam se acumulando."
+      },
+      {
+        "key": "D",
+        "text": "`tagStatus` igual a `tagged`, `tagPrefixList` com `release`, `countType` igual a `imageCountMoreThan` e `countNumber` igual a `30`.",
+        "explanation": "Correta. `tagged` com `tagPrefixList` restringe a regra às imagens cujas tags começam com `release`, e `imageCountMoreThan` com `countNumber` 30 define o número máximo de imagens a reter nesse conjunto; as excedentes mais antigas expiram. Imagens com outras tags não entram na seleção."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'apenas as 30 imagens mais recentes' + 'tags começam com' + 'sem afetar imagens com outras tags' → `tagged` + `tagPrefixList` + `imageCountMoreThan`",
+    "reference": "Lifecycle policy properties in Amazon ECR — https://docs.aws.amazon.com/AmazonECR/latest/userguide/lifecycle_policy_parameters.html"
+  },
+  {
+    "id": "d3-004",
+    "domain": 3,
+    "skill": "3.3.2",
+    "topic": "Contêineres",
+    "type": "single",
+    "question": "Um serviço do Amazon ECS no AWS Fargate usa o tipo de implantação rolling update. Na última atualização, a nova revisão da definição de tarefa tinha um erro: os contêineres encerravam logo na inicialização, e o serviço passou horas tentando iniciar tarefas até alguém intervir. A equipe quer que o próprio ECS detecte que a implantação não vai estabilizar e volte sozinho para a última implantação concluída, sem trocar o tipo de implantação. A configuração atual do serviço está abaixo. Qual alteração atende ao requisito?",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"deploymentController\": { \"type\": \"ECS\" },\n  \"deploymentConfiguration\": {\n    \"deploymentCircuitBreaker\": { \"enable\": false, \"rollback\": false },\n    \"maximumPercent\": 200,\n    \"minimumHealthyPercent\": 100\n  },\n  \"healthCheckGracePeriodSeconds\": 60\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Definir `enable` como `true` em `deploymentCircuitBreaker` e manter `rollback` como `false`.",
+        "explanation": "Incorreta. Só com `enable`, o circuit breaker marca a implantação como `FAILED` quando o serviço não atinge o estado estável e para de iniciar novas tarefas. Isso encerra as tentativas, mas o serviço não volta sozinho para a implantação anterior."
+      },
+      {
+        "key": "B",
+        "text": "Definir `enable` e `rollback` como `true` em `deploymentCircuitBreaker`.",
+        "explanation": "Correta. O deployment circuit breaker é o mecanismo do rolling update que verifica se as tarefas atingem o estado estável. Com a opção `rollback` ligada, uma implantação que falha é revertida automaticamente para a implantação mais recente em estado `COMPLETED`, sem mudar o tipo de implantação."
+      },
+      {
+        "key": "C",
+        "text": "Reduzir `minimumHealthyPercent` para `50` e `maximumPercent` para `100` na configuração de implantação.",
+        "explanation": "Incorreta. Esses dois parâmetros controlam quantas tarefas o ECS pode parar e iniciar ao mesmo tempo durante o rolling update. Eles não detectam uma implantação que não estabiliza e ainda permitiriam derrubar metade das tarefas saudáveis."
+      },
+      {
+        "key": "D",
+        "text": "Aumentar `healthCheckGracePeriodSeconds` para `600`, dando mais tempo às novas tarefas.",
+        "explanation": "Incorreta. O período de carência só adia o efeito das verificações de integridade do balanceador sobre tarefas recém-iniciadas. Contêineres que encerram na inicialização continuam falhando, e o serviço continuaria tentando sem reverter."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'rolling update' + 'volte sozinho para a última implantação concluída' + 'sem trocar o tipo de implantação' → deployment circuit breaker com `rollback`",
+    "reference": "How the Amazon ECS deployment circuit breaker detects failures — https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html"
+  },
+  {
+    "id": "d3-005",
+    "domain": 3,
+    "skill": "3.2.4",
+    "topic": "Contêineres",
+    "type": "multiple",
+    "question": "Uma equipe usa um único repositório do Amazon ECR para os ambientes de homologação e de produção de um serviço do Amazon ECS. Hoje o pipeline publica toda imagem com a tag `latest`, e na semana passada a produção recebeu uma imagem diferente da que tinha sido validada em homologação. A equipe precisa garantir que uma tag aponte sempre para a mesma imagem e que seja possível saber qual commit está em execução em cada ambiente. Quais ações atendem a esses requisitos? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Ativar a imutabilidade de tags no repositório, definindo `imageTagMutability` como `IMMUTABLE`.",
+        "explanation": "Correta. Com tags imutáveis, o ECR rejeita com `ImageTagAlreadyExistsException` o push de uma imagem com uma tag que já existe no repositório. Assim, a tag validada em homologação não pode passar a apontar para outra imagem antes de chegar à produção."
+      },
+      {
+        "key": "B",
+        "text": "Criar uma política de ciclo de vida que expire as imagens com a tag `latest` um dia depois do push.",
+        "explanation": "Incorreta. A política de ciclo de vida remove imagens antigas para controlar o tamanho do repositório. Ela não impede que `latest` seja sobrescrita por um build mais novo nem informa qual commit está em cada ambiente."
+      },
+      {
+        "key": "C",
+        "text": "Ativar a verificação de imagens no push (scan on push) para barrar imagens diferentes da validada.",
+        "explanation": "Incorreta. A verificação no push procura vulnerabilidades de software na imagem. Ela não compara a imagem com a que foi validada em homologação nem impede que uma tag seja sobrescrita."
+      },
+      {
+        "key": "D",
+        "text": "Marcar cada imagem com uma tag única por build, como o SHA do commit do Git, e usá-la na definição de tarefa.",
+        "explanation": "Correta. A recomendação para imagens do ECS é uma tag única por build, de preferência o SHA do commit do Git. A mesma tag validada em homologação é promovida para a definição de tarefa de produção, e a tag mostra qual versão do código está em cada ambiente."
+      },
+      {
+        "key": "E",
+        "text": "Manter a tag `latest` e forçar uma nova implantação do serviço de produção com `forceNewDeployment` após cada validação.",
+        "explanation": "Incorreta. Forçar uma nova implantação faz o serviço baixar a imagem para a qual `latest` aponta naquele instante. Se outro build tiver sido publicado depois da validação, a produção recebe uma imagem que não foi testada, exatamente o problema do cenário."
+      }
+    ],
+    "correct": [
+      "A",
+      "D"
+    ],
+    "trigger": "'tag aponte sempre para a mesma imagem' + 'qual commit está em execução em cada ambiente' → tags imutáveis no ECR + tag única por build (SHA do commit)",
+    "reference": "Best practices for Amazon ECS container images — https://docs.aws.amazon.com/AmazonECS/latest/developerguide/container-considerations.html"
+  },
+  {
+    "id": "d3-006",
+    "domain": 3,
+    "skill": "3.3.3",
+    "topic": "CloudFormation, SAM e CDK",
+    "type": "single",
+    "question": "Um desenvolvedor implanta o trecho de modelo do AWS CloudFormation abaixo. A fila e a função são criadas, mas a criação do recurso `OrdersMapping` falha com um erro indicando que o valor de `EventSourceArn` não é um ARN válido. Qual correção resolve o problema?",
+    "code": {
+      "lang": "yaml",
+      "text": "Resources:\n  OrdersQueue:\n    Type: AWS::SQS::Queue\n    Properties:\n      VisibilityTimeout: 120\n\n  OrdersMapping:\n    Type: AWS::Lambda::EventSourceMapping\n    Properties:\n      EventSourceArn: !Ref OrdersQueue\n      FunctionName: !Ref OrdersFunction\n      BatchSize: 10\n\n  # OrdersFunction e o perfil de execução estão em outra parte do modelo"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Adicionar `DependsOn: OrdersQueue` ao recurso `OrdersMapping`, para que a fila exista antes do mapeamento.",
+        "explanation": "Incorreta. `DependsOn` controla a ordem de criação, mas o uso de `!Ref OrdersQueue` já cria essa dependência de forma implícita. A fila existe quando o mapeamento é criado; o problema é o valor que `Ref` devolve, que continuaria sendo a URL."
+      },
+      {
+        "key": "B",
+        "text": "Trocar `!Ref OrdersQueue` por `!GetAtt OrdersQueue.Arn`, pois `Ref` em uma fila do SQS retorna a URL da fila.",
+        "explanation": "Correta. Para `AWS::SQS::Queue`, `Ref` retorna a URL da fila, e não o ARN. O atributo `Arn`, obtido com `Fn::GetAtt`, devolve o ARN que a propriedade `EventSourceArn` do mapeamento de origem de eventos exige."
+      },
+      {
+        "key": "C",
+        "text": "Trocar `!Ref OrdersQueue` por `!GetAtt OrdersQueue.QueueName`, pois o mapeamento identifica a fila pelo nome.",
+        "explanation": "Incorreta. O atributo `QueueName` devolve apenas o nome da fila. A propriedade `EventSourceArn` exige o ARN da origem de eventos, que vem do atributo `Arn`."
+      },
+      {
+        "key": "D",
+        "text": "Trocar `!Ref OrdersQueue` por `!Sub '${OrdersQueue}'`, pois `Sub` resolve o ARN do recurso referenciado.",
+        "explanation": "Incorreta. Dentro de `Fn::Sub`, `${OrdersQueue}` com o ID lógico de um recurso devolve o mesmo valor que `Ref`, ou seja, a URL da fila. Para obter o ARN com `Sub`, seria preciso escrever `${OrdersQueue.Arn}`."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'EventSourceArn' + 'não é um ARN válido' → `Ref` de fila do SQS devolve a URL; usar `!GetAtt OrdersQueue.Arn`",
+    "reference": "AWS::SQS::Queue — https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sqs-queue.html"
+  },
+  {
+    "id": "d3-007",
+    "domain": 3,
+    "skill": "3.2.1",
+    "topic": "CloudFormation, SAM e CDK",
+    "type": "single",
+    "question": "Uma equipe define sua infraestrutura com o AWS CDK em TypeScript. Depois de um incidente em que alguém removeu a criptografia de um bucket do Amazon S3, a equipe quer um teste automatizado que rode no build, sem credenciais da AWS e sem implantar nada, e que falhe somente se essa propriedade do bucket for alterada. O teste não pode quebrar quando outros recursos forem adicionados à stack. Qual abordagem atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Executar `cdk diff` no build e falhar quando a saída apontar diferenças em relação à stack que está implantada.",
+        "explanation": "Incorreta. `cdk diff` compara o estado local da aplicação CDK com a stack implantada, o que exige credenciais e uma stack já existente. Além disso, ele aponta qualquer diferença, inclusive a adição legítima de outros recursos."
+      },
+      {
+        "key": "B",
+        "text": "Criar um teste de snapshot que compare o modelo sintetizado com uma linha de base guardada no repositório.",
+        "explanation": "Incorreta. O teste de snapshot compara o modelo sintetizado inteiro com uma linha de base. Ele roda sem implantar, mas falha a cada mudança no modelo, como a adição de um recurso, e não apenas quando a criptografia do bucket muda."
+      },
+      {
+        "key": "C",
+        "text": "Implantar a stack em uma conta de testes com `cdk deploy` e consultar a configuração do bucket pelo AWS SDK.",
+        "explanation": "Incorreta. Consultar o bucket real valida a configuração, mas exige credenciais e uma implantação a cada build, o que o cenário proíbe. As asserções do CDK verificam o modelo sintetizado sem criar recursos."
+      },
+      {
+        "key": "D",
+        "text": "Escrever uma asserção com `Template.fromStack()` e `hasResourceProperties` para o recurso `AWS::S3::Bucket`.",
+        "explanation": "Correta. As asserções refinadas (fine-grained) do módulo `aws-cdk-lib/assertions` testam aspectos específicos do modelo sintetizado, como um recurso ter certa propriedade. `hasResourceProperties` faz correspondência parcial, então o teste roda localmente, sem implantar, e só falha se a propriedade verificada mudar."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'sem implantar nada' + 'falhe somente se essa propriedade do bucket for alterada' + 'não pode quebrar quando outros recursos forem adicionados' → asserção refinada do CDK (`Template.fromStack` + `hasResourceProperties`)",
+    "reference": "Testing AWS CDK applications — https://docs.aws.amazon.com/cdk/v2/guide/testing.html"
+  },
+  {
+    "id": "d3-008",
+    "domain": 3,
+    "skill": "3.2.3",
+    "topic": "CloudFormation, SAM e CDK",
+    "type": "single",
+    "question": "Uma desenvolvedora precisa testar localmente uma função do Lambda, definida em um modelo do AWS SAM, que processa notificações de objetos criados no Amazon S3. Ela quer um payload com a mesma estrutura do evento real, mas com o bucket `faturas-dev` e a chave `nf-881.pdf`, sem escrever o JSON à mão e sem implantar nada na AWS. Qual sequência atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Gerar o evento com `sam local generate-event s3 put --bucket faturas-dev --key nf-881.pdf` e passá-lo a `sam local invoke --event`.",
+        "explanation": "Correta. `sam local generate-event` produz amostras de payload no mesmo formato dos eventos reais do serviço, e as opções `--bucket` e `--key` do evento `s3 put` trocam os valores de exemplo. O arquivo gerado é passado a `sam local invoke` com `--event`, tudo na máquina local."
+      },
+      {
+        "key": "B",
+        "text": "Obter o evento com `sam remote test-event get --name s3-put` e passá-lo a `sam remote invoke --event-file`.",
+        "explanation": "Incorreta. `sam remote test-event` lê eventos de teste compartilháveis que já foram salvos para uma função implantada, e `sam remote invoke` chama o recurso na nuvem. O cenário pede um teste local, sem implantação."
+      },
+      {
+        "key": "C",
+        "text": "Enviar o arquivo com `aws s3 cp nf-881.pdf s3://faturas-dev/` e acompanhar a execução com `sam logs --tail`.",
+        "explanation": "Incorreta. Enviar um objeto real dispara a notificação verdadeira do S3, mas isso exige o bucket e a função já implantados na AWS. `sam logs` apenas busca os logs de recursos implantados."
+      },
+      {
+        "key": "D",
+        "text": "Iniciar `sam local start-api` e enviar com `curl` uma requisição `PUT` com o bucket e a chave no corpo.",
+        "explanation": "Incorreta. `sam local start-api` emula localmente um endpoint HTTP do API Gateway. A função receberia um evento de API com o corpo da requisição, e não um evento com a estrutura da notificação do S3."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'testar localmente' + 'mesma estrutura do evento real' + 'sem escrever o JSON à mão' → `sam local generate-event s3 put` + `sam local invoke --event`",
+    "reference": "Introduction to testing with sam local generate-event — https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/using-sam-cli-local-generate-event.html"
+  },
+  {
+    "id": "d3-009",
+    "domain": 3,
+    "skill": "3.3.5",
+    "topic": "CI/CD",
+    "type": "single",
+    "question": "Um pipeline do AWS CodePipeline implanta uma aplicação no estágio de homologação e, em seguida, no estágio de produção. A líder de QA precisa revisar a homologação antes de cada implantação em produção: a execução deve parar nesse ponto, avisá-la por e-mail e só continuar se ela aprovar; se ela rejeitar, a execução deve falhar. Qual configuração atende ao requisito com o menor esforço?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Desativar a transição de entrada do estágio de produção e reativá-la manualmente depois de cada revisão.",
+        "explanation": "Incorreta. Desativar a transição impede que execuções entrem no estágio de produção, mas não envia aviso a ninguém e não oferece a opção de rejeitar uma execução específica. Alguém teria de lembrar de ativar e desativar a transição a cada mudança."
+      },
+      {
+        "key": "B",
+        "text": "Adicionar ao estágio de produção uma ação de invocação do AWS Lambda que consulte uma tabela de liberações.",
+        "explanation": "Incorreta. Uma ação do Lambda executa código próprio dentro do pipeline e poderia consultar uma tabela, mas a equipe teria de criar e manter a função, a tabela e o envio de e-mail. A ação de aprovação manual já entrega esse comportamento pronto."
+      },
+      {
+        "key": "C",
+        "text": "Adicionar uma ação de aprovação manual antes da implantação em produção, com um tópico do Amazon SNS.",
+        "explanation": "Correta. A ação de aprovação manual para a execução do pipeline até que alguém com a permissão necessária aprove ou rejeite. Ela pode publicar em um tópico do SNS (com assinatura de e-mail) quando o pipeline para; aprovada, a execução continua, e rejeitada, o resultado é o de uma ação com falha."
+      },
+      {
+        "key": "D",
+        "text": "Criar uma regra do Amazon EventBridge que acione uma função do Lambda com `StopPipelineExecution` após a homologação.",
+        "explanation": "Incorreta. `StopPipelineExecution` interrompe a execução, que deixa de seguir para os estágios seguintes; depois da revisão, alguém teria de disparar o pipeline de novo. Também faltariam o aviso por e-mail e a opção de aprovar ou rejeitar, além de haver uma função a manter."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'parar nesse ponto' + 'avisá-la por e-mail' + 'só continuar se ela aprovar' → ação de aprovação manual com tópico do SNS",
+    "reference": "Add a manual approval action to a stage — https://docs.aws.amazon.com/codepipeline/latest/userguide/approvals.html"
+  },
+  {
+    "id": "d3-010",
+    "domain": 3,
+    "skill": "3.3.8",
+    "topic": "CI/CD",
+    "type": "single",
+    "question": "Um pipeline do tipo V2 do AWS CodePipeline tem como origem um repositório do GitHub ligado por uma conexão e hoje inicia a cada push na ramificação `main`. A equipe passou a marcar cada versão liberada com um rótulo (tag) do Git no formato `v2.4.0` e quer que o pipeline de produção inicie somente quando um rótulo nesse formato for enviado ao repositório, e não a cada commit. Qual configuração do gatilho (trigger) do pipeline atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Evento push com filtro de ramificações (branches) incluindo o padrão `v*`.",
+        "explanation": "Incorreta. O filtro de ramificações compara o padrão com o nome da ramificação que recebeu o push. Um rótulo `v2.4.0` não é uma ramificação, então o pipeline só iniciaria se alguém criasse uma ramificação com esse nome."
+      },
+      {
+        "key": "B",
+        "text": "Evento push com filtro de rótulos do Git (tags) incluindo o padrão `v*`.",
+        "explanation": "Correta. Em pipelines V2, o gatilho de push aceita filtros por ramificação, por caminho de arquivo ou por rótulo do Git. Com um padrão glob de rótulos em Include, o pipeline inicia quando um rótulo que casa com `v*` é enviado, e pushes comuns na `main` deixam de iniciá-lo."
+      },
+      {
+        "key": "C",
+        "text": "Evento pull request fechado com filtro de ramificações incluindo `main`.",
+        "explanation": "Incorreta. O gatilho de pull request inicia o pipeline quando um pull request é aberto, atualizado ou fechado para a ramificação indicada. Ele não reage à criação de um rótulo de versão e dispararia a cada pull request, com ou sem liberação."
+      },
+      {
+        "key": "D",
+        "text": "Evento push com filtro de caminhos de arquivo incluindo o padrão `v*`.",
+        "explanation": "Incorreta. O filtro de caminhos de arquivo compara o padrão com os arquivos alterados no commit. O pipeline iniciaria quando um arquivo com nome começado por `v` mudasse, o que não tem relação com o rótulo da versão."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'tipo V2' + 'rótulo (tag) do Git' + 'somente quando um rótulo nesse formato for enviado' → gatilho de push com filtro de tags (glob `v*`)",
+    "reference": "Add trigger with code push or pull request event types — https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-filter.html"
+  },
+  {
+    "id": "d3-011",
+    "domain": 3,
+    "skill": "3.3.9",
+    "topic": "CI/CD",
+    "type": "single",
+    "question": "Depois de cada implantação em homologação, um projeto do AWS CodeBuild deve usar o Kiro CLI para ler o log dos testes de fumaça e os arquivos do repositório e resumir as falhas encontradas. O build roda sem terminal interativo e sem ninguém para abrir um navegador ou aprovar chamadas de ferramentas. Por privilégio mínimo, só as ferramentas de leitura e busca em arquivos podem ser aprovadas automaticamente. Como o Kiro CLI deve ser executado no build?",
+    "options": [
+      {
+        "key": "A",
+        "text": "`kiro-cli chat --v3 --no-interactive`, com a chave de API na variável `KIRO_API_KEY` e a opção `--trust-all-tools`.",
+        "explanation": "Incorreta. O modo headless com chave de API funciona no build, mas `--trust-all-tools` aprova todas as ferramentas durante a sessão, inclusive as de escrita em arquivos e de execução de comandos. Isso contraria o requisito de aprovar só leitura e busca."
+      },
+      {
+        "key": "B",
+        "text": "`kiro-cli login --use-device-flow` no início do build e, depois, `kiro-cli chat` com `--trust-tools=read_file,grep_search`.",
+        "explanation": "Incorreta. O device flow mostra uma URL e um código de uso único que uma pessoa precisa informar em um navegador, e `kiro-cli chat` sem `--no-interactive` abre uma sessão interativa. Um build sem ninguém acompanhando não conclui nenhuma das duas etapas."
+      },
+      {
+        "key": "C",
+        "text": "`kiro-cli chat --v3 --no-interactive`, com as credenciais da role do IAM do build e `--trust-tools=read_file,grep_search`.",
+        "explanation": "Incorreta. O modo headless do Kiro CLI se autentica com um login armazenado ou com uma chave de API na variável `KIRO_API_KEY`. A role do IAM do CodeBuild dá acesso a serviços da AWS, mas não é uma forma de entrar no Kiro."
+      },
+      {
+        "key": "D",
+        "text": "`kiro-cli chat --v3 --no-interactive`, com a chave de API na variável `KIRO_API_KEY` e `--trust-tools=read_file,grep_search`.",
+        "explanation": "Correta. O modo headless (`--no-interactive`) executa o prompt de ponta a ponta em pipelines de CI/CD, autenticado pela chave de API em `KIRO_API_KEY`. Como não há usuário para aprovar chamadas, `--trust-tools` recebe a lista exata de ferramentas liberadas, aqui só leitura e busca em arquivos."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'sem terminal interativo' + 'sem ninguém para abrir um navegador' + 'só as ferramentas de leitura e busca' → `--no-interactive` + `KIRO_API_KEY` + `--trust-tools` com lista restrita",
+    "reference": "Headless mode - CLI - Docs - Kiro — https://kiro.dev/docs/cli/headless/"
+  },
+  {
+    "id": "d3-012",
+    "domain": 3,
+    "skill": "3.3.4",
+    "topic": "Estratégias de deploy e rollback",
+    "type": "single",
+    "question": "Uma equipe implanta novas versões de uma função do Lambda com o AWS CodeDeploy, usando o arquivo AppSpec abaixo. A função `validarCheckout` invoca diretamente a nova versão com casos de teste e informa o resultado ao CodeDeploy. Ela precisa rodar antes que qualquer tráfego de produção chegue à versão 15; se a validação falhar, o tráfego não deve ser deslocado. Em qual evento de ciclo de vida a função deve ser declarada na seção `Hooks`?",
+    "code": {
+      "lang": "yaml",
+      "text": "version: 0.0\nResources:\n  - checkoutFunction:\n      Type: AWS::Lambda::Function\n      Properties:\n        Name: \"checkout\"\n        Alias: \"live\"\n        CurrentVersion: \"14\"\n        TargetVersion: \"15\"\nHooks:\n  - <evento>: \"validarCheckout\""
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "`AfterAllowTraffic`",
+        "explanation": "Incorreta. Em implantações do Lambda, `AfterAllowTraffic` executa a função de validação depois que todo o tráfego já foi deslocado para a nova versão. Uma falha só seria detectada com a versão 15 atendendo a produção."
+      },
+      {
+        "key": "B",
+        "text": "`AfterAllowTestTraffic`",
+        "explanation": "Incorreta. `AfterAllowTestTraffic` é um evento das implantações do Amazon ECS: roda depois que o listener de teste envia tráfego ao conjunto de tarefas substituto. Implantações do Lambda só têm os eventos `BeforeAllowTraffic` e `AfterAllowTraffic`."
+      },
+      {
+        "key": "C",
+        "text": "`BeforeAllowTraffic`",
+        "explanation": "Correta. Em implantações do Lambda, `BeforeAllowTraffic` executa a função de validação antes de o tráfego ser deslocado para a versão implantada. A função devolve `Succeeded` ou `Failed` ao CodeDeploy, e o deslocamento só começa se a validação tiver sucesso."
+      },
+      {
+        "key": "D",
+        "text": "`ValidateService`",
+        "explanation": "Incorreta. `ValidateService` é o último evento de ciclo de vida das implantações em EC2 ou servidores locais e executa scripts na instância. Ele não existe em implantações do Lambda, cujos hooks são funções de validação."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'antes que qualquer tráfego de produção chegue à versão 15' + 'se a validação falhar, o tráfego não deve ser deslocado' → hook `BeforeAllowTraffic` do AppSpec do Lambda",
+    "reference": "AppSpec 'hooks' section — https://docs.aws.amazon.com/codedeploy/latest/userguide/reference-appspec-file-structure-hooks.html"
+  },
+  {
+    "id": "d3-013",
+    "domain": 3,
+    "skill": "3.3.6",
+    "topic": "Estratégias de deploy e rollback",
+    "type": "single",
+    "question": "Uma aplicação web roda em um ambiente do AWS Elastic Beanstalk com balanceamento de carga e 8 instâncias do Amazon EC2, hoje com a política de implantação All at once. Nos horários de pico, as 8 instâncias são necessárias para atender à demanda. A equipe quer implantar novas versões sem reduzir a capacidade em nenhum momento e sem pagar por um segundo conjunto completo de instâncias durante a implantação. Qual política de implantação atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Rolling with additional batch, que inicia um lote extra de instâncias antes de atualizar as demais, um lote por vez.",
+        "explanation": "Correta. Nessa política, o Elastic Beanstalk inicia um lote adicional de instâncias antes de tirar qualquer instância de serviço e depois faz a implantação em lotes, mantendo a capacidade total. O custo extra é só o do lote adicional, encerrado ao fim da implantação."
+      },
+      {
+        "key": "B",
+        "text": "Rolling, que atualiza as instâncias um lote por vez enquanto as demais seguem atendendo com a versão anterior.",
+        "explanation": "Incorreta. A política Rolling evita indisponibilidade total, mas as instâncias do lote em atualização saem de serviço. Durante a implantação, o ambiente fica com menos de 8 instâncias atendendo, o que o cenário não aceita no horário de pico."
+      },
+      {
+        "key": "C",
+        "text": "Immutable, que inicia um conjunto completo de instâncias novas em um segundo grupo do Auto Scaling.",
+        "explanation": "Incorreta. A política Immutable mantém a capacidade e facilita a reversão, mas faz isso iniciando um conjunto completo de instâncias novas ao lado das antigas. É exatamente o segundo conjunto de instâncias que a equipe não quer pagar."
+      },
+      {
+        "key": "D",
+        "text": "Traffic splitting, que inicia um conjunto completo de instâncias novas e envia a elas parte do tráfego.",
+        "explanation": "Incorreta. A política Traffic splitting serve para teste canário: inicia um conjunto completo de instâncias novas, como na Immutable, e desvia para elas uma porcentagem do tráfego durante a avaliação. A capacidade é mantida, mas ao custo de duplicar as instâncias."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'sem reduzir a capacidade em nenhum momento' + 'sem pagar por um segundo conjunto completo de instâncias' → Rolling with additional batch",
+    "reference": "Deployment policies and settings — https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html"
+  },
+  {
+    "id": "d3-014",
+    "domain": 3,
+    "skill": "3.3.7",
+    "topic": "Estratégias de deploy e rollback",
+    "type": "multiple",
+    "question": "Uma aplicação em instâncias do Amazon EC2 é implantada pelo AWS CodeDeploy. Na última versão, os scripts do AppSpec terminaram sem erro, mas a taxa de erros HTTP 5xx subiu enquanto as instâncias eram atualizadas, situação em que o alarme `api-5xx-alto` do Amazon CloudWatch, já existente, entra em estado `ALARM`. A equipe quer que o CodeDeploy pare a implantação e reimplante sozinho a última revisão estável quando o alarme disparar, sem escrever scripts de validação. Quais configurações do grupo de implantação atendem ao requisito? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Ativar a reversão automática somente para o caso de falha da implantação (roll back when a deployment fails).",
+        "explanation": "Incorreta. Essa opção reimplanta a última revisão estável quando a implantação falha. No cenário, os scripts terminam sem erro e a implantação não falha por conta própria; a parada por alarme é outro evento (`DEPLOYMENT_STOP_ON_ALARM`), coberto pela opção de limites de alarme."
+      },
+      {
+        "key": "B",
+        "text": "Adicionar o alarme `api-5xx-alto` à configuração de alarmes do grupo de implantação.",
+        "explanation": "Correta. Um alarme do CloudWatch já existente pode ser associado ao grupo de implantação. Com isso, o CodeDeploy monitora o alarme durante a implantação e a interrompe quando a métrica ultrapassa o limite definido."
+      },
+      {
+        "key": "C",
+        "text": "Configurar um gatilho do Amazon SNS no grupo de implantação para o evento de reversão.",
+        "explanation": "Incorreta. Os gatilhos do grupo de implantação publicam notificações no SNS sobre eventos da implantação, como uma reversão. Eles avisam a equipe, mas não param a implantação nem reimplantam a revisão anterior."
+      },
+      {
+        "key": "D",
+        "text": "Incluir no evento `ValidateService` do AppSpec um script que consulte a métrica de erros 5xx.",
+        "explanation": "Incorreta. Um script em `ValidateService` pode fazer a implantação falhar na instância, mas exige escrever e manter código de validação, o que a equipe descartou. O alarme existente já detecta o problema sem script."
+      },
+      {
+        "key": "E",
+        "text": "Ativar a reversão automática para quando os limites de alarme forem atingidos (roll back when alarm thresholds are met).",
+        "explanation": "Correta. Com essa opção, o CodeDeploy reimplanta a última revisão estável, como uma nova implantação, quando um dos alarmes associados ao grupo é ativado. Ela complementa a associação do alarme: sem a reversão ligada, a implantação apenas pararia."
+      }
+    ],
+    "correct": [
+      "B",
+      "E"
+    ],
+    "trigger": "'já existente' + 'reimplante sozinho a última revisão estável quando o alarme disparar' → alarme no grupo de implantação + reversão automática por limite de alarme",
+    "reference": "Configure advanced options for a deployment group — https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-groups-configure-advanced-options.html"
+  },
+  {
+    "id": "d3-015",
+    "domain": 3,
+    "skill": "3.2.2",
+    "topic": "Testes e ambientes",
+    "type": "multiple",
+    "question": "A equipe de front-end precisa começar a integrar o método `GET /pedidos/{id}` de uma API REST do Amazon API Gateway, mas o serviço de pedidos que atenderá a rota ainda não existe. A equipe de back-end quer que o próprio API Gateway devolva um JSON de exemplo com status 200, sem criar nem manter nenhum back-end para isso. Quais configurações do método atendem ao requisito? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Integração do tipo Lambda proxy com uma função que devolva sempre o JSON de exemplo.",
+        "explanation": "Incorreta. Uma função do Lambda com resposta fixa funcionaria como simulação, mas é um back-end a criar, implantar e manter. O cenário pede que a resposta saia do próprio API Gateway, sem back-end."
+      },
+      {
+        "key": "B",
+        "text": "Integração do tipo HTTP proxy apontando para um serviço público de respostas simuladas.",
+        "explanation": "Incorreta. A integração HTTP proxy repassa a requisição a um endpoint HTTP externo. A API passaria a depender de um serviço de terceiros, que é justamente um back-end fora do API Gateway."
+      },
+      {
+        "key": "C",
+        "text": "Integração do tipo mock, com modelo de mapeamento da requisição que devolva `{\"statusCode\": 200}`.",
+        "explanation": "Correta. A integração mock gera a resposta no próprio API Gateway, sem back-end de integração. O modelo de mapeamento da requisição de integração devolve o `statusCode`, que o API Gateway usa para escolher qual resposta de integração retornar."
+      },
+      {
+        "key": "D",
+        "text": "Resposta de integração 200 com um modelo de mapeamento cujo conteúdo é o JSON de exemplo.",
+        "explanation": "Correta. Na integração mock, o corpo devolvido ao cliente vem do modelo de mapeamento da resposta de integração associada ao status escolhido. É nesse modelo que a equipe escreve o JSON de exemplo do pedido."
+      },
+      {
+        "key": "E",
+        "text": "Cache do estágio ativado, com o JSON de exemplo servido como resposta armazenada do método.",
+        "explanation": "Incorreta. O cache do estágio guarda respostas que a integração já devolveu, para reduzir chamadas ao back-end. Ele não cria respostas: sem uma integração que responda, não há o que armazenar."
+      }
+    ],
+    "correct": [
+      "C",
+      "D"
+    ],
+    "trigger": "'ainda não existe' + 'o próprio API Gateway devolva um JSON de exemplo' + 'sem criar nem manter nenhum back-end' → integração mock (requisição com statusCode 200 + modelo na resposta de integração)",
+    "reference": "Mock integrations for REST APIs in API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-mock-integration.html"
+  },
+  {
+    "id": "d3-016",
+    "domain": 3,
+    "skill": "3.2.5",
+    "topic": "Testes e ambientes",
+    "type": "single",
+    "question": "Uma equipe usa o Kiro para desenvolver um serviço em TypeScript. Os desenvolvedores esquecem com frequência de pedir testes ao agente, e a cobertura vem caindo. A equipe quer uma automação por evento: sempre que o agente salvar ou modificar um arquivo em `src/`, ele deve verificar se há testes para o código alterado, gerar os que faltam e executá-los, sem que alguém precise pedir isso no chat. Qual recurso do Kiro atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Um arquivo de steering com inclusão `fileMatch` para `src/` e a regra de que todo código alterado precisa ter testes unitários.",
+        "explanation": "Incorreta. Steering dá ao Kiro conhecimento persistente sobre padrões do projeto, e a inclusão `fileMatch` carrega o arquivo no contexto quando a conversa envolve arquivos que casam com o padrão. Isso orienta o agente, mas não é um gatilho por evento: salvar um arquivo não inicia a verificação dos testes."
+      },
+      {
+        "key": "B",
+        "text": "Um hook com gatilho File Save (`PostFileSave`), filtro para arquivos de `src/` e ação do tipo agent com o prompt de testes.",
+        "explanation": "Correta. Hooks executam comandos ou prompts de agente automaticamente quando um evento ocorre na sessão, como o agente salvar um arquivo. O filtro (`matcher`) restringe o hook aos arquivos de `src/`, e a ação do tipo agent envia o prompt que manda verificar, gerar e executar os testes."
+      },
+      {
+        "key": "C",
+        "text": "Uma spec para cada alteração em `src/`, com requisitos, design e uma tarefa final de criação e execução dos testes.",
+        "explanation": "Incorreta. Specs formalizam o desenvolvimento de uma funcionalidade ou correção em requisitos, design e tarefas. Alguém precisaria criar uma spec a cada mudança, o que não é uma automação disparada quando um arquivo é salvo."
+      },
+      {
+        "key": "D",
+        "text": "Um hook com gatilho File Save (`PostFileSave`), filtro para arquivos de `src/` e ação do tipo command com a suíte de testes.",
+        "explanation": "Incorreta. O gatilho e o filtro servem, mas a ação do tipo command só executa um comando de shell. Ela rodaria os testes que já existem a cada arquivo salvo, sem instruir o agente a verificar o que está sem cobertura nem a gerar os testes que faltam."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'automação por evento' + 'sempre que o agente salvar ou modificar um arquivo' + 'gerar os que faltam e executá-los' → hook do Kiro com gatilho File Save e ação de agente",
+    "reference": "Hooks - Features - Docs - Kiro — https://kiro.dev/docs/hooks/"
+  },
+  {
+    "id": "d3-017",
+    "domain": 3,
+    "skill": "3.1.4",
+    "topic": "Configuração por ambiente",
+    "type": "single",
+    "question": "Uma função do Lambda lê o limite de desconto de uma promoção em uma variável de ambiente. Cada ajuste desse valor exige atualizar a configuração da função e passa a valer para todas as invocações de uma vez; um valor errado já causou prejuízo. A equipe quer alterar o valor sem reimplantar a função, validar o novo valor antes de aplicá-lo, liberá-lo de forma gradual e revertê-lo automaticamente se um alarme do Amazon CloudWatch disparar. Qual solução atende ao requisito com o menor esforço?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Guardar o valor em um perfil de configuração do AWS AppConfig e lê-lo na função pela extensão do AppConfig Agent.",
+        "explanation": "Correta. O AppConfig muda o comportamento da aplicação sem reimplantar código. Validadores conferem a configuração antes da implantação, a estratégia de implantação libera a mudança aos poucos e, se um alarme do CloudWatch associado ao ambiente disparar, o AppConfig reverte a alteração automaticamente."
+      },
+      {
+        "key": "B",
+        "text": "Guardar o valor em um parâmetro do Parameter Store com `AllowedPattern` e lê-lo na função pela extensão de parâmetros e segredos.",
+        "explanation": "Incorreta. O Parameter Store permite trocar o valor sem reimplantar a função, e `AllowedPattern` valida o valor com uma expressão regular. Porém o novo valor substitui o anterior de uma vez: não há liberação gradual controlada nem reversão automática ligada a um alarme."
+      },
+      {
+        "key": "C",
+        "text": "Guardar o valor em um segredo do AWS Secrets Manager com rotação e lê-lo na função pela extensão de parâmetros e segredos.",
+        "explanation": "Incorreta. O Secrets Manager protege e rotaciona credenciais e outros segredos. O limite de desconto não é um segredo, e a rotação não faz liberação gradual do valor nem o reverte quando um alarme dispara."
+      },
+      {
+        "key": "D",
+        "text": "Publicar uma versão da função a cada ajuste e deslocar o tráfego do alias com o AWS CodeDeploy em configuração canary.",
+        "explanation": "Incorreta. O CodeDeploy desloca o tráfego do alias aos poucos e pode reverter por alarme, mas o valor continuaria preso à configuração da função: cada ajuste exigiria publicar e implantar uma nova versão, que é a reimplantação que a equipe quer evitar."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'sem reimplantar a função' + 'validar o novo valor' + 'liberá-lo de forma gradual' + 'revertê-lo automaticamente se um alarme' → AWS AppConfig (validador + estratégia de implantação + alarme)",
+    "reference": "What is AWS AppConfig? — https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-appconfig.html"
+  },
+  {
+    "id": "d3-018",
+    "domain": 3,
+    "skill": "3.1.5",
+    "topic": "Configuração por ambiente",
+    "type": "single",
+    "question": "Uma API REST do Amazon API Gateway tem os estágios `dev` e `prod`. Para que cada estágio chame um alias diferente da mesma função do Lambda, um desenvolvedor trocou o nome da função na integração por `pedidos:${stageVariables.lambdaAlias}` e definiu a variável `lambdaAlias` como `dev` e `prod` nos respectivos estágios. Depois de reimplantar a API, as chamadas aos dois estágios retornam `500 Internal Server Error`, embora os dois aliases respondam normalmente quando invocados direto no Lambda. Qual é a causa mais provável?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Variáveis de estágio só podem ser usadas em modelos de mapeamento, e não na URI de integração com uma função do Lambda.",
+        "explanation": "Incorreta. Variáveis de estágio podem aparecer em modelos de mapeamento, em URIs de integração HTTP e também no lugar do nome, da versão ou do alias de uma função do Lambda. O uso feito na integração é válido; o que falta é a permissão de invocação."
+      },
+      {
+        "key": "B",
+        "text": "O valor de `lambdaAlias` em cada estágio deveria ser o ARN completo do alias, e não apenas o nome `dev` ou `prod`.",
+        "explanation": "Incorreta. Ao referenciar uma função por variável de estágio, o valor deve ser o nome local da função, com ou sem versão ou alias, e não o ARN. Usar apenas o nome do alias depois de `pedidos:` é um formato aceito."
+      },
+      {
+        "key": "C",
+        "text": "A integração precisa ser do tipo Lambda proxy, pois a integração personalizada ignora as variáveis de estágio na URI.",
+        "explanation": "Incorreta. Variáveis de estágio na função da integração funcionam tanto com a integração proxy quanto com a personalizada. Trocar o tipo de integração não concede ao API Gateway a permissão de invocar os aliases."
+      },
+      {
+        "key": "D",
+        "text": "Falta, na política baseada em recurso de cada alias, a permissão `lambda:InvokeFunction` para o API Gateway.",
+        "explanation": "Correta. Quando a função é indicada por variável de estágio, o console não adiciona a permissão sozinho: é preciso executar `aws lambda add-permission` para cada função ou alias que a variável pode assumir, com o principal `apigateway.amazonaws.com`. Sem isso, a invocação do método retorna 500 Internal Server Error."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'${stageVariables.lambdaAlias}' + '500 Internal Server Error' + 'respondam normalmente quando invocados direto' → falta `lambda:InvokeFunction` (add-permission) em cada alias",
+    "reference": "Set up stage variables for REST APIs in API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-set-stage-variables-aws-console.html"
+  },
+  {
+    "id": "d3-019",
+    "domain": 3,
+    "skill": "3.1.3",
+    "topic": "CI/CD",
+    "type": "single",
+    "question": "Uma equipe criou, no mesmo template do AWS CloudFormation, um pipeline do AWS CodePipeline e um recurso `AWS::CodeConnections::Connection` para ler o código de um repositório no GitHub. A pilha foi criada sem erros e a role do pipeline já permite `codeconnections:UseConnection`, mas a ação de origem falha em toda execução. No console, a conexão aparece com o status `PENDING`. O que a equipe deve fazer para que o pipeline consiga ler o repositório?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Excluir a conexão e criá-la de novo com o comando `aws codeconnections create-connection`.",
+        "explanation": "Incorreta. Uma conexão criada pela AWS CLI nasce no mesmo status `PENDING` de uma criada pelo CloudFormation, porque nenhuma das duas faz a autorização no provedor. Recriar só troca o ARN e mantém o problema."
+      },
+      {
+        "key": "B",
+        "text": "Concluir a conexão pendente no console do Developer Tools, autorizando o aplicativo no GitHub.",
+        "explanation": "Correta. Conexões criadas por CloudFormation, CLI ou SDK ficam em `PENDING` até que alguém conclua a autorização com o provedor, e isso só pode ser feito pelo console. Depois da atualização, o status passa a `AVAILABLE` e a ação de origem consegue ler o repositório."
+      },
+      {
+        "key": "C",
+        "text": "Gerar um token de acesso pessoal no GitHub e guardá-lo no AWS Secrets Manager para a ação de origem.",
+        "explanation": "Incorreta. Tokens baseados em OAuth são o mecanismo da ação antiga do GitHub (via aplicativo OAuth), que a AWS não recomenda. A ação de origem que usa conexão não lê token nenhum, então a conexão do template continuaria pendente."
+      },
+      {
+        "key": "D",
+        "text": "Criar manualmente um webhook no repositório do GitHub apontando para o pipeline do CodePipeline.",
+        "explanation": "Incorreta. Um webhook apenas avisa que houve mudança no repositório; ele não autoriza a AWS a ler o código. Com conexões, a detecção de mudanças já é feita pela própria conexão, que precisa estar `AVAILABLE`."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'ler o código de um repositório no GitHub' + 'a conexão aparece com o status' → concluir a conexão pendente no console",
+    "reference": "Update a pending connection — https://docs.aws.amazon.com/dtconsole/latest/userguide/connections-update.html"
+  },
+  {
+    "id": "d3-020",
+    "domain": 3,
+    "skill": "3.1.1",
+    "topic": "Empacotamento e artefatos",
+    "type": "single",
+    "question": "Um projeto do AWS CodeBuild compila uma aplicação Node.js cujas dependências, inclusive pacotes internos do escopo `@lojanova`, ficam em um repositório do AWS CodeArtifact na conta 111122223333. O código-fonte não traz nenhum arquivo `.npmrc`, e a role do build já tem as permissões necessárias do CodeArtifact e do AWS STS. Com o `buildspec.yml` abaixo, o comando `npm ci` não encontra os pacotes internos. Qual comando deve ser acrescentado à fase `pre_build`?",
+    "code": {
+      "lang": "yaml",
+      "text": "version: 0.2\nphases:\n  pre_build:\n    commands:\n      - node --version\n  build:\n    commands:\n      - npm ci\n      - npm run build\nartifacts:\n  files:\n    - 'dist/**/*'"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "`aws codeartifact get-repository-endpoint --domain lojanova --domain-owner 111122223333 --repository apps --format npm`",
+        "explanation": "Incorreta. Esse comando só devolve a URL do endpoint do repositório. Ele não obtém token de autorização nem grava nada na configuração do npm, que continuaria consultando o registro público."
+      },
+      {
+        "key": "B",
+        "text": "`aws ecr get-login-password --region sa-east-1 | docker login --username AWS --password-stdin $REGISTRO`",
+        "explanation": "Incorreta. Esse comando autentica o cliente Docker em um registro do Amazon ECR, que guarda imagens de contêiner. Ele não tem efeito sobre o npm nem sobre repositórios de pacotes do CodeArtifact."
+      },
+      {
+        "key": "C",
+        "text": "`aws codeartifact login --tool npm --domain lojanova --domain-owner 111122223333 --repository apps`",
+        "explanation": "Correta. O `login` chama `GetAuthorizationToken` e configura o npm com o token temporário e com o endpoint do repositório em um único passo. A partir daí, o `npm ci` da fase `build` resolve os pacotes internos no CodeArtifact."
+      },
+      {
+        "key": "D",
+        "text": "`aws codeartifact list-packages --domain lojanova --domain-owner 111122223333 --repository apps --format npm`",
+        "explanation": "Incorreta. Esse comando apenas lista os pacotes que existem no repositório. Ele serve para conferir o conteúdo, mas não autentica nem aponta o npm para o CodeArtifact."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'repositório do AWS CodeArtifact' + 'não encontra os pacotes internos' → `aws codeartifact login --tool npm` no `pre_build`",
+    "reference": "Using npm packages in CodeBuild — https://docs.aws.amazon.com/codeartifact/latest/ug/using-npm-packages-in-codebuild.html"
+  },
+  {
+    "id": "d3-021",
+    "domain": 3,
+    "skill": "3.1.2",
+    "topic": "Contêineres",
+    "type": "single",
+    "question": "Uma API em Node.js roda em um cluster do Amazon EKS e a imagem, criada com o Dockerfile abaixo, passou de 1,3 GB. A verificação de imagens do Amazon ECR aponta vulnerabilidades em compiladores e em dependências de desenvolvimento que só são usados durante o `npm run build`. A equipe quer uma imagem final menor e sem essas ferramentas, mantendo a compilação dentro do `docker build`. Qual mudança no Dockerfile atende ao requisito?",
+    "code": {
+      "lang": "dockerfile",
+      "text": "FROM node:22\nWORKDIR /app\nCOPY . .\nRUN npm ci\nRUN npm run build\nEXPOSE 8080\nCMD [\"node\", \"dist/server.js\"]"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Copiar `package*.json` e executar `npm ci` antes de copiar o restante do código-fonte da aplicação.",
+        "explanation": "Incorreta. Essa ordem melhora o reaproveitamento do cache de camadas e deixa os builds mais rápidos quando só o código muda. A imagem final continua com a imagem base completa e com as dependências de desenvolvimento."
+      },
+      {
+        "key": "B",
+        "text": "Unir as duas instruções `RUN` em uma só, encadeando os comandos com o operador `&&`.",
+        "explanation": "Incorreta. Encadear comandos reduz o número de camadas, mas o conteúdo gravado é o mesmo. Compiladores e dependências de desenvolvimento seguem presentes na imagem enviada ao registro."
+      },
+      {
+        "key": "C",
+        "text": "Adicionar um arquivo `.dockerignore` que exclua `node_modules`, `.git` e a pasta de testes.",
+        "explanation": "Incorreta. O `.dockerignore` reduz o contexto enviado ao build e evita copiar arquivos locais desnecessários. Ele não remove as ferramentas da imagem base nem o que o `npm ci` instala dentro da imagem."
+      },
+      {
+        "key": "D",
+        "text": "Usar um build de vários estágios e copiar só o necessário para uma imagem final mínima.",
+        "explanation": "Correta. Em um build de vários estágios, a compilação acontece em um estágio com todas as ferramentas e a imagem final recebe apenas os artefatos de execução. O resultado é uma imagem menor, sem ferramentas de build, com menos superfície de ataque."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'imagem final menor e sem essas ferramentas' + 'mantendo a compilação dentro do' → build de vários estágios (multi-stage)",
+    "reference": "Image security (Amazon EKS Best Practices Guide) — https://docs.aws.amazon.com/eks/latest/best-practices/image-security.html"
+  },
+  {
+    "id": "d3-022",
+    "domain": 3,
+    "skill": "3.3.2",
+    "topic": "Contêineres",
+    "type": "multiple",
+    "question": "Um desenvolvedor tenta registrar a definição de tarefa abaixo para executar uma API no Amazon ECS com o AWS Fargate, mas o registro é rejeitado na validação. A imagem existe no Amazon ECR e a role de execução está correta. Quais mudanças tornam a definição válida para o Fargate? (Escolha DUAS.)",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"family\": \"faturamento-api\",\n  \"requiresCompatibilities\": [\"FARGATE\"],\n  \"networkMode\": \"bridge\",\n  \"executionRoleArn\": \"arn:aws:iam::111122223333:role/ecsTaskExecutionRole\",\n  \"containerDefinitions\": [\n    {\n      \"name\": \"api\",\n      \"image\": \"111122223333.dkr.ecr.sa-east-1.amazonaws.com/faturamento:1.8.0\",\n      \"memory\": 512,\n      \"essential\": true,\n      \"portMappings\": [{ \"containerPort\": 8080, \"hostPort\": 8080 }]\n    }\n  ]\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Adicionar `\"privileged\": true` à definição do contêiner `api`.",
+        "explanation": "Incorreta. O parâmetro `privileged` dá ao contêiner privilégios elevados no host e está na lista de parâmetros que não são válidos em tarefas do Fargate. Incluí-lo criaria mais um motivo de rejeição."
+      },
+      {
+        "key": "B",
+        "text": "Trocar o valor de `networkMode` de `bridge` para `awsvpc`.",
+        "explanation": "Correta. Tarefas do Fargate exigem o modo de rede `awsvpc`, em que cada tarefa recebe a própria interface de rede elástica. O modo `bridge` só existe para tarefas que rodam em instâncias."
+      },
+      {
+        "key": "C",
+        "text": "Trocar `hostPort` para `0` para obter mapeamento dinâmico de portas.",
+        "explanation": "Incorreta. O mapeamento dinâmico de porta do host é um recurso do modo `bridge` em instâncias. No modo `awsvpc`, `hostPort` fica em branco ou igual a `containerPort`, e a mudança não resolve a rejeição."
+      },
+      {
+        "key": "D",
+        "text": "Definir `cpu` e `memory` no nível da tarefa, em uma combinação aceita.",
+        "explanation": "Correta. O Fargate exige CPU e memória declaradas no nível da tarefa, em uma das combinações válidas, como 256 unidades de CPU com 512 MiB. A definição mostrada só tem `memory` dentro do contêiner."
+      },
+      {
+        "key": "E",
+        "text": "Incluir `taskRoleArn` com uma role do IAM para o código da API.",
+        "explanation": "Incorreta. A role da tarefa dá ao código do contêiner permissão para chamar APIs da AWS e é opcional. A falta dela não impede o registro da definição para o Fargate."
+      }
+    ],
+    "correct": [
+      "B",
+      "D"
+    ],
+    "trigger": "'com o AWS Fargate' + 'rejeitado na validação' → `networkMode` `awsvpc` + `cpu` e `memory` no nível da tarefa",
+    "reference": "Amazon ECS task definition differences for Fargate — https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-tasks-services.html"
+  },
+  {
+    "id": "d3-023",
+    "domain": 3,
+    "skill": "3.3.3",
+    "topic": "CloudFormation, SAM e CDK",
+    "type": "multiple",
+    "question": "Uma função do Lambda é declarada como `AWS::Serverless::Function` em um template do AWS SAM. A equipe quer que cada `sam deploy` com código novo publique uma versão e desloque o tráfego para ela aos poucos, 10% a cada minuto, usando o AWS CodeDeploy, sem escrever um arquivo AppSpec nem criar recursos do CodeDeploy à mão. Quais propriedades devem ser adicionadas ao recurso da função? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "`AutoPublishAlias` com o nome de um alias, por exemplo `live`.",
+        "explanation": "Correta. Com `AutoPublishAlias`, o SAM detecta código novo, publica uma versão da função e cria ou atualiza o alias para apontar para ela. O deslocamento gradual depende desse alias, que é o alvo do tráfego."
+      },
+      {
+        "key": "B",
+        "text": "`ProvisionedConcurrencyConfig` com dez ambientes de execução.",
+        "explanation": "Incorreta. Essa propriedade mantém ambientes de execução já inicializados para reduzir cold start. Ela não divide o tráfego entre a versão antiga e a nova."
+      },
+      {
+        "key": "C",
+        "text": "`DeploymentPreference` com `Type: Canary10Percent5Minutes`.",
+        "explanation": "Incorreta. Uma configuração canary desloca 10% do tráfego de uma vez e os 90% restantes em um segundo passo, depois de 5 minutos. O requisito pede incrementos iguais de 10% a cada minuto."
+      },
+      {
+        "key": "D",
+        "text": "`DeploymentPreference` com `Type: Linear10PercentEvery1Minute`.",
+        "explanation": "Correta. `DeploymentPreference` faz o SAM criar os recursos do CodeDeploy para a função, e o tipo linear desloca 10% do tráfego a cada minuto até chegar a 100%. Não é preciso escrever AppSpec."
+      },
+      {
+        "key": "E",
+        "text": "`ReservedConcurrentExecutions` com 10% da simultaneidade da conta.",
+        "explanation": "Incorreta. A simultaneidade reservada define o máximo de execuções simultâneas da função e garante essa fatia para ela. Não tem relação com a versão que recebe cada requisição."
+      }
+    ],
+    "correct": [
+      "A",
+      "D"
+    ],
+    "trigger": "'desloque o tráfego para ela aos poucos' + '10% a cada minuto' → `AutoPublishAlias` + `DeploymentPreference` linear",
+    "reference": "Deploying serverless applications gradually with AWS SAM — https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/automating-updates-to-serverless-apps.html"
+  },
+  {
+    "id": "d3-024",
+    "domain": 3,
+    "skill": "3.3.6",
+    "topic": "Estratégias de deploy e rollback",
+    "type": "single",
+    "question": "Uma aplicação web roda em um ambiente do AWS Elastic Beanstalk com Application Load Balancer. A cada versão nova, a equipe quer enviar primeiro 15% das requisições dos clientes para instâncias novas durante 10 minutos e, se a saúde dessas instâncias piorar, devolver todo o tráfego para a versão anterior sem intervenção manual. Qual política de implantação atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Traffic splitting, com percentual de tráfego e tempo de avaliação definidos.",
+        "explanation": "Correta. Na implantação com divisão de tráfego, o Elastic Beanstalk cria um conjunto completo de instâncias novas, envia a elas o percentual definido durante o período de avaliação e, se elas não passarem nas verificações de saúde, devolve o tráfego às antigas e encerra as novas."
+      },
+      {
+        "key": "B",
+        "text": "Immutable, que cria um segundo grupo do Auto Scaling com a versão nova.",
+        "explanation": "Incorreta. A implantação imutável também usa instâncias novas e preserva as antigas em caso de falha. Porém as instâncias novas atendem junto com as antigas assim que ficam saudáveis, sem percentual de tráfego nem período de avaliação configuráveis."
+      },
+      {
+        "key": "C",
+        "text": "Rolling with additional batch, com tamanho de lote igual a 15% das instâncias.",
+        "explanation": "Incorreta. Essa política atualiza as instâncias existentes em lotes, depois de lançar um lote extra para manter a capacidade. O tamanho do lote controla quantas instâncias são atualizadas por vez, não a fração de requisições, e voltar atrás exige outra implantação."
+      },
+      {
+        "key": "D",
+        "text": "Blue/green, com um segundo ambiente e troca de CNAME entre os dois.",
+        "explanation": "Incorreta. A troca de CNAME redireciona todo o tráfego de uma vez para o outro ambiente. Não há fase com 15% das requisições, e a volta depende de alguém executar a troca de novo."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'15% das requisições dos clientes' + 'sem intervenção manual' → política Traffic splitting",
+    "reference": "Deployment policies and settings — https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html"
+  },
+  {
+    "id": "d3-025",
+    "domain": 3,
+    "skill": "3.2.1",
+    "topic": "CloudFormation, SAM e CDK",
+    "type": "single",
+    "question": "Uma desenvolvedora mantém um template do AWS SAM com uma API e seis funções do Lambda. Antes de abrir um pull request, ela quer executar na própria máquina uma suíte de testes de integração que envia requisições HTTP reais para as rotas da API, sem criar nenhum recurso na conta da AWS. Qual abordagem atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Executar `sam local invoke` para cada função, passando um arquivo de evento.",
+        "explanation": "Incorreta. O `sam local invoke` executa uma função uma única vez com o evento informado. Ele não sobe um servidor HTTP com as rotas da API, então a suíte não teria para onde enviar as requisições."
+      },
+      {
+        "key": "B",
+        "text": "Executar `sam local start-lambda` e apontar a suíte para o endpoint criado.",
+        "explanation": "Incorreta. O `sam local start-lambda` sobe um endpoint local que emula o serviço Lambda para invocações pela AWS CLI ou pelos SDKs. Ele não expõe as rotas HTTP definidas para a API."
+      },
+      {
+        "key": "C",
+        "text": "Executar `sam local start-api` e apontar a suíte para o endpoint HTTP local.",
+        "explanation": "Correta. O `sam local start-api` sobe um servidor HTTP local com as rotas da API do template e executa as funções em contêineres locais. A suíte envia requisições HTTP reais sem que nada seja criado na conta."
+      },
+      {
+        "key": "D",
+        "text": "Executar `sam sync --watch` e apontar a suíte para a URL da API sincronizada.",
+        "explanation": "Incorreta. O `sam sync` envia as mudanças locais para a nuvem da AWS e mantém uma pilha de desenvolvimento atualizada. Ele acelera testes na nuvem, mas cria recursos na conta, o que o requisito proíbe."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'requisições HTTP reais para as rotas da API' + 'sem criar nenhum recurso na conta' → `sam local start-api`",
+    "reference": "Introduction to testing with sam local start-api — https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/using-sam-cli-local-start-api.html"
+  },
+  {
+    "id": "d3-026",
+    "domain": 3,
+    "skill": "3.1.5",
+    "topic": "Configuração por ambiente",
+    "type": "single",
+    "question": "Um desenvolvedor alterou a integração do método `GET /pedidos` de uma REST API do Amazon API Gateway para apontar para uma nova função do Lambda. No console, o teste do método já devolve a resposta nova, mas os clientes que chamam a URL do estágio `prod` continuam recebendo a resposta antiga, mesmo depois de uma hora. O cache do estágio está desativado. Qual é a causa mais provável?",
+    "options": [
+      {
+        "key": "A",
+        "text": "A alteração ainda não foi implantada: falta criar uma implantação da API no estágio `prod`.",
+        "explanation": "Correta. Um estágio é uma referência a uma implantação, que é um retrato da API naquele momento. Toda mudança em métodos ou integrações só chega aos clientes depois que a API é implantada de novo no estágio; o teste do console usa a configuração atual, ainda não implantada."
+      },
+      {
+        "key": "B",
+        "text": "O estágio `prod` atingiu o limite de throttling e o API Gateway repete a última resposta válida.",
+        "explanation": "Incorreta. Quando o limite de throttling é excedido, o API Gateway rejeita a requisição com erro 429. Ele não devolve respostas anteriores no lugar da chamada ao back-end."
+      },
+      {
+        "key": "C",
+        "text": "A URL do estágio usa um endpoint otimizado para borda, que guarda as respostas em cache por padrão.",
+        "explanation": "Incorreta. Um endpoint otimizado para borda encaminha as requisições por pontos de presença para reduzir a latência de conexão. O cache de respostas é uma configuração do estágio, e ela está desativada."
+      },
+      {
+        "key": "D",
+        "text": "A função nova não tem política baseada em recurso que permita a invocação pelo API Gateway.",
+        "explanation": "Incorreta. Sem essa permissão, a chamada à função falharia e o cliente receberia um erro. O sintoma descrito é outro: os clientes seguem recebendo, com sucesso, a resposta da integração antiga."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'o teste do método já devolve a resposta nova' + 'continuam recebendo a resposta antiga' → criar nova implantação da API no estágio",
+    "reference": "Deploy REST APIs in API Gateway — https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-deploy-api.html"
+  },
+  {
+    "id": "d3-027",
+    "domain": 3,
+    "skill": "3.2.4",
+    "topic": "Testes e ambientes",
+    "type": "single",
+    "question": "Um front-end em React está no AWS Amplify Hosting, conectado a um repositório Git, com a ramificação `main` em produção. A equipe cria ramificações `release-1.4`, `release-1.5` e assim por diante, e quer que cada uma ganhe automaticamente uma implantação própria, com URL compartilhável para os testadores, sem que alguém precise conectar a ramificação no console e sem abrir pull request. Qual recurso do Amplify Hosting atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Web previews para os pull requests abertos no repositório.",
+        "explanation": "Incorreta. Os web previews implantam cada pull request em uma URL de pré-visualização exclusiva. Eles dependem de um pull request aberto, e o requisito é ter a implantação a partir da própria ramificação."
+      },
+      {
+        "key": "B",
+        "text": "Detecção automática de ramificações, com um padrão de nomes.",
+        "explanation": "Correta. Com a detecção automática e um padrão como `release*`, o Amplify Hosting conecta e implanta sozinho toda ramificação cujo nome casa com o padrão informado, e cada uma fica disponível em uma URL própria. Ninguém precisa adicionar a ramificação no console."
+      },
+      {
+        "key": "C",
+        "text": "Implantação manual com upload de um arquivo .zip a cada release.",
+        "explanation": "Incorreta. A implantação manual publica o aplicativo sem um repositório Git, a partir de um arquivo enviado por alguém. Ela exige uma ação manual a cada release, o oposto do que a equipe pede."
+      },
+      {
+        "key": "D",
+        "text": "Regra de reescrita que envie `/release-<versão>` para a ramificação.",
+        "explanation": "Incorreta. Redirecionamentos e reescritas mudam o caminho que o aplicativo responde dentro de uma implantação já existente. Eles não conectam ramificações nem criam implantações novas para elas."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'cada uma ganhe automaticamente uma implantação própria' + 'sem abrir pull request' → detecção automática de ramificações por padrão",
+    "reference": "Pattern-based feature branch deployments — https://docs.aws.amazon.com/amplify/hosting/userguide/pattern-based-feature-branch-deployments.html"
+  },
+  {
+    "id": "d3-028",
+    "domain": 3,
+    "skill": "3.3.1",
+    "topic": "Empacotamento e artefatos",
+    "type": "single",
+    "question": "Doze funções do Lambda em Python, implantadas como arquivos .zip, incluem no pacote as mesmas bibliotecas de terceiros, que somam 45 MB. Cada correção de uma linha exige enviar o pacote inteiro, e o editor de código do console não abre pacotes desse tamanho. A equipe quer pacotes pequenos por função e um único lugar para atualizar as bibliotecas, continuando com o formato .zip, sem alterar o código e sem conectar as funções a uma VPC. Qual abordagem atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Empacotar cada função como imagem de contêiner e enviar as imagens ao Amazon ECR.",
+        "explanation": "Incorreta. Uma imagem de contêiner leva o runtime e todas as dependências dentro dela e serve para pacotes maiores. Isso abandona o formato .zip, não permite usar camadas e mantém as bibliotecas repetidas em cada função."
+      },
+      {
+        "key": "B",
+        "text": "Montar em cada função um sistema de arquivos do Amazon EFS com as bibliotecas.",
+        "explanation": "Incorreta. O EFS dá às funções um diretório compartilhado e funcionaria como lugar único para as bibliotecas. Porém a montagem exige conectar as funções a uma VPC e ajustar o caminho de importação, o que o cenário exclui."
+      },
+      {
+        "key": "C",
+        "text": "Publicar as bibliotecas em uma camada do Lambda e referenciá-la nas doze funções.",
+        "explanation": "Correta. Uma camada guarda as dependências fora do pacote da função, que passa a conter só o código próprio e pode voltar a abrir no editor do console. As bibliotecas são atualizadas publicando uma nova versão da camada, e o runtime as encontra sem mudança de código."
+      },
+      {
+        "key": "D",
+        "text": "Baixar as bibliotecas de um bucket do Amazon S3 para `/tmp` na inicialização.",
+        "explanation": "Incorreta. O download na inicialização deixa o pacote pequeno, mas exige código novo para baixar e carregar as bibliotecas e aumenta a duração de cada cold start. O cenário pede uma solução sem alteração de código."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'pacotes pequenos por função' + 'um único lugar para atualizar as bibliotecas' + 'continuando com o formato .zip' → camada do Lambda",
+    "reference": "Managing Lambda Event Function dependencies with layers — https://docs.aws.amazon.com/lambda/latest/dg/chapter-layers.html"
+  },
+  {
+    "id": "d3-029",
+    "domain": 3,
+    "skill": "3.3.2",
+    "topic": "Contêineres",
+    "type": "single",
+    "question": "Um serviço do Amazon ECS no AWS Fargate usa uma definição de tarefa que aponta para a imagem `pagamentos:estavel` no Amazon ECR. O pipeline de build envia a imagem nova sempre com a mesma tag `estavel`, sem registrar outra revisão da definição de tarefa. Depois do último envio, as tarefas continuam com o código antigo, inclusive as tarefas criadas pelo Auto Scaling do serviço. Qual ação coloca a imagem nova em execução com o menor esforço?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Executar `aws ecs update-service` com a opção `--force-new-deployment`.",
+        "explanation": "Correta. O ECS resolve a tag para o digest da imagem no momento da implantação e usa esse digest em todas as tarefas do serviço. Forçar uma nova implantação faz o ECS resolver a tag de novo e substituir as tarefas pela imagem atual, sem nova revisão da definição de tarefa."
+      },
+      {
+        "key": "B",
+        "text": "Encerrar as tarefas com `aws ecs stop-task` para que o serviço as recrie.",
+        "explanation": "Incorreta. O serviço repõe as tarefas encerradas, mas dentro da mesma implantação. As tarefas de reposição usam o digest que já foi estabelecido, então voltam com a imagem antiga."
+      },
+      {
+        "key": "C",
+        "text": "Aumentar `desiredCount` do serviço e reduzi-lo depois que as tarefas subirem.",
+        "explanation": "Incorreta. Mudar a contagem desejada só acrescenta ou remove tarefas da implantação atual. As tarefas extras são iniciadas com o mesmo digest já resolvido, como aconteceu com as criadas pelo Auto Scaling."
+      },
+      {
+        "key": "D",
+        "text": "Ativar o circuit breaker de implantação do serviço com rollback automático.",
+        "explanation": "Incorreta. O circuit breaker detecta uma implantação que não consegue estabilizar e pode revertê-la. Ele não inicia implantação alguma nem faz o serviço buscar a imagem de novo."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'sempre com a mesma tag' + 'sem registrar outra revisão da definição de tarefa' + 'menor esforço' → `update-service --force-new-deployment`",
+    "reference": "Deploy Amazon ECS services by replacing tasks — https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-ecs.html"
+  },
+  {
+    "id": "d3-030",
+    "domain": 3,
+    "skill": "3.2.3",
+    "topic": "CloudFormation, SAM e CDK",
+    "type": "single",
+    "question": "Uma função do Lambda implantada por uma pilha do AWS SAM na conta de desenvolvimento precisa ser testada com um payload JSON extenso, que reproduz um pedido real. A equipe quer salvar esse payload uma única vez e deixá-lo disponível para qualquer pessoa da conta, tanto no console do Lambda quanto na linha de comando, para invocar a função já implantada. Qual abordagem atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Salvar o payload como evento de teste privado no console e invocar a função pela aba de teste.",
+        "explanation": "Incorreta. Um evento de teste privado fica disponível apenas para quem o criou. Os outros desenvolvedores da conta não o veriam no console nem na linha de comando."
+      },
+      {
+        "key": "B",
+        "text": "Salvar o payload com `sam remote test-event put` e usar `sam remote invoke --test-event-name`.",
+        "explanation": "Correta. O `sam remote test-event put` grava o arquivo como evento de teste compartilhável, guardado no registro de esquemas do EventBridge e visível para os usuários da conta, inclusive no console. O `sam remote invoke` com `--test-event-name` passa esse evento para a função na nuvem."
+      },
+      {
+        "key": "C",
+        "text": "Versionar o payload no repositório Git e usar `sam local invoke --event` com o arquivo.",
+        "explanation": "Incorreta. O arquivo no Git fica acessível à equipe, mas o `sam local invoke` executa a função em um contêiner local. Isso não invoca a função implantada nem deixa o evento disponível no console."
+      },
+      {
+        "key": "D",
+        "text": "Gerar o payload com `sam local generate-event` e usar `aws lambda invoke --payload` com ele.",
+        "explanation": "Incorreta. O `sam local generate-event` cria eventos de exemplo de serviços da AWS na máquina de cada pessoa, e o `aws lambda invoke` apenas envia o payload informado. Nada fica salvo para o resto da equipe."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'disponível para qualquer pessoa da conta' + 'invocar a função já implantada' → evento de teste compartilhável com `sam remote test-event` e `sam remote invoke`",
+    "reference": "Introduction to cloud testing with sam remote test-event — https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/using-sam-cli-remote-test-event.html"
+  },
+  {
+    "id": "d3-031",
+    "domain": 3,
+    "skill": "3.3.5",
+    "topic": "CI/CD",
+    "type": "single",
+    "question": "Em um pipeline do AWS CodePipeline, uma ação do AWS CodeBuild, configurada com o namespace `BuildVariables`, calcula durante o build a variável de ambiente `IMAGE_TAG` com o hash do commit. A ação de implantação do estágio seguinte precisa receber esse valor na própria configuração, e a equipe não quer gravá-lo em outro serviço. Qual configuração disponibiliza `IMAGE_TAG` para a ação seguinte?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Declarar `IMAGE_TAG` em `env/variables` do buildspec e usar `$IMAGE_TAG` na configuração da ação de implantação.",
+        "explanation": "Incorreta. `env/variables` define variáveis de ambiente para o contêiner do build, sem exportá-las para o pipeline. Além disso, o CodePipeline não resolve a sintaxe de shell `$IMAGE_TAG` na configuração de uma ação."
+      },
+      {
+        "key": "B",
+        "text": "Declarar `IMAGE_TAG` em `env/parameter-store` do buildspec e usar `#{BuildVariables.IMAGE_TAG}` na ação de implantação.",
+        "explanation": "Incorreta. `env/parameter-store` serve para o build ler valores do Parameter Store como variáveis de ambiente. Sem a exportação, a ação de build não produz a variável de saída e a referência não encontra valor."
+      },
+      {
+        "key": "C",
+        "text": "Criar `IMAGE_TAG` como variável no nível do pipeline e sobrescrevê-la com `export IMAGE_TAG` nos comandos do build.",
+        "explanation": "Incorreta. Variáveis no nível do pipeline recebem valor quando a execução é iniciada e servem para parametrizar a execução. Um `export` no build altera só o ambiente do contêiner, sem mudar a variável do pipeline."
+      },
+      {
+        "key": "D",
+        "text": "Listar `IMAGE_TAG` em `env/exported-variables` do buildspec e usar `#{BuildVariables.IMAGE_TAG}` na ação de implantação.",
+        "explanation": "Correta. As variáveis listadas em `exported-variables` viram variáveis de saída da ação do CodeBuild. Como a ação de build tem um namespace, as ações seguintes consomem o valor pela sintaxe de namespace e chave, `#{BuildVariables.IMAGE_TAG}`."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'calcula durante o build' + 'precisa receber esse valor na própria configuração' → `exported-variables` no buildspec + `#{namespace.variável}`",
+    "reference": "Working with variables — https://docs.aws.amazon.com/codepipeline/latest/userguide/actions-variables.html · Build specification reference for CodeBuild — https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html"
+  },
+  {
+    "id": "d3-032",
+    "domain": 3,
+    "skill": "3.3.8",
+    "topic": "CI/CD",
+    "type": "single",
+    "question": "Um projeto do AWS CodeBuild está ligado a um repositório no GitHub por webhook. A equipe quer que os testes rodem somente quando um pull request com destino à ramificação `main` for aberto ou receber novos commits, e não a cada push nas ramificações de trabalho. Qual grupo de filtros do webhook atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Evento `PUSH`, com filtro `HEAD_REF` igual a `^refs/heads/main$`.",
+        "explanation": "Incorreta. Esse grupo dispara o build quando há push na própria `main`, ou seja, depois que a mudança já foi integrada. Os pull requests abertos contra a `main` não gerariam build."
+      },
+      {
+        "key": "B",
+        "text": "Eventos `PULL_REQUEST_CREATED` e `PULL_REQUEST_UPDATED`, com filtro `HEAD_REF` igual a `^refs/heads/main$`.",
+        "explanation": "Incorreta. Em eventos de pull request, `HEAD_REF` é a ramificação de origem da mudança. Esse grupo só casaria com pull requests que saem da `main`, e não com os que têm a `main` como destino."
+      },
+      {
+        "key": "C",
+        "text": "Eventos `PULL_REQUEST_CREATED` e `PULL_REQUEST_UPDATED`, com filtro `BASE_REF` igual a `^refs/heads/main$`.",
+        "explanation": "Correta. `PULL_REQUEST_CREATED` cobre a abertura e `PULL_REQUEST_UPDATED` cobre novos commits no pull request. O filtro `BASE_REF`, que só vale para eventos de pull request, compara a ramificação de destino com a expressão regular."
+      },
+      {
+        "key": "D",
+        "text": "Evento `PULL_REQUEST_MERGED`, com filtro `BASE_REF` igual a `^refs/heads/main$`.",
+        "explanation": "Incorreta. `PULL_REQUEST_MERGED` ocorre quando o pull request é fechado com merge. Os testes só rodariam depois da integração na `main`, sem validar o pull request enquanto está aberto."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'pull request com destino à ramificação' + 'for aberto ou receber novos commits' → eventos de pull request criado e atualizado com filtro `BASE_REF`",
+    "reference": "GitHub webhook events — https://docs.aws.amazon.com/codebuild/latest/userguide/github-webhook.html"
+  },
+  {
+    "id": "d3-033",
+    "domain": 3,
+    "skill": "3.3.4",
+    "topic": "Estratégias de deploy e rollback",
+    "type": "single",
+    "question": "Uma implantação do AWS CodeDeploy em instâncias do Amazon EC2 recém-criadas usa o `appspec.yml` abaixo e falha no evento `BeforeInstall`. O log do script mostra `chmod: cannot access '/opt/loja/bin/servidor': No such file or directory`, embora o arquivo `bin/servidor` exista no pacote da revisão. Qual correção resolve a falha?",
+    "code": {
+      "lang": "yaml",
+      "text": "version: 0.0\nos: linux\nfiles:\n  - source: /\n    destination: /opt/loja\nhooks:\n  BeforeInstall:\n    - location: scripts/ajustar_permissoes.sh\n      timeout: 60\n      runas: root\n  ApplicationStart:\n    - location: scripts/iniciar.sh\n      timeout: 120\n      runas: root"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Mover `ajustar_permissoes.sh` para o hook `ApplicationStop`, que roda antes de todos.",
+        "explanation": "Incorreta. `ApplicationStop` ocorre antes mesmo do download da revisão e usa os scripts da última revisão implantada com sucesso. Em instâncias novas ele nem é executado, e os arquivos ainda não estariam em `/opt/loja`."
+      },
+      {
+        "key": "B",
+        "text": "Mover `ajustar_permissoes.sh` para o hook `AfterInstall`, que roda depois da cópia.",
+        "explanation": "Correta. É no evento `Install` que o agente copia os arquivos da revisão para o destino declarado em `files`. Em `BeforeInstall` o diretório `/opt/loja` ainda não recebeu os arquivos; `AfterInstall` é o evento indicado para ajustar permissões."
+      },
+      {
+        "key": "C",
+        "text": "Declarar `ajustar_permissoes.sh` em um hook `Install`, junto com a seção `files`.",
+        "explanation": "Incorreta. O evento `Install` é reservado ao agente do CodeDeploy, que o usa para copiar os arquivos da revisão. Não é possível associar scripts a ele no AppSpec."
+      },
+      {
+        "key": "D",
+        "text": "Aumentar o `timeout` de `ajustar_permissoes.sh` para 3600 segundos, o valor máximo.",
+        "explanation": "Incorreta. O `timeout` limita o tempo de execução do script antes de ele ser considerado com falha. O erro mostrado é de arquivo inexistente, não de tempo esgotado, e se repetiria com qualquer limite."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'falha no evento' + 'embora o arquivo' + 'exista no pacote da revisão' → mover o script para `AfterInstall` (a cópia ocorre em `Install`)",
+    "reference": "AppSpec 'hooks' section — https://docs.aws.amazon.com/codedeploy/latest/userguide/reference-appspec-file-structure-hooks.html"
+  },
+  {
+    "id": "d3-034",
+    "domain": 3,
+    "skill": "3.3.7",
+    "topic": "Estratégias de deploy e rollback",
+    "type": "single",
+    "question": "Em um pipeline do tipo V2 do AWS CodePipeline, o estágio de produção tem duas ações em sequência: a implantação com o AWS CloudFormation e um teste de fumaça no AWS CodeBuild. Quando o teste falha, a versão com defeito continua em produção até que alguém perceba. A equipe quer que, na falha de qualquer ação desse estágio, o próprio pipeline volte a implantar os artefatos da última execução que passou pelo estágio com sucesso. Qual configuração atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Configurar no estágio de produção a nova tentativa automática em caso de falha.",
+        "explanation": "Incorreta. A nova tentativa automática executa de novo as ações do estágio na mesma execução, com os mesmos artefatos. Ela ajuda em falhas passageiras, mas reimplanta a versão com defeito em vez da anterior."
+      },
+      {
+        "key": "B",
+        "text": "Desabilitar a transição de entrada do estágio de produção depois de cada falha.",
+        "explanation": "Incorreta. Uma transição desabilitada impede que novas execuções entrem no estágio. Ela não desfaz a implantação já feita e ainda depende de alguém para ser desabilitada e reabilitada."
+      },
+      {
+        "key": "C",
+        "text": "Adicionar uma ação de aprovação manual logo antes da ação de implantação.",
+        "explanation": "Incorreta. A aprovação manual pausa a execução até uma pessoa aprovar ou rejeitar a mudança. Ela atua antes da implantação e não reage a uma falha do teste que acontece depois."
+      },
+      {
+        "key": "D",
+        "text": "Configurar no estágio de produção o rollback automático em caso de falha.",
+        "explanation": "Correta. Com o rollback automático configurado, a falha do estágio inicia uma execução de rollback para a execução bem-sucedida mais recente daquele estágio, usando os artefatos e as variáveis dela. As ações do estágio rodam de novo com a versão anterior, sem intervenção."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'na falha de qualquer ação desse estágio' + 'última execução que passou pelo estágio com sucesso' → rollback automático do estágio",
+    "reference": "Configure a stage for automatic rollback — https://docs.aws.amazon.com/codepipeline/latest/userguide/stage-rollback-auto.html"
+  },
+  {
+    "id": "d3-035",
+    "domain": 3,
+    "skill": "3.2.2",
+    "topic": "Testes e ambientes",
+    "type": "single",
+    "question": "Uma máquina de estado do AWS Step Functions tem um estado `Task` que chama a API HTTP de um parceiro de pagamentos, com regras de `Retry` e `Catch`. A equipe quer confirmar, a partir de um script do pipeline de testes, qual tratador é acionado quando o parceiro devolve um erro específico, sem chamar a API real, sem criar recursos novos e sem executar a máquina inteira. Qual abordagem atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Chamar a API `TestState` com a definição do estado e um `mock` com `errorOutput`.",
+        "explanation": "Correta. A API `TestState` testa um estado isolado e aceita um `mock` que simula o resultado ou o erro da integração, sem invocar o serviço real. Com `errorOutput`, a resposta mostra qual regra de `Retry` ou `Catch` se aplica, e a chamada pode ser feita pela AWS CLI ou por um SDK."
+      },
+      {
+        "key": "B",
+        "text": "Usar o teste de estado do console do Step Functions com o nível de inspeção `TRACE`.",
+        "explanation": "Incorreta. O teste de estado do console ainda não oferece simulação de integrações, então a chamada iria para a API real do parceiro. Também é um passo manual, que não roda a partir de um script do pipeline."
+      },
+      {
+        "key": "C",
+        "text": "Iniciar uma execução com `StartSyncExecution` e uma entrada que provoque o erro.",
+        "explanation": "Incorreta. `StartSyncExecution` executa a máquina de estado inteira e espera o resultado. A execução chamaria a API real do parceiro, e não há garantia de que uma entrada consiga provocar o erro desejado."
+      },
+      {
+        "key": "D",
+        "text": "Criar uma integração simulada no API Gateway e apontar o estado `Task` para ela.",
+        "explanation": "Incorreta. Uma integração simulada do API Gateway devolve respostas fixas sem back-end e poderia imitar o parceiro. Porém exige criar uma API nova e alterar a definição do estado, o que o cenário exclui."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'sem chamar a API real' + 'sem criar recursos novos' + 'sem executar a máquina inteira' → API `TestState` com `mock`",
+    "reference": "Testing state machines with TestState API — https://docs.aws.amazon.com/step-functions/latest/dg/test-state-isolation.html"
+  },
+  {
+    "id": "d3-036",
+    "domain": 3,
+    "skill": "3.1.4",
+    "topic": "Configuração por ambiente",
+    "type": "multiple",
+    "question": "Uma função do Lambda é implantada nos ambientes `dev` e `prod` da mesma conta, cada um com a própria role de execução, e recebe o nome do ambiente em uma variável de ambiente. As configurações ficam no Parameter Store do AWS Systems Manager. A equipe quer que parâmetros criados no futuro sejam lidos sem alterar o código nem fazer novo deploy, e que a função de um ambiente não consiga ler os valores do outro. Quais ações atendem aos requisitos? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Copiar os valores dos parâmetros para variáveis de ambiente da função a cada nova implantação.",
+        "explanation": "Incorreta. Variáveis de ambiente fazem parte da configuração da função e só mudam com uma atualização dela. Um parâmetro novo só chegaria à função depois de outro deploy, o que o cenário quer evitar."
+      },
+      {
+        "key": "B",
+        "text": "Nomear os parâmetros com caminho por ambiente (`/pedidos/prod/...`) e ler com `GetParametersByPath`.",
+        "explanation": "Correta. Com a hierarquia no nome, `GetParametersByPath` devolve todos os parâmetros abaixo do caminho do ambiente. Um parâmetro criado depois sob o mesmo caminho passa a ser lido sem mudança de código nem deploy."
+      },
+      {
+        "key": "C",
+        "text": "Nomear os parâmetros com prefixo por ambiente (`prod-timeout`) e ler cada um com `GetParameters`.",
+        "explanation": "Incorreta. `GetParameters` exige a lista dos nomes de cada parâmetro na requisição. Cada parâmetro novo obrigaria a alterar essa lista no código ou na configuração e a implantar de novo."
+      },
+      {
+        "key": "D",
+        "text": "Anexar a política gerenciada `AmazonSSMReadOnlyAccess` às roles de execução dos dois ambientes.",
+        "explanation": "Incorreta. Essa política gerenciada concede leitura ampla no Systems Manager, sem restrição por caminho. A função de `dev` conseguiria ler os parâmetros de `prod`, o que viola o isolamento pedido."
+      },
+      {
+        "key": "E",
+        "text": "Permitir, em cada role de execução, `ssm:GetParametersByPath` só no caminho do próprio ambiente.",
+        "explanation": "Correta. O Parameter Store autoriza `GetParametersByPath` com base no caminho informado na requisição. Restringir cada role ao caminho do seu ambiente impede que a função consulte a hierarquia do outro."
+      }
+    ],
+    "correct": [
+      "B",
+      "E"
+    ],
+    "trigger": "'parâmetros criados no futuro sejam lidos sem alterar o código' + 'não consiga ler os valores do outro' → hierarquia com `GetParametersByPath` + role restrita ao caminho",
+    "reference": "How Parameter Store authorizes parameter retrieval — https://docs.aws.amazon.com/systems-manager/latest/userguide/ps-retrieval-authorization.html"
+  },
+  {
+    "id": "d3-037",
+    "domain": 3,
+    "skill": "3.1.1",
+    "topic": "Empacotamento e artefatos",
+    "type": "multiple",
+    "question": "Uma empresa tem um domínio do AWS CodeArtifact com três repositórios de equipes e um repositório `libs-internas`, que guarda pacotes npm próprios. Cada equipe deve configurar o npm com um único endpoint, o do repositório da própria equipe, e por ele obter os pacotes internos e os pacotes públicos do npmjs.com. A equipe de segurança exige que apenas um repositório do domínio tenha ligação direta com o npmjs.com. Quais duas ações atendem aos requisitos? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Associar a conexão externa `public:npmjs` a cada um dos três repositórios de equipe do domínio.",
+        "explanation": "Incorreta. Cada repositório aceita uma conexão externa, então isso traria os pacotes públicos, mas cria três ligações diretas com o npmjs.com e viola a exigência da equipe de segurança. Também não dá acesso aos pacotes de `libs-internas`."
+      },
+      {
+        "key": "B",
+        "text": "Associar a conexão externa `public:npmjs` a um único repositório do domínio, como um `npm-store`.",
+        "explanation": "Correta. A forma recomendada é ter um repositório por domínio com a conexão externa para um dado repositório público. Os demais repositórios chegam ao npmjs.com por meio dele e aproveitam os pacotes que já foram buscados."
+      },
+      {
+        "key": "C",
+        "text": "Configurar o `.npmrc` de cada equipe com dois registries: o repositório da equipe e o `libs-internas`.",
+        "explanation": "Incorreta. Isso obriga cada equipe a manter dois endpoints no cliente, o contrário do requisito, e ainda não traz os pacotes públicos do npmjs.com para nenhum dos dois repositórios."
+      },
+      {
+        "key": "D",
+        "text": "Adicionar `npm-store` e `libs-internas` como repositórios upstream de cada repositório de equipe.",
+        "explanation": "Correta. Um repositório com upstreams permite que o gerenciador de pacotes acesse, por um único endpoint, os pacotes de todos eles. Quando um upstream tem conexão externa, os repositórios downstream também obtêm os pacotes públicos por ele."
+      },
+      {
+        "key": "E",
+        "text": "Associar ao `libs-internas` duas conexões externas: uma para o npmjs.com e outra para as equipes.",
+        "explanation": "Incorreta. Um repositório do CodeArtifact só pode ter uma conexão externa, e conexões externas ligam a repositórios públicos, não a outros repositórios do domínio. A ligação entre repositórios do domínio é feita com upstream."
+      }
+    ],
+    "correct": [
+      "B",
+      "D"
+    ],
+    "trigger": "'um único endpoint' + 'apenas um repositório do domínio tenha ligação direta com o npmjs.com' → conexão externa em um só repositório e upstream nos demais",
+    "reference": "Connect a CodeArtifact repository to a public repository — https://docs.aws.amazon.com/codeartifact/latest/ug/external-connection.html · Working with upstream repositories in CodeArtifact — https://docs.aws.amazon.com/codeartifact/latest/ug/repos-upstream.html"
+  },
+  {
+    "id": "d3-038",
+    "domain": 3,
+    "skill": "3.3.1",
+    "topic": "Empacotamento e artefatos",
+    "type": "single",
+    "question": "Um script de entrega atualiza uma função do Lambda com `aws lambda update-function-code --zip-file fileb://funcao.zip`. Depois que a equipe incluiu uma biblioteca nova, o arquivo passou a ter 68 MB (190 MB descompactado) e o comando falha com `RequestEntityTooLargeException`. A equipe quer continuar com o mesmo pacote .zip e fazer a menor mudança possível no script. O que resolve o problema?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Aumentar o armazenamento efêmero (`/tmp`) da função e executar de novo o mesmo comando de upload.",
+        "explanation": "Incorreta. O armazenamento efêmero é o espaço em disco disponível para a função durante a execução. Ele não tem relação com o tamanho da requisição de upload do pacote, que continuaria acima do limite."
+      },
+      {
+        "key": "B",
+        "text": "Publicar a biblioteca nova como camada, com `publish-layer-version --zip-file`, e anexá-la à função.",
+        "explanation": "Incorreta. Separar dependências em uma camada muda a estrutura do pacote, o que a equipe quer evitar, e o upload direto do arquivo de uma camada tem o mesmo limite de tamanho. O conteúdo das camadas também conta no limite de 250 MB descompactado."
+      },
+      {
+        "key": "C",
+        "text": "Enviar o .zip para um bucket do S3 e chamar `update-function-code` com `--s3-bucket` e `--s3-key`.",
+        "explanation": "Correta. O upload direto de um .zip para o Lambda é limitado a cerca de 50 MB. Arquivos maiores devem ser armazenados no S3 e referenciados pelos parâmetros de bucket e chave. O pacote continua válido porque está abaixo dos 250 MB descompactado."
+      },
+      {
+        "key": "D",
+        "text": "Reempacotar a função como imagem de contêiner no Amazon ECR e atualizar o código com `--image-uri`.",
+        "explanation": "Incorreta. Uma imagem de contêiner aceita até 10 GB e resolveria o tamanho, mas troca o tipo de pacote e todo o processo de build. Não é necessário aqui, pois o conteúdo descompactado ainda cabe no limite do .zip."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'68 MB' + 'RequestEntityTooLargeException' + 'mesmo pacote .zip' → enviar o .zip pelo S3 (upload direto limitado a 50 MB)",
+    "reference": "Troubleshoot deployment issues in Lambda — https://docs.aws.amazon.com/lambda/latest/dg/troubleshooting-deployment.html"
+  },
+  {
+    "id": "d3-039",
+    "domain": 3,
+    "skill": "3.1.2",
+    "topic": "Contêineres",
+    "type": "single",
+    "question": "Os builds de uma equipe no AWS CodeBuild usam imagens base públicas do Docker Hub nas instruções `FROM` e falham de vez em quando por limite de pulls ou por indisponibilidade do registro. A equipe quer que essas imagens passem a ser servidas pelo registro privado do Amazon ECR da conta, atualizadas automaticamente quando a tag mudar na origem, com o menor esforço operacional. O que a equipe deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Criar uma regra de pull through cache no ECR para o Docker Hub e usar o URI do ECR em cada instrução `FROM`.",
+        "explanation": "Correta. Com a regra, o primeiro pull pelo URI do registro privado faz o ECR criar o repositório e guardar a imagem em cache. Depois, o ECR consulta a origem e tenta atualizar a imagem daquela tag pelo menos uma vez a cada 24 horas. Para o Docker Hub, as credenciais ficam em um segredo do Secrets Manager."
+      },
+      {
+        "key": "B",
+        "text": "Configurar a replicação de imagens privadas do ECR, indicando o Docker Hub como registro de origem da regra.",
+        "explanation": "Incorreta. A replicação do ECR copia repositórios do registro privado para outras regiões ou outras contas. Ela não aceita um registro externo, como o Docker Hub, como origem."
+      },
+      {
+        "key": "C",
+        "text": "Agendar um projeto do CodeBuild que execute `docker pull`, `docker tag` e `docker push` das imagens para o ECR.",
+        "explanation": "Incorreta. Funciona como um espelho manual, mas exige manter o script, a lista de imagens e tags e o agendamento. A regra de pull through cache entrega o mesmo resultado sem essa manutenção."
+      },
+      {
+        "key": "D",
+        "text": "Criar repositórios no ECR com os mesmos nomes e uma política de ciclo de vida que mantenha a tag mais recente.",
+        "explanation": "Incorreta. A política de ciclo de vida só expira imagens que já estão no repositório, conforme regras de idade ou de contagem. Ela não busca imagens em registros externos nem as atualiza."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'imagens base públicas do Docker Hub' + 'servidas pelo registro privado' + 'menor esforço operacional' → regra de pull through cache do ECR",
+    "reference": "Sync an upstream registry with an Amazon ECR private registry — https://docs.aws.amazon.com/AmazonECR/latest/userguide/pull-through-cache.html"
+  },
+  {
+    "id": "d3-040",
+    "domain": 3,
+    "skill": "3.3.2",
+    "topic": "Contêineres",
+    "type": "single",
+    "question": "Uma equipe implanta no Amazon EKS o Deployment abaixo. Cada pod abre um pool de conexões, e o banco de dados comporta no máximo 5 pods dessa aplicação ao mesmo tempo, sem contar os que já estão em encerramento. Ao publicar uma nova tag da imagem, a equipe exige que os 4 pods continuem disponíveis durante toda a atualização. Qual configuração deve ser adicionada em `spec` do Deployment?",
+    "code": {
+      "lang": "yaml",
+      "text": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: pedidos-api\nspec:\n  replicas: 4\n  selector:\n    matchLabels:\n      app: pedidos-api\n  template:\n    metadata:\n      labels:\n        app: pedidos-api\n    spec:\n      containers:\n        - name: api\n          image: 111122223333.dkr.ecr.sa-east-1.amazonaws.com/pedidos-api:1.8.0\n          ports:\n            - containerPort: 8080"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "`strategy` do tipo `RollingUpdate`, com `maxSurge: 0` e `maxUnavailable: 1`.",
+        "explanation": "Incorreta. Sem pods extras (`maxSurge: 0`), o Kubernetes precisa remover um pod antigo antes de criar o novo. A aplicação ficaria com 3 pods disponíveis durante a troca, abaixo do exigido."
+      },
+      {
+        "key": "B",
+        "text": "`strategy` do tipo `RollingUpdate`, com `maxSurge: 100%` e `maxUnavailable: 0`.",
+        "explanation": "Incorreta. Mantém os 4 pods disponíveis, mas permite criar de uma vez até 4 pods além do número desejado. A aplicação chegaria a 8 pods ao mesmo tempo, acima do que o banco de dados comporta."
+      },
+      {
+        "key": "C",
+        "text": "`strategy` do tipo `Recreate`, sem o bloco `rollingUpdate` e os parâmetros dele.",
+        "explanation": "Incorreta. `Recreate` encerra todos os pods existentes antes de criar os novos. Isso causa indisponibilidade total durante a troca."
+      },
+      {
+        "key": "D",
+        "text": "`strategy` do tipo `RollingUpdate`, com `maxSurge: 1` e `maxUnavailable: 0`.",
+        "explanation": "Correta. `maxUnavailable` é o máximo de pods que podem ficar indisponíveis durante a atualização, e `maxSurge` é o máximo de pods criados além do número desejado. Com 0 e 1, o Kubernetes cria um pod novo por vez (5 no total) e só remove um antigo quando o novo está disponível."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'no máximo 5 pods' + 'os 4 pods continuem disponíveis' → RollingUpdate com maxSurge 1 e maxUnavailable 0",
+    "reference": "Running highly-available applications — https://docs.aws.amazon.com/eks/latest/best-practices/application.html"
+  },
+  {
+    "id": "d3-041",
+    "domain": 3,
+    "skill": "3.1.4",
+    "topic": "Contêineres",
+    "type": "single",
+    "question": "A definição de tarefa do Amazon ECS abaixo é a de produção. A mesma imagem roda em homologação e em produção, e a aplicação lê a senha do banco na variável de ambiente `DB_PASSWORD`. A senha de cada ambiente já está em um segredo do AWS Secrets Manager, que deve ser o único lugar onde ela fica armazenada. A equipe quer que a senha deixe de aparecer na definição de tarefa, sem alterar o código da aplicação. Qual mudança atende ao requisito?",
+    "code": {
+      "lang": "json",
+      "text": "{\n  \"containerDefinitions\": [\n    {\n      \"name\": \"api\",\n      \"image\": \"111122223333.dkr.ecr.sa-east-1.amazonaws.com/pagamentos:2.4.1\",\n      \"environment\": [\n        { \"name\": \"DB_HOST\", \"value\": \"db.interno.exemplo.com\" },\n        { \"name\": \"DB_PASSWORD\", \"value\": \"S3nh4-Pr0d-2026\" }\n      ]\n    }\n  ]\n}"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Manter `DB_PASSWORD` em `environment` e trocar o conteúdo de `value` pelo ARN do segredo de cada ambiente.",
+        "explanation": "Incorreta. O ECS repassa o conteúdo de `value` ao contêiner como texto. A aplicação receberia o ARN no lugar da senha e teria de ser alterada para buscar o segredo."
+      },
+      {
+        "key": "B",
+        "text": "Mover `DB_PASSWORD` para `secrets`, com `valueFrom` apontando para o ARN do segredo de cada ambiente.",
+        "explanation": "Correta. Em `secrets`, o ECS busca o valor no Secrets Manager quando o contêiner inicia e o injeta como a variável de ambiente indicada em `name`. A definição de tarefa guarda só o ARN, e o perfil de execução da tarefa precisa de permissão para ler o segredo."
+      },
+      {
+        "key": "C",
+        "text": "Mover `DB_PASSWORD` para um arquivo `.env` em um bucket do S3 e referenciá-lo em `environmentFiles`.",
+        "explanation": "Incorreta. `environmentFiles` injeta em lote as variáveis de um arquivo armazenado no S3. A senha sairia da definição de tarefa, mas passaria a ter uma cópia em um objeto do S3, e o cenário exige que ela fique armazenada só no Secrets Manager."
+      },
+      {
+        "key": "D",
+        "text": "Remover `DB_PASSWORD` da definição e gravar a senha na imagem, com `ENV` no Dockerfile de cada ambiente.",
+        "explanation": "Incorreta. Gravar a senha com `ENV` a deixa nas camadas da imagem, visível a quem puder baixá-la, fora do Secrets Manager, e exige uma imagem por ambiente. O cenário usa a mesma imagem em homologação e em produção."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'DB_PASSWORD' + 'segredo do AWS Secrets Manager' + 'sem alterar o código da aplicação' → secrets com valueFrom na definição de contêiner",
+    "reference": "Pass Secrets Manager secrets through Amazon ECS environment variables — https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-secrets-manager.html"
+  },
+  {
+    "id": "d3-042",
+    "domain": 3,
+    "skill": "3.3.3",
+    "topic": "CloudFormation, SAM e CDK",
+    "type": "single",
+    "question": "Uma aplicação do AWS CDK com uma função do Lambda, cujo código é empacotado como asset, é implantada há meses em `us-east-1`. Na primeira implantação da mesma pilha em `sa-east-1`, na mesma conta, o comando falha com um erro `NoSuchBucket`, como na saída resumida abaixo. Qual é a causa e a correção?",
+    "code": {
+      "lang": "log",
+      "text": "$ cdk deploy PedidosStack\nPedidosStack: publishing assets...\nPedidosStack: deployment failed\nNoSuchBucket: The specified bucket does not exist\n  (cdk-hnb659fds-assets-111122223333-sa-east-1)"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "O ambiente da conta em `sa-east-1` não passou por bootstrap; executar `cdk bootstrap` para essa região.",
+        "explanation": "Correta. Cada ambiente (combinação de conta e região) precisa de bootstrap antes da primeira implantação. O comando `cdk bootstrap aws://111122223333/sa-east-1` cria a pilha `CDKToolkit` com o bucket de assets, o repositório do ECR e os perfis do IAM usados na implantação."
+      },
+      {
+        "key": "B",
+        "text": "O bucket de assets de `us-east-1` não é replicado; ativar a replicação entre regiões do S3 para `sa-east-1`.",
+        "explanation": "Incorreta. Os ambientes do CDK são independentes, e cada um tem os próprios recursos de bootstrap. Replicar objetos do bucket de `us-east-1` não cria o bucket nem os perfis que a implantação procura em `sa-east-1`."
+      },
+      {
+        "key": "C",
+        "text": "O diretório `cdk.out` está desatualizado; executar `cdk synth` de novo para que o bucket de assets seja criado.",
+        "explanation": "Incorreta. `cdk synth` só gera o modelo do CloudFormation e os assets no diretório local. Ele não cria recurso nenhum na conta, portanto o bucket continuaria inexistente."
+      },
+      {
+        "key": "D",
+        "text": "O bucket de assets ainda não existe; criar manualmente em `sa-east-1` um bucket com o nome indicado no erro.",
+        "explanation": "Incorreta. O bootstrap cria mais do que o bucket: há também um repositório do ECR e perfis do IAM, todos gerenciados pela pilha `CDKToolkit`. Um bucket criado à mão não prepara o ambiente e ainda causa conflito de nome quando o bootstrap for executado."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'primeira implantação' + 'NoSuchBucket' → ambiente sem bootstrap: cdk bootstrap na conta e região de destino",
+    "reference": "Troubleshooting common AWS CDK issues — https://docs.aws.amazon.com/cdk/v2/guide/troubleshooting.html"
+  },
+  {
+    "id": "d3-043",
+    "domain": 3,
+    "skill": "3.3.3",
+    "topic": "CloudFormation, SAM e CDK",
+    "type": "multiple",
+    "question": "Um modelo do CloudFormation define uma tabela `AWS::DynamoDB::Table` cujos dados não podem ser perdidos. A equipe quer cobrir dois casos: a exclusão da pilha e uma atualização que altere uma propriedade da tabela que exige substituição (replacement) do recurso. Nos dois casos, a operação da pilha deve terminar normalmente e a tabela antiga deve continuar na conta, com os dados. Quais duas configurações atendem aos requisitos? (Escolha DUAS.)",
+    "options": [
+      {
+        "key": "A",
+        "text": "Adicionar o atributo `DeletionPolicy: Retain` ao recurso da tabela no modelo.",
+        "explanation": "Correta. Com `Retain`, o CloudFormation mantém o recurso e o conteúdo dele quando a pilha é excluída, e a exclusão termina normalmente. Esse atributo, porém, não se aplica a um recurso substituído durante uma atualização."
+      },
+      {
+        "key": "B",
+        "text": "Ativar a proteção contra encerramento (termination protection) na pilha.",
+        "explanation": "Incorreta. A proteção contra encerramento faz a tentativa de excluir a pilha falhar, em vez de deixá-la terminar preservando a tabela. Ela também não tem efeito sobre recursos substituídos em uma atualização."
+      },
+      {
+        "key": "C",
+        "text": "Adicionar o atributo `DeletionPolicy: Snapshot` ao recurso da tabela no modelo.",
+        "explanation": "Incorreta. `Snapshot` só vale para tipos de recurso que oferecem snapshot, como volumes do EBS e bancos do RDS, e `AWS::DynamoDB::Table` não está entre eles. Além disso, o requisito é manter a própria tabela, não uma cópia."
+      },
+      {
+        "key": "D",
+        "text": "Definir uma stack policy com `Deny` para a ação `Update:Replace` na tabela.",
+        "explanation": "Incorreta. A stack policy impede a atualização que substituiria a tabela: a operação falha, em vez de terminar normalmente mantendo a tabela antiga. Ela também não atua na exclusão da pilha."
+      },
+      {
+        "key": "E",
+        "text": "Adicionar o atributo `UpdateReplacePolicy: Retain` ao recurso da tabela no modelo.",
+        "explanation": "Correta. Quando uma atualização substitui o recurso, o CloudFormation cria o novo e, por padrão, exclui o antigo. Com `UpdateReplacePolicy: Retain`, a instância física antiga é mantida na conta."
+      }
+    ],
+    "correct": [
+      "A",
+      "E"
+    ],
+    "trigger": "'exclusão da pilha' + 'exige substituição' + 'a tabela antiga deve continuar na conta' → DeletionPolicy Retain e UpdateReplacePolicy Retain",
+    "reference": "DeletionPolicy attribute — https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-deletionpolicy.html · UpdateReplacePolicy attribute — https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-updatereplacepolicy.html"
+  },
+  {
+    "id": "d3-044",
+    "domain": 3,
+    "skill": "3.2.1",
+    "topic": "CloudFormation, SAM e CDK",
+    "type": "single",
+    "question": "Uma desenvolvedora trabalha em uma função do Lambda de uma aplicação do AWS SAM que consome um stream do DynamoDB e depende das permissões reais do perfil de execução. Por isso, ela testa cada alteração na pilha de desenvolvimento da própria conta, mas executar `sam build` e `sam deploy` leva minutos a cada mudança de código. Ela quer que as alterações salvas localmente cheguem à nuvem em segundos, sem iniciar uma implantação manualmente. Qual comando ela deve usar?",
+    "options": [
+      {
+        "key": "A",
+        "text": "`sam local start-lambda`, para emular o serviço Lambda em um endpoint na máquina local.",
+        "explanation": "Incorreta. `sam local start-lambda` emula o endpoint de invocação do Lambda na máquina local. O teste não usaria o stream nem as permissões reais do perfil de execução, que só existem na pilha implantada."
+      },
+      {
+        "key": "B",
+        "text": "`sam deploy --no-confirm-changeset`, para dispensar a confirmação do change set.",
+        "explanation": "Incorreta. A opção só dispensa a confirmação do change set. Cada alteração de código continua passando por uma implantação completa do CloudFormation, iniciada à mão, que é a demora de hoje."
+      },
+      {
+        "key": "C",
+        "text": "`sam build --cached --parallel`, para reaproveitar artefatos de builds anteriores.",
+        "explanation": "Incorreta. As opções aceleram a etapa de build, reaproveitando artefatos e compilando recursos em paralelo. Nada é enviado à nuvem até que uma implantação seja executada."
+      },
+      {
+        "key": "D",
+        "text": "`sam sync --watch`, para manter a AWS SAM CLI observando os arquivos do projeto.",
+        "explanation": "Correta. Com `--watch`, a AWS SAM CLI observa os arquivos locais e sincroniza cada mudança. Quando o recurso permite, ela usa as APIs do próprio serviço para atualizar o código, sem uma implantação do CloudFormation. O comando é indicado para ambientes de desenvolvimento, não para produção."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'pilha de desenvolvimento' + 'cheguem à nuvem em segundos' + 'sem iniciar uma implantação manualmente' → sam sync --watch",
+    "reference": "Introduction to using sam sync to sync to AWS Cloud — https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/using-sam-cli-sync.html"
+  },
+  {
+    "id": "d3-045",
+    "domain": 3,
+    "skill": "3.1.3",
+    "topic": "CI/CD",
+    "type": "multiple",
+    "question": "Um pipeline do AWS CodePipeline tem uma ação de origem ligada a um repositório do GitHub por uma conexão do AWS CodeConnections e uma ação de build do AWS CodeBuild. O buildspec, que já tem `git-credential-helper: yes`, grava no artefato os dados do último commit com `git log -1`, e o build falha com a saída abaixo. Em um clone local do repositório, o mesmo comando funciona. Quais duas mudanças fazem o comando funcionar no pipeline? (Escolha DUAS.)",
+    "code": {
+      "lang": "log",
+      "text": "[Container] 2026/12/18 14:02:41 Running command git log -1 --pretty=%s\nfatal: not a git repository (or any of the parent directories): .git\n[Container] 2026/12/18 14:02:41 Command did not exit successfully\n  git log -1 --pretty=%s exit status 128\n[Container] 2026/12/18 14:02:41 Phase complete: BUILD State: FAILED"
+    },
+    "options": [
+      {
+        "key": "A",
+        "text": "Adicionar o comando `git init` ao buildspec, antes da execução do `git log -1`.",
+        "explanation": "Incorreta. `git init` cria um repositório vazio no diretório do build. Esse repositório não tem commits, então `git log` continuaria sem os dados do repositório de origem."
+      },
+      {
+        "key": "B",
+        "text": "Na ação de origem, definir `OutputArtifactFormat` como `CODEBUILD_CLONE_REF` (clone completo).",
+        "explanation": "Correta. Por padrão (`CODE_ZIP`), a ação de origem entrega um .zip com os arquivos, sem os metadados do Git. Com `CODEBUILD_CLONE_REF`, ela passa uma referência do repositório, e o CodeBuild faz o clone completo, com o histórico."
+      },
+      {
+        "key": "C",
+        "text": "Dar ao perfil de serviço do projeto do CodeBuild a permissão `UseConnection` sobre a conexão.",
+        "explanation": "Correta. No clone completo, é o ambiente do CodeBuild que clona o repositório. Por isso, o perfil de serviço do projeto precisa da permissão `UseConnection` sobre a conexão; sem ela, o build falha ao clonar."
+      },
+      {
+        "key": "D",
+        "text": "No projeto do CodeBuild, alterar a profundidade do clone (`gitCloneDepth`) para clone completo.",
+        "explanation": "Incorreta. A profundidade do clone vale quando o próprio projeto do CodeBuild busca o código no provedor. Em um build iniciado pelo pipeline, a origem do projeto é do tipo `CODEPIPELINE`, e as configurações de origem vêm da ação de origem do pipeline."
+      },
+      {
+        "key": "E",
+        "text": "Converter o pipeline para o tipo V2 e adicionar um gatilho de push filtrado pela ramificação.",
+        "explanation": "Incorreta. Os gatilhos de um pipeline V2 definem quais eventos iniciam uma execução. Eles não mudam o formato do artefato de origem, que continuaria sendo um .zip sem o diretório `.git`."
+      }
+    ],
+    "correct": [
+      "B",
+      "C"
+    ],
+    "trigger": "'git log -1' + 'Em um clone local do repositório, o mesmo comando funciona' → clone completo (CODEBUILD_CLONE_REF) e permissão UseConnection para o CodeBuild",
+    "reference": "CodeStarSourceConnection for Bitbucket Cloud, GitHub, GitHub Enterprise Server, GitLab.com, and GitLab self-managed actions — https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-CodestarConnectionSource.html · Troubleshooting CodePipeline — https://docs.aws.amazon.com/codepipeline/latest/userguide/troubleshooting.html"
+  },
+  {
+    "id": "d3-046",
+    "domain": 3,
+    "skill": "3.3.5",
+    "topic": "CI/CD",
+    "type": "single",
+    "question": "Um pipeline do AWS CodePipeline do tipo V2 aplica migrações de banco de dados a cada commit na ramificação `main`. Em dias de muitos merges, o histórico mostra execuções com status `Superseded`, e as mudanças desses commits só chegam ao banco junto com as de uma execução mais nova. A equipe exige que toda execução percorra todos os estágios, uma por vez e na ordem em que foi iniciada. Qual configuração do pipeline atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Definir o modo de execução `PARALLEL`, para que nenhuma execução precise aguardar as demais.",
+        "explanation": "Incorreta. No modo `PARALLEL`, as execuções rodam ao mesmo tempo e de forma independente, sem esperar umas pelas outras. Nenhuma é substituída, mas duas migrações poderiam rodar juntas ou terminar fora de ordem."
+      },
+      {
+        "key": "B",
+        "text": "Definir o modo de execução `QUEUED`, para que se forme uma fila na entrada de cada estágio.",
+        "explanation": "Correta. No modo `QUEUED`, as execuções em espera formam uma fila na entrada do estágio ocupado e são processadas uma a uma, na ordem de chegada. Uma execução que já começou não é ultrapassada por outra mais nova. O modo exige pipeline do tipo V2."
+      },
+      {
+        "key": "C",
+        "text": "Manter o modo de execução `SUPERSEDED` e desabilitar a transição de entrada do estágio de migração.",
+        "explanation": "Incorreta. `SUPERSEDED` é o modo padrão e a causa do problema: uma execução mais nova ultrapassa a que aguarda entre estágios. Desabilitar a transição só represa as execuções; quando ela é reabilitada, apenas a mais recente segue adiante."
+      },
+      {
+        "key": "D",
+        "text": "Converter o pipeline para o tipo V1 e manter o modo de execução padrão, sem gatilhos configurados.",
+        "explanation": "Incorreta. Os modos `QUEUED` e `PARALLEL` exigem o tipo V2. Um pipeline V1 só trabalha no modo `SUPERSEDED`, que é justamente o comportamento observado."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'toda execução percorra todos os estágios' + 'uma por vez e na ordem em que foi iniciada' → modo de execução QUEUED",
+    "reference": "How pipeline executions work — https://docs.aws.amazon.com/codepipeline/latest/userguide/concepts-how-it-works.html"
+  },
+  {
+    "id": "d3-047",
+    "domain": 3,
+    "skill": "3.3.6",
+    "topic": "Estratégias de deploy e rollback",
+    "type": "single",
+    "question": "Uma aplicação roda em um ambiente do AWS Elastic Beanstalk com balanceador de carga, e o banco de dados fica em uma instância do Amazon RDS criada fora do ambiente. A próxima versão exige uma versão de plataforma incompatível com a atual. A equipe de QA precisa validar essa versão em uma URL separada, sem que nenhum usuário de produção a acesse. Depois, o tráfego deve mudar de uma vez, e a versão anterior deve continuar no ar para um eventual retorno sem novo deploy. Qual abordagem atende aos requisitos?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Aplicar a política Immutable, que lança as novas instâncias em um grupo de Auto Scaling separado no mesmo ambiente.",
+        "explanation": "Incorreta. A implantação Immutable cria um conjunto completo de instâncias novas ao lado das antigas, no mesmo ambiente e na mesma plataforma. Não há URL separada para o QA, e ela não serve para mudar para uma versão de plataforma incompatível."
+      },
+      {
+        "key": "B",
+        "text": "Aplicar a política Traffic splitting, que envia parte do tráfego às instâncias novas durante a avaliação.",
+        "explanation": "Incorreta. Traffic splitting faz um teste canário com usuários reais: uma porcentagem do tráfego de produção vai para a nova versão durante o período de avaliação. O cenário proíbe esse acesso antes da validação."
+      },
+      {
+        "key": "C",
+        "text": "Implantar a versão em um novo ambiente, com a plataforma nova, e depois trocar as URLs dos dois ambientes.",
+        "explanation": "Correta. É a implantação blue/green do Beanstalk: a nova versão sobe em um ambiente separado, com URL própria para os testes, e a troca das URLs (swap de CNAME) redireciona o tráfego de uma vez. Esse caminho também é o exigido para uma versão de plataforma incompatível, e o ambiente antigo continua no ar para uma nova troca."
+      },
+      {
+        "key": "D",
+        "text": "Aplicar a política Rolling with additional batch, que lança um lote extra antes de atualizar as instâncias.",
+        "explanation": "Incorreta. Essa política mantém a capacidade total, mas atualiza as instâncias do próprio ambiente em lotes. Durante a implantação, as duas versões atendem os usuários, e a plataforma do ambiente não muda."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'versão de plataforma incompatível' + 'URL separada' + 'o tráfego deve mudar de uma vez' → blue/green com troca de URLs dos ambientes (swap de CNAME)",
+    "reference": "Blue/Green deployments with Elastic Beanstalk — https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.CNAMESwap.html"
+  },
+  {
+    "id": "d3-048",
+    "domain": 3,
+    "skill": "3.3.7",
+    "topic": "Estratégias de deploy e rollback",
+    "type": "single",
+    "question": "Uma equipe atualiza pelo CloudFormation a pilha de produção de uma API. As atualizações terminam sem erro de provisionamento, mas às vezes a nova versão degrada a API, e o alarme `Api5xx` do CloudWatch entra em `ALARM` poucos minutos depois de os recursos serem implantados. A equipe quer que o próprio CloudFormation reverta a atualização quando isso ocorrer nos primeiros 15 minutos, sem escrever código de automação. O que deve ser configurado?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Um rollback trigger com o ARN do alarme e tempo de monitoramento de 15 minutos nas atualizações da pilha.",
+        "explanation": "Correta. Com rollback triggers, o CloudFormation monitora os alarmes indicados durante a operação e pelo tempo de monitoramento definido (de 0 a 180 minutos) depois que os recursos são implantados. Se um alarme entra em `ALARM` nesse intervalo, a operação inteira é revertida."
+      },
+      {
+        "key": "B",
+        "text": "A opção de preservar os recursos provisionados com sucesso (`--disable-rollback`) nas atualizações da pilha.",
+        "explanation": "Incorreta. Essa opção de falha da pilha preserva o estado dos recursos provisionados com sucesso quando o provisionamento falha, para facilitar a depuração. Ela reduz a reversão automática, o oposto do pedido, e não observa alarmes."
+      },
+      {
+        "key": "C",
+        "text": "Um change set revisado e aprovado pela equipe antes de cada execução de atualização na pilha de produção.",
+        "explanation": "Incorreta. O change set mostra, antes da execução, quais recursos serão criados, alterados ou substituídos. Ele não acompanha o comportamento da aplicação depois que as mudanças são aplicadas."
+      },
+      {
+        "key": "D",
+        "text": "Uma regra do EventBridge para o alarme, com uma função do Lambda que chama `CancelUpdateStack` na pilha.",
+        "explanation": "Incorreta. Exige código próprio, o que a equipe quer evitar, e `CancelUpdateStack` só funciona enquanto a pilha está em `UPDATE_IN_PROGRESS`. Sem um tempo de monitoramento configurado, a atualização já teria terminado quando o alarme disparasse."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'o próprio CloudFormation reverta a atualização' + 'nos primeiros 15 minutos' → rollback trigger com o alarme e tempo de monitoramento",
+    "reference": "Roll back your CloudFormation stack on alarm breach with rollback triggers — https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-rollback-triggers.html"
+  },
+  {
+    "id": "d3-049",
+    "domain": 3,
+    "skill": "3.3.4",
+    "topic": "Estratégias de deploy e rollback",
+    "type": "single",
+    "question": "Um grupo de implantação do AWS CodeDeploy faz implantações in-place em 8 instâncias do Amazon EC2 atrás de um Application Load Balancer. Para suportar a carga, pelo menos 6 instâncias precisam permanecer em serviço durante toda a implantação. Respeitado esse limite, a equipe quer a implantação mais rápida possível. Qual configuração de implantação deve ser usada?",
+    "options": [
+      {
+        "key": "A",
+        "text": "`CodeDeployDefault.OneAtATime`, que implanta a revisão em uma única instância do grupo por vez.",
+        "explanation": "Incorreta. Atende ao limite, pois só uma instância sai de serviço por vez, mas é a opção mais lenta: são 8 rodadas de implantação, quando o requisito permite tirar duas instâncias por vez."
+      },
+      {
+        "key": "B",
+        "text": "`CodeDeployDefault.HalfAtATime`, que implanta a revisão em até metade das instâncias por vez.",
+        "explanation": "Incorreta. `HalfAtATime` implanta em até metade das instâncias por vez. Com 8 instâncias, até 4 sairiam de serviço juntas, e restariam 4 em serviço, abaixo das 6 exigidas."
+      },
+      {
+        "key": "C",
+        "text": "`CodeDeployDefault.AllAtOnce`, que implanta a revisão no maior número possível de instâncias por vez.",
+        "explanation": "Incorreta. `AllAtOnce` tenta implantar em todas as instâncias ao mesmo tempo. Nenhuma instância fica garantida em serviço durante a implantação."
+      },
+      {
+        "key": "D",
+        "text": "Uma configuração personalizada com `minimumHealthyHosts` do tipo `FLEET_PERCENT` e valor igual a 75.",
+        "explanation": "Correta. O mínimo de hosts íntegros define quantas instâncias devem permanecer disponíveis durante a implantação. Com 75% de 8 instâncias, 6 ficam em serviço, e o CodeDeploy implanta em 2 por vez, o maior lote que respeita o limite."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'8 instâncias' + 'pelo menos 6 instâncias precisam permanecer em serviço' + 'a implantação mais rápida possível' → configuração personalizada com mínimo de hosts íntegros de 75%",
+    "reference": "CodeDeploy instance health — https://docs.aws.amazon.com/codedeploy/latest/userguide/instances-health.html"
+  },
+  {
+    "id": "d3-050",
+    "domain": 3,
+    "skill": "3.2.5",
+    "topic": "Testes e ambientes",
+    "type": "single",
+    "question": "Uma equipe usa o Kiro para manter um serviço de cálculo de frete. A última correção de um bug, pedida diretamente no chat, resolveu o defeito, mas quebrou uma regra de desconto que já funcionava. Para o próximo bug, a equipe quer que o Kiro registre o comportamento atual com defeito, o comportamento esperado e o que deve permanecer inalterado, e que as tarefas geradas incluam testes que reproduzam o bug e apontem regressões. Qual recurso do Kiro a equipe deve usar?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Um Feature Spec no fluxo Requirements-First, com as histórias de usuário e os critérios de aceitação.",
+        "explanation": "Incorreta. O Feature Spec serve para construir funcionalidades novas a partir de histórias de usuário e critérios de aceitação em `requirements.md`. Ele não estrutura a análise do defeito nem o comportamento que deve permanecer inalterado."
+      },
+      {
+        "key": "B",
+        "text": "Um Bugfix Spec, que começa pela análise do defeito em `bugfix.md` e segue para design e tarefas.",
+        "explanation": "Correta. O Bugfix Spec gera um `bugfix.md` com o comportamento atual (defeito), o esperado e o inalterado (prevenção de regressão). As tarefas geradas trazem testes baseados em propriedades que validam que o bug é reproduzível, que foi corrigido e que nenhuma regressão foi introduzida."
+      },
+      {
+        "key": "C",
+        "text": "Um Quick Spec, que gera requisitos, design e tarefas de uma só vez, sem etapas de aprovação.",
+        "explanation": "Incorreta. O Quick Spec gera os três artefatos de uma vez, sem etapas de aprovação, para funcionalidades já bem compreendidas. É um atalho do fluxo de funcionalidades, não a análise estruturada de defeito e de comportamento inalterado que a equipe pede."
+      },
+      {
+        "key": "D",
+        "text": "Um hook com gatilho File Save e ação de agente, que gera testes sempre que um arquivo é salvo.",
+        "explanation": "Incorreta. O hook automatiza uma ação a cada arquivo salvo pelo agente, como gerar ou rodar testes. Ele não documenta o defeito nem define o que deve permanecer inalterado, que é o que orienta os testes de regressão."
+      }
+    ],
+    "correct": [
+      "B"
+    ],
+    "trigger": "'o que deve permanecer inalterado' + 'testes que reproduzam o bug e apontem regressões' → Bugfix Spec do Kiro",
+    "reference": "Bugfix Specs - Specs - Features - Docs - Kiro — https://kiro.dev/docs/specs/bugfix-specs/"
+  },
+  {
+    "id": "d3-051",
+    "domain": 3,
+    "skill": "3.3.9",
+    "topic": "Testes e ambientes",
+    "type": "single",
+    "question": "Um projeto do AWS CodeBuild executa o Kiro CLI, na versão 3.3, em modo headless, com `--v3`, `--no-interactive` e `--trust-all-tools`, para provisionar um ambiente de testes temporário a cada pull request: o agente escreve e executa os comandos de implantação. A equipe de plataforma exige que qualquer comando de shell que mencione a pilha de produção seja barrado antes de executar, de forma determinística, sem depender da decisão do modelo. O agente precisa continuar executando os demais comandos. O que atende ao requisito?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Um arquivo de steering sempre incluído, com a regra de nunca executar comandos contra a pilha de produção.",
+        "explanation": "Incorreta. O steering entra no contexto do agente como orientação. O modelo tende a segui-lo, mas nada impede tecnicamente a chamada da ferramenta, então o bloqueio não é determinístico."
+      },
+      {
+        "key": "B",
+        "text": "Um hook com gatilho `PostToolUse` e matcher `shell`, cujo script devolve uma decisão de bloqueio ao agente.",
+        "explanation": "Incorreta. `PostToolUse` roda depois que a ferramenta já executou. O que o script devolve chega ao agente junto do resultado, mas não desfaz a chamada, então o comando contra produção já teria rodado."
+      },
+      {
+        "key": "C",
+        "text": "Um hook com gatilho `PreToolUse` e matcher `shell`, cujo script inspeciona o comando e nega a chamada.",
+        "explanation": "Correta. `PreToolUse` roda antes da chamada da ferramenta e pode negá-la. O script recebe os dados da chamada pela entrada padrão e decide sem usar o modelo. As execuções headless V3 carregam os hooks do workspace, e um hook que bloqueia é definitivo mesmo com `--trust-all-tools`."
+      },
+      {
+        "key": "D",
+        "text": "A troca de `--trust-all-tools` por `--trust-tools` com apenas as ferramentas de leitura de arquivos.",
+        "explanation": "Incorreta. Restringir as ferramentas confiáveis às de leitura impede todos os comandos de shell: sem ninguém para aprovar, a execução headless nega a chamada. O agente deixaria de provisionar o ambiente de testes."
+      }
+    ],
+    "correct": [
+      "C"
+    ],
+    "trigger": "'barrado antes de executar' + 'de forma determinística' → hook PreToolUse com ação de comando que nega a chamada",
+    "reference": "Headless mode - CLI - Docs - Kiro — https://kiro.dev/docs/cli/headless/ · Hook triggers - Hooks - Features - Docs - Kiro — https://kiro.dev/docs/hooks/types/"
+  },
+  {
+    "id": "d3-052",
+    "domain": 3,
+    "skill": "3.2.4",
+    "topic": "Testes e ambientes",
+    "type": "single",
+    "question": "Uma função do Lambda tem o alias `prod` apontando para a versão 5, e todos os clientes invocam o ARN do alias. A equipe publicou a versão 6 e quer validá-la com cerca de 10% das invocações de produção, mantendo o restante na versão 5, sem alterar os clientes. Qual conjunto de opções do comando `aws lambda update-alias`, aplicado ao alias `prod`, produz esse resultado?",
+    "options": [
+      {
+        "key": "A",
+        "text": "`--function-version 5 --routing-config AdditionalVersionWeights={\"6\"=0.1}`",
+        "explanation": "Correta. O alias continua apontando para a versão 5, e `AdditionalVersionWeights` atribui à versão 6 o peso 0.1, ou seja, 10% das invocações. A versão principal do alias recebe o peso restante, de 90%."
+      },
+      {
+        "key": "B",
+        "text": "`--function-version 6 --routing-config AdditionalVersionWeights={\"5\"=0.1}`",
+        "explanation": "Incorreta. A configuração está invertida: o alias passaria a apontar para a versão 6, e só 10% das invocações iriam para a versão 5. A versão nova receberia 90% do tráfego."
+      },
+      {
+        "key": "C",
+        "text": "`--function-version 5 --routing-config AdditionalVersionWeights={\"6\"=10}`",
+        "explanation": "Incorreta. O peso é uma fração entre 0.0 e 1.0, e não uma porcentagem. O valor 10 está fora do intervalo aceito, e a chamada é rejeitada."
+      },
+      {
+        "key": "D",
+        "text": "`--function-version 5 --routing-config AdditionalVersionWeights={\"$LATEST\"=0.1}`",
+        "explanation": "Incorreta. As duas versões de um alias ponderado precisam estar publicadas, e o alias não pode apontar para `$LATEST`. O alvo da validação é a versão 6, que já foi publicada."
+      }
+    ],
+    "correct": [
+      "A"
+    ],
+    "trigger": "'cerca de 10% das invocações' + 'mantendo o restante na versão 5' → alias na versão 5 com AdditionalVersionWeights da versão 6 em 0.1",
+    "reference": "Implement Lambda canary deployments using a weighted alias — https://docs.aws.amazon.com/lambda/latest/dg/configuring-alias-routing.html"
+  },
+  {
+    "id": "d3-053",
+    "domain": 3,
+    "skill": "3.1.5",
+    "topic": "Configuração por ambiente",
+    "type": "single",
+    "question": "Uma REST API do Amazon API Gateway, com integrações Lambda, é consumida por parceiros na URL do estágio `prod`. A equipe alterou modelos de mapeamento e adicionou um método novo, e quer expor essa nova configuração a 10% das requisições reais, escolhidas ao acaso, na mesma URL do estágio. O restante das requisições deve continuar na implantação atual até a equipe decidir promover a mudança. O que a equipe deve fazer?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Implantar a API em um novo estágio `prod-v2` e pedir a 10% dos parceiros que passem a usar a nova URL.",
+        "explanation": "Incorreta. Um estágio novo tem outra URL de invocação. A divisão dependeria de os parceiros mudarem a configuração deles e não seria uma amostra aleatória de 10% das requisições na mesma URL."
+      },
+      {
+        "key": "B",
+        "text": "Criar um alias do Lambda com roteamento ponderado, enviando 10% das invocações para a nova versão.",
+        "explanation": "Incorreta. O alias ponderado divide as invocações entre duas versões do código da função. As mudanças aqui estão na configuração da API (modelos de mapeamento e método novo), que o alias do Lambda não controla."
+      },
+      {
+        "key": "C",
+        "text": "Alterar uma variável de estágio de `prod` para apontar a integração para o novo back-end e reimplantar.",
+        "explanation": "Incorreta. A variável de estágio vale para todas as requisições do estágio, e reimplantar em `prod` leva a nova configuração a 100% do tráfego de uma vez."
+      },
+      {
+        "key": "D",
+        "text": "Ativar uma canary release no estágio `prod`, com 10% do tráfego, e implantar a mudança no canário.",
+        "explanation": "Correta. Na canary release, o estágio mantém a implantação de produção e recebe um canário com a nova implantação. O tráfego é dividido ao acaso na proporção configurada, na mesma URL, e as novidades só ficam visíveis pelo canário. Depois da validação, a equipe promove o canário à produção."
+      }
+    ],
+    "correct": [
+      "D"
+    ],
+    "trigger": "'10% das requisições reais' + 'na mesma URL do estágio' → canary release no estágio do API Gateway",
+    "reference": "Set up an API Gateway canary release deployment — https://docs.aws.amazon.com/apigateway/latest/developerguide/canary-release.html"
+  }
+]

@@ -1,0 +1,10 @@
+{
+  "checked": "2026-12-31",
+  "sources": [
+    { "key": "zghanw-dva", "prefix": "zd", "exam": "dva", "name": "zghanw/aws-developer-associate", "repo": "zghanw/aws-developer-associate", "commit": "f74c34467ade3e47ed272221cede8fdb11ec95a8", "license": "MIT", "licenseUrl": "https://opensource.org/license/mit", "author": "zghanw", "files": ["LICENSE", "data/d1.js", "data/d2.js", "data/d3.js", "data/d4.js"] },
+    { "key": "leonardo-dva", "prefix": "ld", "exam": "dva", "lang": "pt", "name": "Leonardo062908/simulado_aws_developer", "repo": "Leonardo062908/simulado_aws_developer", "commit": "6aa59623c09d80fefc2f52ede1fbb45ae21c5f21", "license": "MIT", "licenseUrl": "https://opensource.org/license/mit", "author": "Leonardo062908", "files": ["LICENSE", "README.md", "questions/d1-desenvolvimento.json", "questions/d2-seguranca.json", "questions/d3-implantacao.json", "questions/d4-otimizacao.json"] },
+    { "key": "quizmill-dva", "prefix": "qd", "exam": "dva", "name": "quizmill/packs-aws (aws-dva)", "repo": "quizmill/packs-aws", "commit": "9032fe34d2e4c001adf2177628be5e01d0989f09", "license": "MIT", "licenseUrl": "https://opensource.org/license/mit", "author": "Peter Vanhee and quizmill contributors", "files": ["aws-dva/LICENSE", "aws-dva/NOTICE.md", "aws-dva/questions.json", "aws-dva/concepts.json"] },
+    { "key": "zghanw-saa", "prefix": "zs", "exam": "saa", "name": "zghanw/aws-solutions-architect-associate", "repo": "zghanw/aws-solutions-architect-associate", "commit": "49ece49e57d4cc0846037a91a173245887fabc5e", "license": "MIT", "licenseUrl": "https://opensource.org/license/mit", "author": "zghanw", "files": ["LICENSE", "data/d1.js", "data/d2.js", "data/d3.js", "data/d4.js"] },
+    { "key": "quizmill-saa", "prefix": "qs", "exam": "saa", "name": "quizmill/packs-aws (aws-saa)", "repo": "quizmill/packs-aws", "commit": "9032fe34d2e4c001adf2177628be5e01d0989f09", "license": "MIT", "licenseUrl": "https://opensource.org/license/mit", "author": "Peter Vanhee and quizmill contributors", "files": ["aws-saa/LICENSE", "aws-saa/NOTICE.md", "aws-saa/questions.json", "aws-saa/concepts.json"] }
+  ]
+}
