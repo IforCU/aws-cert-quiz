@@ -31,7 +31,6 @@ AWS Certified Developer – Associate(**DVA-C03**)와 AWS Certified Solutions Ar
 - 해설에 나오는 수치와 지원 여부를 AWS 공식 문서와 대조했습니다. 달라진 내용은 고치고, 문제 화면에 이유와 근거 문서를 표시했습니다.
 - AWS가 신규 제공을 중단한 서비스가 정답인 문제는 내지 않습니다.
 
-이상한 문제는 해설 아래의 **오류 신고**로 알려 주세요. 최종 기준은 언제나 [AWS 공식 문서](https://docs.aws.amazon.com/)입니다.
 
 ## 문제 출처와 라이선스
 
